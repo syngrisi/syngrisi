@@ -12,7 +12,7 @@ in a fast, self-hosted web UI.
 
 [![npm](https://img.shields.io/npm/v/@syngrisi/syngrisi?color=6366f1&label=npm)](https://www.npmjs.com/package/@syngrisi/syngrisi)
 [![CI](https://img.shields.io/github/actions/workflow/status/syngrisi/syngrisi/ci.yml?branch=main&label=CI)](https://github.com/syngrisi/syngrisi/actions)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](packages/syngrisi/LICENSE.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](https://nodejs.org)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
 [![Stars](https://img.shields.io/github/stars/syngrisi/syngrisi?style=social)](https://github.com/syngrisi/syngrisi/stargazers)
@@ -297,4 +297,4 @@ conventions, then send a PR.
 
 ## License
 
-[MIT](packages/syngrisi/LICENSE.md) © Syngrisi contributors
+[MIT](LICENSE) © Syngrisi contributors
