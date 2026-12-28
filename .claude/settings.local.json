@@ -1,8 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(LOG_LEVEL=debug npm test:*)",
-      "Bash(npm test:*)",
+      "Bash(LOG_LEVEL=debug yarn test:*)",
+      "Bash(yarn test:*)",
       "Bash(curl:*)",
       "Bash(npx cross-env:*)",
       "Bash(tee:*)",
