@@ -2,18 +2,26 @@
 
 ## Review a page in your application
 
-Use Node.js 22.19+ and Yarn Classic. Copy the standalone archive into your application directory. Install it once, then run the second command whenever you want to compare a page.
+Run from your application directory with Node.js 22.19 or newer.
+
+```sh
+npx @syngrisi/quick-start https://example.com
+```
+
+The first capture downloads headless Chromium if needed. The report opens in your default browser. Inspect the screenshot, click **Approve as baseline**, then stop the viewer with Ctrl+C. Run the same command again after editing the page. Use `--no-open` to print the local link without launching a browser, or `--name cart-mobile --viewport 390x844` to check a specific layout.
+
+Use `npx @syngrisi/quick-start check URL` for JSON output (exit 0 for a match, 1 for a new or changed image, 2 for an error). Use `npx @syngrisi/quick-start report` to review the latest capture. Run `npx @syngrisi/quick-start demo` for a self-contained example.
+
+Approved images and the JSON manifest live in `.syngrisi/` under the working directory. Review them for sensitive data before committing. Reports and local SQLite history are ignored by Git. This single-user trial needs no database service.
+
+## Install from a local archive
+
+Copy the standalone archive into your application directory and keep it available for reinstalls. With Yarn Classic, run
 
 ```sh
 yarn add --dev file:./syngrisi-quick-start-0.1.0.tgz
 yarn syngrisi https://example.com
 ```
-
-The first capture downloads headless Chromium if needed. The report opens in your default browser. Inspect the screenshot, click **Approve as baseline**, then stop the viewer with Ctrl+C. Run the same command again after editing the page. Use `--no-open` to print the local link without launching a browser, or `--name cart-mobile --viewport 390x844` to check a specific layout.
-
-Use `yarn syngrisi check URL` for JSON output (exit 0 for a match, 1 for a new or changed image, 2 for an error). Use `yarn syngrisi report` to review the latest capture. Run `yarn syngrisi demo` for a self-contained example.
-
-Approved images and the JSON manifest live in `.syngrisi/` under the working directory. Review them for sensitive data before committing. Reports and local SQLite history are ignored by Git. This single-user trial needs no database service. The archive is a local dependency, so keep it available for reinstalls.
 
 ## From a Syngrisi checkout
 

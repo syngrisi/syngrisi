@@ -20,11 +20,14 @@ try {
     }
     chmodSync(join(stage, 'quick-start/cli.cjs'), 0o755)
     const manifest = {
-        name: '@syngrisi/quick-start', version, private: true, license: 'MIT',
+        name: '@syngrisi/quick-start', version, license: 'MIT',
+        description: 'Capture a page, review visual changes and save approved screenshots in Git.',
+        repository: { type: 'git', url: 'git+https://github.com/syngrisi/syngrisi.git', directory: 'quick-start' },
+        publishConfig: { access: 'public', registry: 'https://registry.npmjs.org/' },
         bin: { syngrisi: 'quick-start/cli.cjs' }, engines, dependencies,
     }
     writeFileSync(join(stage, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
-    const [guide] = readFileSync(join(__dirname, 'README.md'), 'utf8').split('## From a Syngrisi checkout')
+    const [guide] = readFileSync(join(__dirname, 'README.md'), 'utf8').split('## Install from a local archive')
     writeFileSync(join(stage, 'README.md'), guide)
     mkdirSync(dirname(output), { recursive: true })
     execFileSync('corepack', [packageManager, 'pack', '--filename', output], { cwd: stage, stdio: 'inherit' })
