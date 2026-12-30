@@ -51,7 +51,7 @@ The MongoDB archive works with `mongorestore`. Syngrisi's interactive `tasks:bac
 
 ## Restore to an isolated target
 
-1. Use a separate pilot host with the same Syngrisi and MongoDB versions, a fresh MongoDB data directory, and an empty screenshot directory. The Compose file uses fixed container names, so different Compose project names alone do not isolate two copies on the same host. Set the target deployment configuration and secrets before starting the database. Keep the app stopped until both restores finish.
+1. Use a separate pilot host with the same Syngrisi and MongoDB versions, a fresh MongoDB data directory, and an empty screenshot directory. The base Compose file uses fixed container names, so different Compose project names alone do not isolate two copies on the same host unless you layer `docker-compose.isolated.yml` (see below). Set the target deployment configuration and secrets before starting the database. Keep the app stopped until both restores finish.
 2. Copy both archives from the same trusted backup. Set `backup` to that directory and `images` to the target's screenshot host path (default `./baselines`). Check the archives before importing.
 
    ```sh
@@ -73,3 +73,37 @@ The MongoDB archive works with `mongorestore`. Syngrisi's interactive `tasks:bac
    ```
 
 4. Provision the target application user and run `docker compose up -d syngrisi-app`. Sign in with a restored Syngrisi account, compare a known run and check with the source, and open their screenshots and diff. Verify that an unauthenticated session cannot write checks. Record the backup time, elapsed restore time, and the checks performed before routing any traffic to the target.
+
+## Same-host isolated Compose override
+
+When running an isolated pilot or side-by-side restore target on the same host, layer `docker-compose.isolated.yml` on top of `docker-compose.yml` with a dedicated project name (`-p`) and separate host data paths:
+
+```sh
+SYNGRISI_DOCKER_PORT=5001 \
+SYNGRISI_DOCKER_DB_PATH=./restore-target/db_data \
+SYNGRISI_DOCKER_IMAGES_PATH=./restore-target/baselines \
+SYNGRISI_DOCKER_BACKUPS_PATH=./restore-target/backups \
+docker compose -f docker-compose.yml -f docker-compose.isolated.yml -p syngrisi_restore_target up -d --wait syngrisi-db
+```
+
+The override uses Compose v2 `!reset` and `!override` tags to guarantee isolation:
+
+- Clears fixed `container_name` values (`!reset null`) on `syngrisi-app`, `syngrisi-db`, `ollama`, and `ollama-pull` so multiple Compose projects can coexist without container name collisions.
+- Binds `syngrisi-app` (and `ollama` under `--profile ai`) strictly to loopback (`127.0.0.1:${SYNGRISI_DOCKER_PORT:-5000}:3000`).
+- Attaches `syngrisi-db` exclusively to the `db_internal` (`internal: true`) network with `ports: !reset []` (zero published host ports), while `syngrisi-app` joins both `default` and `db_internal`.
+- Enforces `SYNGRISI_AUTH="true"`, `SYNGRISI_TEST_MODE="false"`, and MongoDB `--auth`.
+
+## Automated 100-baseline restore rehearsal
+
+From the repository root, run the automated verification script against a compiled Syngrisi server entrypoint (defaults to `packages/syngrisi/dist/server/server.js`, or override via `argv[2]` / `SYNGRISI_SERVER_ENTRY`):
+
+```sh
+node scripts/adoption-restore-verify.cjs [path/to/dist/server/server.js]
+```
+
+The script verifies:
+
+1. Static Compose isolation invariants across `docker-compose.yml` and `docker-compose.isolated.yml`.
+2. Seeding a loopback Source instance (`SYNGRISI_AUTH=true`, `SYNGRISI_TEST_MODE=false`) with 100 deterministic PNGs across 7 runs (100 accepted baselines and 700 checks).
+3. Dumping all Source MongoDB collections (`database.ejson.gz`) and screenshots (`images.tar.gz`), verifying archive integrity, and stopping/deleting Source before starting Target.
+4. Restoring into a fresh loopback Target `MongoMemoryServer` and empty image directory, confirming Target MongoDB binds only to `127.0.0.1`, unauthenticated requests return `401`, authenticated readback returns all 100 baselines and 700 checks with identical IDs, and every referenced snapshot matches its Source PNG SHA-256 both on disk and over `/snapshoots/<filename>`.

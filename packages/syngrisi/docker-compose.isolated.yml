@@ -1,0 +1,41 @@
+# Compose v2 override for host- and network-isolated pilot / restore targets.
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.isolated.yml -p syngrisi_restore_target ...
+#
+# Uses Compose v2 `!reset` and `!override` YAML tags:
+# - `!reset null` clears scalar keys (container_name) so multiple Compose projects can coexist.
+# - `!reset []` clears list keys (syngrisi-db.ports) so zero host ports are published.
+# - `!override` replaces sequences (ports, command, networks) instead of merging with the base file.
+
+services:
+  syngrisi-app:
+    container_name: !reset null
+    ports: !override
+      - "127.0.0.1:${SYNGRISI_DOCKER_PORT:-5000}:3000"
+    networks: !override
+      - default
+      - db_internal
+    environment:
+      SYNGRISI_AUTH: "true"
+      SYNGRISI_TEST_MODE: "false"
+      SYNGRISI_DOCKER_DB_AUTH_ARG: "--auth"
+
+  syngrisi-db:
+    container_name: !reset null
+    ports: !reset []
+    command: !override [ "--bind_ip_all", "--auth" ]
+    networks: !override
+      - db_internal
+
+  ollama:
+    container_name: !reset null
+    ports: !override
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+
+  ollama-pull:
+    container_name: !reset null
+
+networks:
+  default: {}
+  db_internal:
+    internal: true

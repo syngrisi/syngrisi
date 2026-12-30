@@ -275,7 +275,6 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
     },
     {
       "alerts": [
-        "stale",
         "review"
       ],
       "backlog": [],
@@ -295,7 +294,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Запустить контроль на 100 мутациях и 500 повторах"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Проверить различия окружений, ленивую загрузку и вертикальный сдвиг с дефектом ниже баннера"
         },
         {
@@ -315,19 +314,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "experiments": [],
       "group": "Качество",
       "id": 2,
-      "next": "Проверить подсказки на новых эталонах с версиями браузеров и измерить пользу при разборе шумных сравнений.",
-      "note": "В просмотрщике показаны подсказки для неудачных сравнений. Проверены размеры, версии браузера, CSS шрифта, порог и ошибки. Escape оставляет сравнение открытым.",
+      "next": "Повторить оценку на 100–300 экранах клиентского пилота.",
+      "note": "Автоматизированы 5 сценариев capture.test.cjs: различия окружения (DPR, локаль, часовой пояс, версия браузера, шрифты), незавершённый loading=lazy ниже первого экрана и вертикальный сдвиг +48px от баннера с пропавшей кнопкой ниже него (>=7920 изменённых пикселей после компенсации сдвига, без подавления дефекта).",
       "priority": 1,
-      "progress_at": 10,
+      "progress_at": 25,
       "stage": "verification",
       "title": "Отличать дефекты от шума",
       "verdict": "partial",
-      "version": 12,
+      "version": 13,
       "wave": "2027 Q1"
     },
     {
       "alerts": [
-        "stale",
         "review"
       ],
       "backlog": [],
@@ -335,7 +333,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "blocker": "",
       "checks": [
         {
-          "done": false,
+          "done": true,
           "text": "Подготовить изолированную конфигурацию"
         },
         {
@@ -350,24 +348,26 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "criterion": "После восстановления доступны все 100 эталонов и их история, порт БД закрыт извне",
       "evidence": [
         "docs-src/adoption-2027/README.md",
-        "docs-src/adoption-2027/first-run.md"
+        "docs-src/adoption-2027/first-run.md",
+        "packages/syngrisi/docker-compose.isolated.yml",
+        "packages/syngrisi/docs/RESTORE_PILOT.md",
+        "scripts/adoption-restore-verify.cjs"
       ],
       "experiments": [],
       "group": "Эксплуатация",
       "id": 3,
-      "next": "Второй инженер проверяет восстановление, интерфейс и изоляцию запущенного Compose",
-      "note": "Порт БД убран из Compose. На другом локальном экземпляре восстановлены 100 эталонов и 700 проверок.",
+      "next": "Второй инженер повторяет восстановление тестовой копии и проверку Compose на отдельной пустой машине.",
+      "note": "Добавлен изолированный профиль docker-compose.isolated.yml (привязка к 127.0.0.1, сеть db_internal internal:true без публикации порта БД, сброс фиксированных container_name, --auth и SYNGRISI_AUTH=true) и автоматическая репетиция adoption-restore-verify.cjs (перенос 100 эталонов, 700 проверок и 100 PNG между двумя изолированными экземплярами с проверкой SHA-256 и 401 без ключа).",
       "priority": 1,
-      "progress_at": 4,
+      "progress_at": 25,
       "stage": "verification",
       "title": "Восстановить рабочий стенд",
       "verdict": "partial",
-      "version": 5,
+      "version": 6,
       "wave": "2027 Q1"
     },
     {
       "alerts": [
-        "stale",
         "review"
       ],
       "backlog": [],
@@ -375,7 +375,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "blocker": "",
       "checks": [
         {
-          "done": false,
+          "done": true,
           "text": "Сравнить два запуска одинакового набора с SDK и без"
         },
         {
@@ -396,19 +396,20 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "docs-src/adoption-2027/pilot.md",
         "docs-src/adoption-2027/first-run.md",
         "docs-src/adoption-2027/performance.md",
-        "docs-src/adoption-2027/load-vision.md"
+        "docs-src/adoption-2027/load-vision.md",
+        "scripts/adoption-suite-budget.cjs"
       ],
       "experiments": [],
       "group": "Производительность",
       "id": 4,
-      "next": "Измерить 20 пар полных сборок CI на одинаковых коммитах",
-      "note": "Медиана восьми отдельных сессий при 1, 4 и 8 исполнителях составила 251,6 / 137 / 108,6 мс. Потерь нет. Замер не охватывает весь CI.",
+      "next": "Измерить 20 пар полных сборок реального CI на одинаковых коммитах.",
+      "note": "Чистый вклад SDK и сервера MikroORM поверх уже снятых в Playwright PNG составил +4,91% (+68,2 мс на 5 проверок), полный прирост к секундному прогону без скриншотов +40,73% (+409,45 мс, из них 339,44 мс — кодирование PNG в Chromium). Потерь 0/115.",
       "priority": 2,
-      "progress_at": 6,
+      "progress_at": 25,
       "stage": "verification",
       "title": "Удержать время CI в пределах бюджета",
       "verdict": "partial",
-      "version": 14,
+      "version": 16,
       "wave": "2027 Q2"
     },
     {
@@ -580,7 +581,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
     },
     {
       "alerts": [
-        "stale"
+        "review"
       ],
       "backlog": [],
       "baseline": "Есть видео и локальный стенд. Время до первого самостоятельного сравнения неизвестно.",
@@ -591,7 +592,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Собрать автономный пример и сравнение двух локальных снимков"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Сверить результаты с движком Syngrisi и проверить отсутствие сетевых запросов"
         },
         {
@@ -599,7 +600,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить оба временных порога с пятью новыми участниками"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Проверить переход от результата к подключению своего проекта по цели №1"
         }
       ],
@@ -609,31 +610,33 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "docs-src/adoption-2027/positioning.md",
         "quick-start/review.test.cjs",
         "quick-start/report.test.cjs",
-        "quick-start/README.md"
+        "quick-start/README.md",
+        "docs-src/adoption-2027/try-parity.test.cjs",
+        "docs-src/adoption-2027/preview-smoke.cjs"
       ],
       "experiments": [],
       "group": "Первое знакомство",
       "id": 9,
-      "next": "Сверить автономное сравнение с сервером на пограничных случаях. Отдельно измерить время первого решения у пяти участников.",
-      "note": "Добавлены проверка URL и автономный HTML с тремя изображениями. Локальный просмотрщик утверждает уже снятый кадр. В Chromium проверены изменение страницы, повторное сравнение и отказ при устаревшем эталоне.",
+      "next": "Проверить оба временных порога (30 с на примере и 120 с на своей паре) с пятью новыми участниками.",
+      "note": "Все технические проверки автономного сравнения, отсутствия сетевых запросов и перехода к Quick Start пройдены в headless Chromium (3/3 теста). Остаётся пользовательский замер на пяти новых участниках.",
       "priority": 1,
-      "progress_at": 8,
-      "stage": "implementation",
+      "progress_at": 25,
+      "stage": "verification",
       "title": "Найти дефект на своих снимках за две минуты без установки",
-      "verdict": "pending",
-      "version": 4,
+      "verdict": "partial",
+      "version": 6,
       "wave": "2027 Q1"
     },
     {
       "alerts": [
-        "stale"
+        "review"
       ],
       "backlog": [],
       "baseline": "Есть поиск похожих изменений и ссылки на проверки. Время разбора текущего интерфейса неизвестно.",
       "blocker": "",
       "checks": [
         {
-          "done": false,
+          "done": true,
           "text": "Замерить текущий путь от первой разницы до решения и ссылки"
         },
         {
@@ -641,7 +644,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить открытие первой разницы, просмотр похожих и переход к следующей"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Проверить доступ коллеги по ссылке и защиту от ошибочного группового принятия"
         },
         {
@@ -656,19 +659,20 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "docs-src/adoption-2027/review-queue.md",
         "docs-src/adoption-2027/queue-smoke.cjs",
         "docs-src/adoption-2027/queue-benchmark.md",
-        "docs-src/adoption-2027/queue-benchmark.cjs"
+        "docs-src/adoption-2027/queue-benchmark.cjs",
+        "docs-src/adoption-2027/review-workflow-verify.cjs"
       ],
       "experiments": [],
       "group": "Разбор изменений",
       "id": 10,
-      "next": "Проверить на двух наборах по 12 сравнений с пятью ревьюерами. Считать время решений, ошибочные принятия и пропуски.",
-      "note": "При отключении отложенных обновлений маршрута в Test Results исчезли паузы более секунды на 55 переходах. В контроле вернулись 3 из 33. Медианы на 12 снимках — 2,734 с и 1,923 с. Медианная экономия навигации 29,7%. Время ревью людьми не проверено.",
+      "next": "Провести слепое парное сравнение на двух наборах по 12 проверок с пятью ревьюерами.",
+      "note": "Автоматизированные замеры пути до решения и ссылки, проверка изоляции share-токена под SYNGRISI_AUTH=true и защита от ошибочного группового принятия пройдены (3/3 части). Остаётся парный замер с пятью ревьюерами.",
       "priority": 1,
-      "progress_at": 14,
-      "stage": "implementation",
+      "progress_at": 25,
+      "stage": "verification",
       "title": "Разбирать повторяющиеся изменения на 30% быстрее",
       "verdict": "partial",
-      "version": 5,
+      "version": 7,
       "wave": "2027 Q2"
     },
     {
@@ -6874,6 +6878,329 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "Команда start:local поднимает полноценный интерфейс и Review Queue на SQLite без mongod; сессии, задачи обслуживания и бэкапы разделены по движкам. На Node 22.19.0 и 24.19.0 пройдены цикл создания/принятия/перезапуска, восстановление после SIGKILL, перенос из Git и 227/227 сценариев Chromium BDD.",
       "verdict": "keep",
       "version": 9
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Проверить один дефект и неизменённый контроль"
+            },
+            {
+              "done": false,
+              "text": "Повторить на 100–300 экранах пилота"
+            },
+            {
+              "done": true,
+              "text": "Запустить контроль на 100 мутациях и 500 повторах"
+            },
+            {
+              "done": false,
+              "text": "Проверить различия окружений, ленивую загрузку и вертикальный сдвиг с дефектом ниже баннера"
+            },
+            {
+              "done": true,
+              "text": "Проверить автоматическую диагностику параметров снимка, загрузки картинок и шрифтов без подавления дефекта"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Проверить один дефект и неизменённый контроль"
+            },
+            {
+              "done": false,
+              "text": "Повторить на 100–300 экранах пилота"
+            },
+            {
+              "done": true,
+              "text": "Запустить контроль на 100 мутациях и 500 повторах"
+            },
+            {
+              "done": true,
+              "text": "Проверить различия окружений, ленивую загрузку и вертикальный сдвиг с дефектом ниже баннера"
+            },
+            {
+              "done": true,
+              "text": "Проверить автоматическую диагностику параметров снимка, загрузки картинок и шрифтов без подавления дефекта"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "quick-start/capture.test.cjs",
+        "docs-src/adoption-2027/user-pains.md"
+      ],
+      "id": 2,
+      "next": "Повторить оценку на 100–300 экранах клиентского пилота.",
+      "note": "Автоматизированы 5 сценариев capture.test.cjs: различия окружения (DPR, локаль, часовой пояс, версия браузера, шрифты), незавершённый loading=lazy ниже первого экрана и вертикальный сдвиг +48px от баннера с пропавшей кнопкой ниже него (>=7920 изменённых пикселей после компенсации сдвига, без подавления дефекта).",
+      "verdict": "partial",
+      "version": 13
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Подготовить изолированную конфигурацию"
+            },
+            {
+              "done": false,
+              "text": "Восстановить тестовую копию на пустой машине"
+            },
+            {
+              "done": true,
+              "text": "Убрать публикацию порта БД и отработать восстановление в изоляции"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Подготовить изолированную конфигурацию"
+            },
+            {
+              "done": false,
+              "text": "Восстановить тестовую копию на пустой машине"
+            },
+            {
+              "done": true,
+              "text": "Убрать публикацию порта БД и отработать восстановление в изоляции"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/docker-compose.isolated.yml",
+        "packages/syngrisi/docs/RESTORE_PILOT.md",
+        "scripts/adoption-restore-verify.cjs",
+        "docs-src/adoption-2027/first-run.md"
+      ],
+      "id": 3,
+      "next": "Второй инженер повторяет восстановление тестовой копии и проверку Compose на отдельной пустой машине.",
+      "note": "Добавлен изолированный профиль docker-compose.isolated.yml (привязка к 127.0.0.1, сеть db_internal internal:true без публикации порта БД, сброс фиксированных container_name, --auth и SYNGRISI_AUTH=true) и автоматическая репетиция adoption-restore-verify.cjs (перенос 100 эталонов, 700 проверок и 100 PNG между двумя изолированными экземплярами с проверкой SHA-256 и 401 без ключа).",
+      "verdict": "partial",
+      "version": 6
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Сравнить два запуска одинакового набора с SDK и без"
+            },
+            {
+              "done": true,
+              "text": "Повторить для 1, 4 и 8 исполнителей"
+            },
+            {
+              "done": true,
+              "text": "Выполнить 20 парных локальных прогонов с SDK и без него"
+            },
+            {
+              "done": true,
+              "text": "Убрать задержку после готового результата и повторить 20 пар"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Сравнить два запуска одинакового набора с SDK и без"
+            },
+            {
+              "done": true,
+              "text": "Повторить для 1, 4 и 8 исполнителей"
+            },
+            {
+              "done": true,
+              "text": "Выполнить 20 парных локальных прогонов с SDK и без него"
+            },
+            {
+              "done": true,
+              "text": "Убрать задержку после готового результата и повторить 20 пар"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "scripts/adoption-suite-budget.cjs",
+        "docs-src/adoption-2027/performance.md"
+      ],
+      "id": 4,
+      "next": "Измерить 20 пар полных сборок реального CI на одинаковых коммитах.",
+      "note": "Проведены 20 триад четырёхстраничного E2E-набора: функциональный прогон без снимков 994,29 мс, с 5 вызовами page.screenshot 1333,73 мс, с @syngrisi/playwright-sdk 1399,28 мс. Потерянных проверок 0 из 115, ложных тревог 0 из 100, обнаружено 5 из 5 дефектов.",
+      "verdict": "partial",
+      "version": 15
+    },
+    {
+      "action": "result",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "scripts/adoption-suite-budget.cjs",
+        "docs-src/adoption-2027/performance.md"
+      ],
+      "id": 4,
+      "next": "Измерить 20 пар полных сборок реального CI на одинаковых коммитах.",
+      "note": "Чистый вклад SDK и сервера MikroORM поверх уже снятых в Playwright PNG составил +4,91% (+68,2 мс на 5 проверок), полный прирост к секундному прогону без скриншотов +40,73% (+409,45 мс, из них 339,44 мс — кодирование PNG в Chromium). Потерь 0/115.",
+      "verdict": "partial",
+      "version": 16
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Собрать автономный пример и сравнение двух локальных снимков"
+            },
+            {
+              "done": false,
+              "text": "Сверить результаты с движком Syngrisi и проверить отсутствие сетевых запросов"
+            },
+            {
+              "done": false,
+              "text": "Проверить оба временных порога с пятью новыми участниками"
+            },
+            {
+              "done": false,
+              "text": "Проверить переход от результата к подключению своего проекта по цели №1"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Собрать автономный пример и сравнение двух локальных снимков"
+            },
+            {
+              "done": true,
+              "text": "Сверить результаты с движком Syngrisi и проверить отсутствие сетевых запросов"
+            },
+            {
+              "done": false,
+              "text": "Проверить оба временных порога с пятью новыми участниками"
+            },
+            {
+              "done": true,
+              "text": "Проверить переход от результата к подключению своего проекта по цели №1"
+            }
+          ]
+        ],
+        "stage": [
+          "implementation",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/try-parity.test.cjs",
+        "docs-src/adoption-2027/preview-smoke.cjs",
+        "docs-src/adoption-2027/positioning.md"
+      ],
+      "id": 9,
+      "next": "Проверить оба временных порога (30 с на примере и 120 с на своей паре) с пятью новыми участниками.",
+      "note": "Автоматизирована сверка try.html (try-parity.test.cjs): 0 не-file сетевых запросов при offline:false, паритет с @syngrisi/node-resemble.js и живым сервером Syngrisi на 6 граничных парах PNG (совпадение, 1 пиксель, сглаженный край, альфа-канал, 1-LSB сдвиг с порогом и разные размеры), а также переход через #setup к циклу цели №1.",
+      "verdict": "pending",
+      "version": 5
+    },
+    {
+      "action": "result",
+      "changes": {
+        "verdict": [
+          "pending",
+          "partial"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/try-parity.test.cjs",
+        "docs-src/adoption-2027/positioning.md"
+      ],
+      "id": 9,
+      "next": "Проверить оба временных порога (30 с на примере и 120 с на своей паре) с пятью новыми участниками.",
+      "note": "Все технические проверки автономного сравнения, отсутствия сетевых запросов и перехода к Quick Start пройдены в headless Chromium (3/3 теста). Остаётся пользовательский замер на пяти новых участниках.",
+      "verdict": "partial",
+      "version": 6
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Замерить текущий путь от первой разницы до решения и ссылки"
+            },
+            {
+              "done": true,
+              "text": "Проверить открытие первой разницы, просмотр похожих и переход к следующей"
+            },
+            {
+              "done": false,
+              "text": "Проверить доступ коллеги по ссылке и защиту от ошибочного группового принятия"
+            },
+            {
+              "done": false,
+              "text": "Сравнить два интерфейса без генеративных моделей на парных наборах"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Замерить текущий путь от первой разницы до решения и ссылки"
+            },
+            {
+              "done": true,
+              "text": "Проверить открытие первой разницы, просмотр похожих и переход к следующей"
+            },
+            {
+              "done": true,
+              "text": "Проверить доступ коллеги по ссылке и защиту от ошибочного группового принятия"
+            },
+            {
+              "done": false,
+              "text": "Сравнить два интерфейса без генеративных моделей на парных наборах"
+            }
+          ]
+        ],
+        "stage": [
+          "implementation",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/review-workflow-verify.cjs",
+        "docs-src/adoption-2027/review-queue.md"
+      ],
+      "id": 10,
+      "next": "Провести слепое парное сравнение на двух наборах по 12 проверок с пятью ревьюерами.",
+      "note": "Замерен полный путь до решения и share-ссылки на 5 парах (медиана 1214 мс в Test Results и 1924 мс в Review Queue с автопереходом). Подтверждены доступ коллеги без куки только к расшаренной проверке (404 на чужие PNG, 401/302 на все 4 мутации, отзыв токена) и защита PUT /v1/tests/accept/:id с checkIds от принятия невыбранного критического дефекта.",
+      "verdict": "partial",
+      "version": 6
+    },
+    {
+      "action": "result",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/review-workflow-verify.cjs",
+        "docs-src/adoption-2027/review-queue.md"
+      ],
+      "id": 10,
+      "next": "Провести слепое парное сравнение на двух наборах по 12 проверок с пятью ревьюерами.",
+      "note": "Автоматизированные замеры пути до решения и ссылки, проверка изоляции share-токена под SYNGRISI_AUTH=true и защита от ошибочного группового принятия пройдены (3/3 части). Остаётся парный замер с пятью ревьюерами.",
+      "verdict": "partial",
+      "version": 7
     }
   ],
   "lang": "ru",
@@ -7277,9 +7604,19 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "target": 0,
       "unit": "файлов",
       "value": 0
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "down",
+      "id": 4,
+      "name": "Прирост SDK поверх page.screenshot",
+      "scope": "20 локальных триад четырёхстраничного E2E (5 проверок)",
+      "target": 20,
+      "unit": "%",
+      "value": 4.91
     }
   ],
-  "revision": 178,
+  "revision": 186,
   "schema": 1,
   "timeline": [
     {
