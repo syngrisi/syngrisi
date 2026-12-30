@@ -330,8 +330,11 @@ export function CheckDetails({
         ['k', () => handleNavigateCheck('prev')],
     ] : []);
 
+    const reviewable = currentCheck.status?.[0] === 'failed'
+        ? currentCheck.markedAs !== 'bug'
+        : currentCheck.status?.[0] === 'new' && !currentCheck.markedAs;
     const decide = (action: 'accepted' | 'bug') => {
-        if (!review || review.pending || currentCheckIndex < 0 || currentCheck.markedAs) return;
+        if (!review || review.pending || currentCheckIndex < 0 || !reviewable) return;
         if (mainView?.isDirty() && !window.confirm('Discard unsaved region edits and continue?')) return;
         review.decide(currentCheck._id, action, currentCheck.actualSnapshotId?._id);
     };
@@ -699,9 +702,9 @@ export function CheckDetails({
                             onClick={() => handleNavigateCheck('prev')}>Previous · K</Button>
                         <Button size="xs" variant="default" disabled={review.pending || currentCheckIndex >= siblingChecks.length - 1}
                             onClick={() => handleNavigateCheck('next')}>Skip · J</Button>
-                        <Button size="xs" color="red" variant="light" disabled={!mainView || review.pending || !!currentCheck.markedAs}
+                        <Button size="xs" color="red" variant="light" disabled={!mainView || review.pending || !reviewable}
                             onClick={() => decide('bug')}>Mark as bug</Button>
-                        <Button size="xs" color="teal" disabled={!mainView || review.pending || !!currentCheck.markedAs || !currentCheck.actualSnapshotId?._id}
+                        <Button size="xs" color="teal" disabled={!mainView || review.pending || !reviewable || !currentCheck.actualSnapshotId?._id}
                             onClick={() => decide('accepted')}>Accept baseline</Button>
                     </Group>
                 )}

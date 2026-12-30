@@ -10,6 +10,7 @@ async function run() {
         const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 1440, height: 950 } })
         page.setDefaultTimeout(10000)
         const errors = []
+        let inherited = false
         const decisions = []
         const resolved = new Set()
         page.on('pageerror', error => errors.push(error.message))
@@ -24,6 +25,16 @@ async function run() {
                 return route.fulfill({ json: {} })
             }
             if (request.method() !== 'GET') return route.abort()
+            if (url.searchParams.get('queryID') === 'initial_check_for_check_details_modal') {
+                const response = await route.fetch()
+                const json = await response.json()
+                const check = json.results[0]
+                if (check?.status[0] === 'failed') {
+                    check.markedAs = 'accepted'
+                    inherited = true
+                }
+                return route.fulfill({ response, json })
+            }
             if (url.searchParams.get('queryID') === 'review_queue') {
                 const response = await route.fetch()
                 const json = await response.json()
@@ -67,6 +78,7 @@ async function run() {
         await button('Start review').click()
         await ready()
         assert.deepEqual(errors, [])
+        assert.equal(inherited, true)
         assert.equal(decisions.length, 3)
         console.log('Review Queue navigation, write failure, decisions and new checks passed')
     } finally {

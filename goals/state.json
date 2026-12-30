@@ -22,19 +22,21 @@
       "evidence": [
         "docs-src/adoption-2027/pilot.md",
         "docs-src/adoption-2027/first-run.md",
-        "docs-src/adoption-2027/fieldwork/first-run.md"
+        "docs-src/adoption-2027/fieldwork/first-run.md",
+        "quick-start/cli.test.cjs",
+        "quick-start/mongo.test.cjs"
       ],
       "experiments": [],
       "group": "Внедрение",
       "id": 1,
-      "next": "Провести пять независимых попыток с новыми участниками после согласования.",
-      "note": "Подготовлены карточка участника и лист ведущего на пять независимых попыток. Наблюдений пока нет.",
+      "next": "После согласования проверить путь первого запуска с пятью новыми участниками. Автоматическая проверка не заменяет наблюдения.",
+      "note": "Одна команда из каталога приложения создаёт .syngrisi и показывает контрольное изменение. Проверены чистый клон, пробелы в путях, пустой кэш, повторный запуск и отдельная история. Для переноса проверены предпросмотр и конфликт в заполненной базе.",
       "priority": 1,
       "progress_at": 4,
       "stage": "verification",
       "title": "Первый обнаруженный дефект за 15 минут",
       "verdict": "partial",
-      "version": 6,
+      "version": 7,
       "wave": "2027 Q1"
     },
     {
@@ -385,19 +387,21 @@
         "docs-src/adoption-2027/positioning.md",
         "docs-src/adoption-2027/review.html",
         "docs-src/adoption-2027/review-queue.md",
-        "docs-src/adoption-2027/queue-smoke.cjs"
+        "docs-src/adoption-2027/queue-smoke.cjs",
+        "docs-src/adoption-2027/queue-benchmark.md",
+        "docs-src/adoption-2027/queue-benchmark.cjs"
       ],
       "experiments": [],
       "group": "Разбор изменений",
       "id": 10,
-      "next": "Сравнить время и ошибки в очереди и обычном просмотрщике на парных наборах с пятью ревьюерами.",
-      "note": "Review Queue встроена в Syngrisi. Проверены фильтры статуса, J/K, отметка бага и принятие с переходом к следующему тесту. При ошибке записи сравнение остаётся открытым.",
+      "next": "Отдельно проверить причину пауз и провести сравнение с пятью ревьюерами, включая ошибки и время принятия решений.",
+      "note": "Пять пар по 12 сравнений в Chromium. Медианы Test Results 12,518 с, Review Queue 2,001 с. Медиана парной экономии 81,2%. В обычном интерфейсе было 11 задержек свыше 5 с. Время решений людей не измерялось.",
       "priority": 1,
-      "progress_at": 9,
+      "progress_at": 13,
       "stage": "implementation",
       "title": "Разбирать повторяющиеся изменения на 30% быстрее",
-      "verdict": "pending",
-      "version": 3,
+      "verdict": "partial",
+      "version": 4,
       "wave": "2027 Q2"
     },
     {
@@ -2989,6 +2993,39 @@
       "note": "10 из 10 эталонов прошли после клона, перезапуска и переноса через SDK на чистый сервер 3.19.1 с MongoDB. Смена каждого из шести полей даёт new. Восстановление изображения даёт passed.",
       "verdict": "keep",
       "version": 6
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "quick-start/cli.test.cjs",
+        "quick-start/mongo.test.cjs"
+      ],
+      "id": 1,
+      "next": "После согласования проверить путь первого запуска с пятью новыми участниками. Автоматическая проверка не заменяет наблюдения.",
+      "note": "Одна команда из каталога приложения создаёт .syngrisi и показывает контрольное изменение. Проверены чистый клон, пробелы в путях, пустой кэш, повторный запуск и отдельная история. Для переноса проверены предпросмотр и конфликт в заполненной базе.",
+      "verdict": "partial",
+      "version": 7
+    },
+    {
+      "action": "result",
+      "changes": {
+        "verdict": [
+          "pending",
+          "partial"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/queue-benchmark.md",
+        "docs-src/adoption-2027/queue-benchmark.cjs"
+      ],
+      "id": 10,
+      "next": "Отдельно проверить причину пауз и провести сравнение с пятью ревьюерами, включая ошибки и время принятия решений.",
+      "note": "Пять пар по 12 сравнений в Chromium. Медианы Test Results 12,518 с, Review Queue 2,001 с. Медиана парной экономии 81,2%. В обычном интерфейсе было 11 задержек свыше 5 с. Время решений людей не измерялось.",
+      "verdict": "partial",
+      "version": 4
     }
   ],
   "lang": "ru",
@@ -3162,6 +3199,16 @@
       "target": 10,
       "unit": "шт.",
       "value": 10
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 10,
+      "name": "Сокращение времени навигации",
+      "scope": "Chromium, 5 пар по 12 сравнений, без решений",
+      "target": 20,
+      "unit": "%",
+      "value": 81.2
     }
   ],
   "receipts": {
@@ -3501,11 +3548,29 @@
       "request": "004bb09ce8878cb04677545df71d7781b1360d3d3b85a85dfc3b01ec6d54d746",
       "revision": 66
     },
+    "qcli-20261230": {
+      "date": "2026-12-30",
+      "id": null,
+      "request": "f41572b754e63eecd263e3200085e808c3f6e857adfcaa935df217db9df96cc9",
+      "revision": 85
+    },
     "queue-and-handoff-20261230": {
       "date": "2026-12-30",
       "id": null,
       "request": "2e5aff8fd0e04e4d264687a5adac36384b2c741804627cc31ada25528f44f4da",
       "revision": 81
+    },
+    "queue-navigation-20261230": {
+      "date": "2026-12-30",
+      "id": 10,
+      "request": "1bd662956b80855d3e2c2395b5e266c6ef34cbaf12d38c82ff450e7134b15548",
+      "revision": 87
+    },
+    "quick-launch-20261230": {
+      "date": "2026-12-30",
+      "id": 1,
+      "request": "632db4c8bf51a2d8404a270f38f178b00f580ed877d3a0ce61c5dbf99106855e",
+      "revision": 86
     },
     "quick-start-implemented": {
       "date": "2026-12-30",
@@ -3670,9 +3735,9 @@
       "revision": 52
     }
   },
-  "revision": 84,
+  "revision": 87,
   "schema": 1,
-  "seal": "7017ad20080e8a4c71ecb9fcb1c4e37a7379977b14c7ca421974d4101c60350e",
+  "seal": "4f7438cf656b6529f71a3b53d87a7408b276f4e88c1b9fcde2a36840a5fb1c99",
   "sessions": [
     "adoption-20261230",
     "improve-charts-20261230",
@@ -3685,7 +3750,8 @@
     "public-story-20261230",
     "single-storage-20261230",
     "independent-review-20261230",
-    "queue-and-handoff-20261230"
+    "queue-and-handoff-20261230",
+    "qcli-20261230"
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"
 }

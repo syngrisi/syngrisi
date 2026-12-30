@@ -1,11 +1,12 @@
 # Local Quick Start
 
-Run a visual check without Docker, a database service or a browser installation. From the repository root with Node.js 22.19+ and Yarn Classic, run
+From the application repository, run the launcher in your Syngrisi checkout. Use Node.js 22.19+ and Corepack. Replace the example path with your own.
 
 ```sh
-yarn --cwd quick-start install --frozen-lockfile
-yarn --cwd quick-start start
+/path/to/syngrisi/quick-start/syngrisi
 ```
+
+The first run installs pinned dependencies with Yarn Classic in the Syngrisi checkout and needs network access on a cold cache. It creates `.syngrisi/.gitignore` and `.syngrisi/state.sqlite` in the working directory. No changes to the application's dependencies, no Docker, database service or browser installation. Use `node /path/to/syngrisi/quick-start/syngrisi` if the launcher is not executable.
 
 The demo uses a temporary directory. It approves a sample image, changes one pixel, reports a simulated font-loading problem and restores the image. Expect **approved → passed → failed → passed**. On Node 22 the built-in SQLite driver prints an experimental warning. The standalone package pins Drizzle 1.0.0-rc.6. The main application still uses MongoDB.
 
@@ -14,9 +15,10 @@ The demo uses a temporary directory. It approves a sample image, changes one pix
 From the directory where you want the baselines, run the CLI using its path in this checkout. Review the image before approving it. Include the project, screen and viewport in the name. The name alone selects the baseline.
 
 ```sh
-node quick-start/cli.cjs approve checkout-mobile before.png
-node quick-start/cli.cjs check checkout-mobile after.png
-node quick-start/cli.cjs history
+sy=/path/to/syngrisi/quick-start/syngrisi
+"$sy" approve checkout-mobile before.png
+"$sy" check checkout-mobile after.png
+"$sy" history
 ```
 
 The check compares decoded RGBA values exactly, up to 4 megapixels and 16 MB. No masks or tolerances apply. Exit codes are 0 for approved or passed, 1 for new or failed and 2 for input or storage errors. A second approval replaces the reference for that name. An optional fourth argument after the image supplies a JSON file with capture metadata. Missing information is reported explicitly. A finding never turns a failure into a pass.
@@ -46,9 +48,25 @@ Existing name-only references remain available through the CLI. The SDK reports 
 
 This mode is for one local user and short trials. Keep the working directory on local disk. The manifest is the source of approved references and SQLite stores disposable history. A crash after manifest replacement can lose the corresponding history event. For shared access, use the [server setup](../README.md#-quick-start).
 
-## Replay a baseline on the server
+## Move approved images to the team server
 
-Use a reviewed SDK baseline from a version 2 manifest and verify the PNG against its SHA-256. Submit the PNG with the Playwright SDK using the manifest's check name, viewport, browser name, OS, app and branch. On a clean server, the result is `new`. Review that check, then approve it in the UI or call the SDK's `acceptCheck` with the check ID and its `actualSnapshotId` as the baseline ID. The server assigns its own IDs and starts its own history. The replay carries the PNG and SDK identity. Quick Start history, capture diagnostics and name-only entries stay local.
+Run from the application directory with a reviewed manifest. Use the Syngrisi HTTP URL, never a MongoDB connection string. If authentication is enabled, supply `SYNGRISI_API_KEY` or `SYNGRISI_AUTH_TOKEN` in the environment. Use HTTPS for remote servers. The preview sends identity fields to the selected server, without uploading images or creating sessions.
+
+```sh
+sy=/path/to/syngrisi/quick-start/syngrisi
+"$sy" migrate --url http://127.0.0.1:3000
+"$sy" migrate --url http://127.0.0.1:3000 --apply
+```
+
+SDK entries carry their own environment. For name-only CLI entries, supply all five extra fields on both commands. They apply to every name-only entry, so only use this form if those images share the same environment.
+
+```sh
+"$sy" migrate --url http://127.0.0.1:3000 --app Store --branch main --browser chromium --os Linux --viewport 390x844
+```
+
+Read the JSON plan before adding `--apply`. A missing reference is eligible for import. Identical PNG bytes are skipped. A conflict blocks the entire batch before any upload. Inspect the conflicting server reference in Syngrisi and resolve it manually. There is no force flag. Exit codes are 0 for success, 1 for conflicts and 2 for input or server errors.
+
+Apply validates the files and builds a fresh plan, then uses the SDK to create and approve new checks and verifies each remote image hash. The server stores the images and tracks their references in MongoDB. History, masks and diagnostic findings stay local. Use a quiet branch. The server has no atomic batch import or lock across reviewers. Another edit, a fallback branch, prior unapproved checks or a connection error can interrupt the import after some writes. Inspect the target and repeat the preview before retrying.
 
 The [integration check](mongo.test.cjs) verifies ten distinct approved PNGs in a fresh Git clone, after restarting the local adapter, and after replaying them into an isolated MongoDB-backed server. Each MongoDB check must use the snapshot ID approved for its own baseline. An unchanged screenshot passes, a visibly changed one fails, and a restored one passes on both targets. Changing any of the six identity fields gives a new check in both modes with the server's default settings. Comparison settings, masks, branch fallback and server-only features can change the outcome on other inputs.
 

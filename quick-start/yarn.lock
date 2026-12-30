@@ -2,12 +2,30 @@
 # yarn lockfile v1
 
 
+"@syngrisi/core-api@3.19.1":
+  version "3.19.1"
+  resolved "https://registry.yarnpkg.com/@syngrisi/core-api/-/core-api-3.19.1.tgz#256e07da3c9e2e64cc131b9df71e5bd9a9e4dd95"
+  integrity sha512-SN+Sn3hQFkFPpon22RcSxYXILsXIXaEdhqhWeGuu+8GVGULwjHb2urhddfxYPsTI59DAKkVnNN6sj43EOs9Tzw==
+  dependencies:
+    loglevel "^1.9.2"
+    zod "^4.1.13"
+
 drizzle-orm@1.0.0-rc.6:
   version "1.0.0-rc.6"
   resolved "https://registry.yarnpkg.com/drizzle-orm/-/drizzle-orm-1.0.0-rc.6.tgz#a20df879bab9e49f4870511ec190acb0f71bf51f"
   integrity sha512-z/2UDIuD/IbA862MbficiLc0BZodaWoXqSrv3Opdi1k0lx5oK4iX+rayJ1RwHbwFvvDGJpVP2mTYwxefar1xEg==
 
+loglevel@^1.9.2:
+  version "1.9.2"
+  resolved "https://registry.yarnpkg.com/loglevel/-/loglevel-1.9.2.tgz#c2e028d6c757720107df4e64508530db6621ba08"
+  integrity sha512-HgMmCqIJSAKqo68l0rS2AanEWfkxaZ5wNiEFb5ggm08lDs9Xl2KxBlX3PTcaD2chBM1gXAYf491/M2Rv8Jwayg==
+
 pngjs@7.0.0:
   version "7.0.0"
   resolved "https://registry.yarnpkg.com/pngjs/-/pngjs-7.0.0.tgz#a8b7446020ebbc6ac739db6c5415a65d17090e26"
   integrity sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==
+
+zod@^4.1.13:
+  version "4.6.7"
+  resolved "https://registry.yarnpkg.com/zod/-/zod-4.6.7.tgz#e806cf64a7f4e37635ce9f2f52c04c3766f75e5b"
+  integrity sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==

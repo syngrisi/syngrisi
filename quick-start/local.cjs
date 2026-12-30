@@ -22,7 +22,7 @@ function atomicWrite(path, data) {
 }
 
 function directory(path) {
-    if (!fs.existsSync(path)) fs.mkdirSync(path)
+    fs.mkdirSync(path, { recursive: true })
     if (!fs.lstatSync(path).isDirectory()) throw Error('Expected a local directory: ' + path)
 }
 
@@ -30,13 +30,18 @@ function withStorage(root, action) {
     const dir = join(root, '.syngrisi')
     directory(dir)
     const ignore = join(dir, '.gitignore')
-    if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, ignores, { flag: 'wx' })
+    try {
+        fs.writeFileSync(ignore, ignores, { flag: 'wx' })
+    } catch (error) {
+        if (error.code !== 'EEXIST') throw error
+    }
     const rules = fs.readFileSync(ignore, 'utf8').split(/\r?\n/)
     if (!ignores.trim().split('\n').every(rule => rules.includes(rule))) {
         throw Error('Missing local exclusions in .syngrisi/.gitignore: ' + ignores)
     }
     const file = join(dir, 'state.sqlite')
-    if (fs.existsSync(file) && !fs.lstatSync(file).isFile()) throw Error('Expected a local SQLite file')
+    const existing = fs.lstatSync(file, { throwIfNoEntry: false })
+    if (existing && !existing.isFile()) throw Error('Expected a local SQLite file')
     const db = drizzle(file)
     try {
         db.$client.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, time TEXT NOT NULL, findings TEXT NOT NULL) STRICT')
@@ -132,4 +137,4 @@ function history(root = process.cwd()) {
     return withStorage(root, (_, db) => db.select().from(runs).orderBy(desc(runs.id)).limit(100).all())
 }
 
-module.exports = { check, history }
+module.exports = { check, history, readManifest, decode, digest }

@@ -31,10 +31,13 @@ export default function ReviewQueue() {
     const page = Math.max(1, Number.parseInt(params.get('page') || '1', 10) || 1);
     const status = params.get('status');
     const scope = ['app', 'branch', 'run'].filter(key => params.get(key));
+    // Failed comparisons can inherit the approval of the reference image.
+    // Approving the actual screenshot changes a failed check to passed.
+    const failed = { status: 'failed', markedAs: { $ne: 'bug' } };
+    const unreviewed = { status: 'new', markedAs: { $nin: ['accepted', 'bug'] } };
     const filter = {
         ...Object.fromEntries(scope.map(key => [key, params.get(key)])),
-        status: status === 'new' || status === 'failed' ? status : { $in: ['failed', 'new'] },
-        markedAs: { $nin: ['accepted', 'bug'] },
+        ...(status === 'failed' ? failed : status === 'new' ? unreviewed : { $or: [failed, unreviewed] }),
     };
     const queue = useQuery({
         queryKey: ['review_queue', filter, page],

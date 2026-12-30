@@ -145,14 +145,13 @@ https://github.com/user-attachments/assets/3dca7b0f-5056-423d-bef7-81d2ac6f6125
 
 ### Try a local check
 
-With Node.js 22.19+ and Yarn Classic, run this from the checkout.
+With Node.js 22.19+ and Corepack, run this from the Syngrisi checkout. From another project, use the full path to the same launcher.
 
 ```sh
-yarn --cwd quick-start install --frozen-lockfile
-yarn --cwd quick-start start
+./quick-start/syngrisi
 ```
 
-The [local trial](quick-start/README.md) detects a one-pixel change, shows a diagnostic hint and verifies the restored image. It uses SQLite for local history. You can share approved PNGs and a JSON manifest via Git.
+The launcher installs dependencies in the Syngrisi checkout on first use and initializes `.syngrisi/` in the current directory. The [local trial](quick-start/README.md) detects a one-pixel change, shows a diagnostic hint and verifies the restored image. It uses SQLite for local history. You can share approved PNGs and a JSON manifest via Git.
 
 ### Scaffold a new project (recommended)
 

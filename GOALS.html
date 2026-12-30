@@ -254,19 +254,21 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "evidence": [
         "docs-src/adoption-2027/pilot.md",
         "docs-src/adoption-2027/first-run.md",
-        "docs-src/adoption-2027/fieldwork/first-run.md"
+        "docs-src/adoption-2027/fieldwork/first-run.md",
+        "quick-start/cli.test.cjs",
+        "quick-start/mongo.test.cjs"
       ],
       "experiments": [],
       "group": "Внедрение",
       "id": 1,
-      "next": "Провести пять независимых попыток с новыми участниками после согласования.",
-      "note": "Подготовлены карточка участника и лист ведущего на пять независимых попыток. Наблюдений пока нет.",
+      "next": "После согласования проверить путь первого запуска с пятью новыми участниками. Автоматическая проверка не заменяет наблюдения.",
+      "note": "Одна команда из каталога приложения создаёт .syngrisi и показывает контрольное изменение. Проверены чистый клон, пробелы в путях, пустой кэш, повторный запуск и отдельная история. Для переноса проверены предпросмотр и конфликт в заполненной базе.",
       "priority": 1,
       "progress_at": 4,
       "stage": "verification",
       "title": "Первый обнаруженный дефект за 15 минут",
       "verdict": "partial",
-      "version": 6,
+      "version": 7,
       "wave": "2027 Q1"
     },
     {
@@ -618,9 +620,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "wave": "2027 Q1"
     },
     {
-      "alerts": [
-        "stale"
-      ],
+      "alerts": [],
       "backlog": [],
       "baseline": "Есть поиск похожих изменений и ссылки на проверки. Время разбора текущего интерфейса неизвестно.",
       "blocker": "",
@@ -647,19 +647,21 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "docs-src/adoption-2027/positioning.md",
         "docs-src/adoption-2027/review.html",
         "docs-src/adoption-2027/review-queue.md",
-        "docs-src/adoption-2027/queue-smoke.cjs"
+        "docs-src/adoption-2027/queue-smoke.cjs",
+        "docs-src/adoption-2027/queue-benchmark.md",
+        "docs-src/adoption-2027/queue-benchmark.cjs"
       ],
       "experiments": [],
       "group": "Разбор изменений",
       "id": 10,
-      "next": "Сравнить время и ошибки в очереди и обычном просмотрщике на парных наборах с пятью ревьюерами.",
-      "note": "Review Queue встроена в Syngrisi. Проверены фильтры статуса, J/K, отметка бага и принятие с переходом к следующему тесту. При ошибке записи сравнение остаётся открытым.",
+      "next": "Отдельно проверить причину пауз и провести сравнение с пятью ревьюерами, включая ошибки и время принятия решений.",
+      "note": "Пять пар по 12 сравнений в Chromium. Медианы Test Results 12,518 с, Review Queue 2,001 с. Медиана парной экономии 81,2%. В обычном интерфейсе было 11 задержек свыше 5 с. Время решений людей не измерялось.",
       "priority": 1,
-      "progress_at": 9,
+      "progress_at": 13,
       "stage": "implementation",
       "title": "Разбирать повторяющиеся изменения на 30% быстрее",
-      "verdict": "pending",
-      "version": 3,
+      "verdict": "partial",
+      "version": 4,
       "wave": "2027 Q2"
     },
     {
@@ -3254,6 +3256,39 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "10 из 10 эталонов прошли после клона, перезапуска и переноса через SDK на чистый сервер 3.19.1 с MongoDB. Смена каждого из шести полей даёт new. Восстановление изображения даёт passed.",
       "verdict": "keep",
       "version": 6
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "quick-start/cli.test.cjs",
+        "quick-start/mongo.test.cjs"
+      ],
+      "id": 1,
+      "next": "После согласования проверить путь первого запуска с пятью новыми участниками. Автоматическая проверка не заменяет наблюдения.",
+      "note": "Одна команда из каталога приложения создаёт .syngrisi и показывает контрольное изменение. Проверены чистый клон, пробелы в путях, пустой кэш, повторный запуск и отдельная история. Для переноса проверены предпросмотр и конфликт в заполненной базе.",
+      "verdict": "partial",
+      "version": 7
+    },
+    {
+      "action": "result",
+      "changes": {
+        "verdict": [
+          "pending",
+          "partial"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/queue-benchmark.md",
+        "docs-src/adoption-2027/queue-benchmark.cjs"
+      ],
+      "id": 10,
+      "next": "Отдельно проверить причину пауз и провести сравнение с пятью ревьюерами, включая ошибки и время принятия решений.",
+      "note": "Пять пар по 12 сравнений в Chromium. Медианы Test Results 12,518 с, Review Queue 2,001 с. Медиана парной экономии 81,2%. В обычном интерфейсе было 11 задержек свыше 5 с. Время решений людей не измерялось.",
+      "verdict": "partial",
+      "version": 4
     }
   ],
   "lang": "ru",
@@ -3427,9 +3462,19 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "target": 10,
       "unit": "шт.",
       "value": 10
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 10,
+      "name": "Сокращение времени навигации",
+      "scope": "Chromium, 5 пар по 12 сравнений, без решений",
+      "target": 20,
+      "unit": "%",
+      "value": 81.2
     }
   ],
-  "revision": 84,
+  "revision": 87,
   "schema": 1,
   "timeline": [
     {
@@ -3502,6 +3547,12 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "accepted": 1,
       "date": "2026-12-30",
       "session": 12,
+      "total": 11
+    },
+    {
+      "accepted": 1,
+      "date": "2026-12-30",
+      "session": 13,
       "total": 11
     }
   ],

@@ -159,17 +159,49 @@ test('Ten Quick Start Git baselines can be replayed and accepted on a clean Mong
     const local = await startSdkAdapter({ root: clone })
     cleanup.unshift(() => local.close())
     const mongo = await startMongoServer(root, cleanup)
-    const imported = new Map()
-    for (const entry of approved) {
-        const snapshotId = await withCheck(page, mongo, entry, async (result, driver) => {
-            assert.deepEqual([result.status].flat(), ['new'])
-            assert.ok(result.actualSnapshotId)
-            const accepted = await driver.acceptCheck({ checkId: result._id, baselineId: result.actualSnapshotId })
-            assert.equal(accepted.markedAs, 'accepted')
-            return result.actualSnapshotId
-        })
-        imported.set(entry.name, snapshotId)
+    const migrate = (...args) => {
+        const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('SYNGRISI_')))
+        const output = execFileSync(process.execPath, [join(__dirname, 'syngrisi'), 'migrate', '--url', mongo.url, ...args],
+            { cwd: clone, env, encoding: 'utf8', stdio: 'pipe' })
+        return JSON.parse(output).rows
     }
+    const countChecks = async () => {
+        const response = await fetch(new URL('v1/checks?limit=1', mongo.url))
+        assert.equal(response.status, 200)
+        return (await response.json()).totalResults
+    }
+    const preview = migrate()
+    assert.equal(await countChecks(), 0)
+    assert.equal(preview.length, approved.length)
+    assert.ok(preview.every(row => row.status === 'missing'))
+    const imported = new Map(migrate('--apply').map(row => {
+        assert.equal(row.status, 'imported')
+        assert.ok(row.snapshotId)
+        return [row.name, row.snapshotId]
+    }))
+    assert.ok(migrate('--apply').every(row => row.status === 'identical'))
+    assert.equal(await countChecks(), samples.length)
+    // A conflict anywhere must block the entire batch, including a missing first row.
+    const manifestPath = join(clone, '.syngrisi', 'baselines.json')
+    const extra = { ...manifest.baselines[0], name: 'pending-import' }
+    const conflict = { ...manifest.baselines[0], sha256: manifest.baselines[1].sha256 }
+    writeFileSync(manifestPath, JSON.stringify({ version: 2, baselines: [extra, conflict] }))
+    assert.throws(() => migrate('--apply'), error => {
+        assert.equal(error.status, 1)
+        const plan = JSON.parse(error.stdout)
+        assert.equal(plan.blocked, true)
+        assert.deepEqual(plan.rows.map(row => row.status), ['missing', 'conflict'])
+        return true
+    })
+    assert.equal(await countChecks(), samples.length)
+    writeFileSync(manifestPath, JSON.stringify({ version: 1, baselines: [{ name: extra.name, sha256: extra.sha256 }] }))
+    assert.throws(() => migrate(), error => error.status === 2 && error.stderr.includes('Name-only baselines'))
+    const scope = ['--app', identity.app, '--branch', identity.branch, '--browser', identity.browserName,
+        '--os', identity.os, '--viewport', identity.viewport]
+    assert.equal(migrate(...scope)[0].status, 'missing')
+    assert.equal(migrate(...scope, '--apply')[0].status, 'imported')
+    assert.equal(migrate(...scope)[0].status, 'identical')
+    writeFileSync(manifestPath, JSON.stringify(manifest))
     assert.equal(new Set(imported.values()).size, samples.length)
     for (const sample of samples) {
         assert.deepEqual((await withCheck(page, local, sample)).status, ['passed'], sample.name)
