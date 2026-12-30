@@ -1,5 +1,5 @@
 import { localDir } from '../lib/localMode';
-import { visual } from '../lib/visual';
+import { requireVisual } from '../lib/visual';
 import { Test } from '@models';
 import { RunDocument } from '@models/Run.model';
 import { env } from '@env';
@@ -54,9 +54,7 @@ const notifyRunStatus = async (run: RunStatusTarget): Promise<void> => {
     }
 
     try {
-        const tests = visual
-            ? await visual.many(Test, { run: run._id }, {}, ['status'])
-            : await Test.find({ run: run._id } as never).select('status').lean().exec();
+        const tests = await requireVisual().many(Test, { run: run._id }, {}, ['status']);
         const { state, description } = aggregateRunState(tests.map((t) => t.status));
 
         const controller = new AbortController();

@@ -1,14 +1,14 @@
-import type { Types } from "mongoose";
+import type { ObjectId } from '@mikro-orm/mongodb';
 
 export interface RequestUser {
-  _id: Types.ObjectId
-  changePassword: (currentPassword: string, newPassword: string) => void;
-  apiKey: string;
-  username: string;
-  role?: string;
-  id?: string;
-  firstName?: string;
-  lastName?: string;
-  save: () => void;
-  setPassword: (newPassword: string) => void;
+    _id: ObjectId | string;
+    changePassword?: (currentPassword: string, newPassword: string) => void;
+    apiKey?: string;
+    username: string;
+    role?: string;
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+    save?: () => void;
+    setPassword?: (newPassword: string) => void;
 }

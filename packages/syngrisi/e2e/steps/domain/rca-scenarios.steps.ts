@@ -2,7 +2,7 @@ import { Given, When, Then } from '@fixtures';
 import type { AppServerFixture, TestStore } from '@fixtures';
 import { chromium } from '@playwright/test';
 import { createLogger } from '@lib/logger';
-import mongoose from 'mongoose';
+import { MongoClient, ObjectId } from 'mongodb';
 import { gzipSync } from 'node:zlib';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -652,10 +652,6 @@ async function ensureActualDomSnapshotExists(
         throw new Error('Cannot repair DOM snapshot: missing connection string');
     }
 
-    if (mongoose.connection.readyState === 0) {
-        await mongoose.connect(connectionString);
-    }
-
     const serialized = JSON.stringify(domDump);
     const hash = crypto.createHash('sha256').update(serialized, 'utf8').digest('hex');
     const compressed = gzipSync(Buffer.from(serialized, 'utf8'));
@@ -672,27 +668,34 @@ async function ensureActualDomSnapshotExists(
     await fs.promises.mkdir(domSnapshotsPath, { recursive: true });
     await fs.promises.writeFile(path.join(domSnapshotsPath, filename), compressed);
 
-    const domSnapshotsCollection = mongoose.connection.collection('vrsdomsnapshots');
-    const existingSnapshot = await domSnapshotsCollection.findOne({
-        checkId: new mongoose.Types.ObjectId(checkId),
-        type: 'actual',
-    });
+    const client = new MongoClient(connectionString);
+    await client.connect();
+    try {
+        const db = client.db();
+        const domSnapshotsCollection = db.collection('vrsdomsnapshots');
+        const existingSnapshot = await domSnapshotsCollection.findOne({
+            checkId: new ObjectId(checkId),
+            type: 'actual',
+        });
 
-    if (existingSnapshot) {
-        return;
+        if (existingSnapshot) {
+            return;
+        }
+
+        await domSnapshotsCollection.insertOne({
+            checkId: new ObjectId(checkId),
+            type: 'actual',
+            filename,
+            hash,
+            compressed: true,
+            originalSize: Buffer.byteLength(serialized, 'utf8'),
+            compressedSize: compressed.length,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+    } finally {
+        await client.close();
     }
-
-    await domSnapshotsCollection.insertOne({
-        checkId: new mongoose.Types.ObjectId(checkId),
-        type: 'actual',
-        filename,
-        hash,
-        compressed: true,
-        originalSize: Buffer.byteLength(serialized, 'utf8'),
-        compressedSize: compressed.length,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-    });
 }
 
 Then(

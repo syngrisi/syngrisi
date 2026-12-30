@@ -3,8 +3,8 @@ import { promises as fsp } from 'fs';
 import path from 'path';
 import { config } from '@config';
 import { createTable } from '@utils/stringTable';
+import { requireMongoDb } from '../../server/lib/mongoStorage';
 import { IOutputWriter } from '../lib/output-writer';
-import { Snapshot } from '../lib';
 
 /**
  * Format bytes to human readable format
@@ -68,11 +68,11 @@ export async function handleOrphanFilesTask(
         output.write('> get all snapshot filenames from database');
         // Use cursor to avoid 16MB distinct() limit
         const snapshotFilenames = new Set<string>();
-        const cursor = Snapshot.find().select('filename').cursor();
+        const cursor = requireMongoDb().collection('vrssnapshots').find({}, { projection: { filename: 1 } });
 
         let processedCount = 0;
         for await (const doc of cursor) {
-            if (doc.filename) {
+            if (typeof doc.filename === 'string' && doc.filename) {
                 snapshotFilenames.add(doc.filename);
             }
             processedCount++;

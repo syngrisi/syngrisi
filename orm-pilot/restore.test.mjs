@@ -6,8 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BSON, MongoClient } from 'mongodb'
 import { MongoMemoryServer } from 'mongodb-memory-server-core'
-import { mongoose, Setting, Baseline, Check } from './legacy.mjs'
-import Snapshot from '../packages/syngrisi/src/server/models/Snapshot.model.ts'
+import { mongoose, Setting, Baseline, Check, Snapshot } from './legacy.mjs'
 import { openStore } from './store.mjs'
 
 const collections = [

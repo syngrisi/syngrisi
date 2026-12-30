@@ -1,17 +1,10 @@
 import { promises as fsp } from 'fs';
 import path from 'path';
-import mongoose from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { config } from '@config';
 import { createTable } from '@utils/stringTable';
+import { type ActiveMongoDb, requireMongoDb } from '../../server/lib/mongoStorage';
 import { IOutputWriter } from '../lib/output-writer';
-import {
-    Snapshot,
-    Check,
-    Test,
-    Run,
-    Suite,
-    Baseline,
-} from '../lib';
 
 // Supported image formats
 const SUPPORTED_IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif'];
@@ -28,6 +21,10 @@ function isImageFile(filename: string): boolean {
 interface FileEntry {
     name: string;
     isDirectory(): boolean;
+}
+
+function toObjectIds(ids: string[]): ObjectId[] {
+    return ids.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
 }
 
 export interface HandleDatabaseConsistencyOptions {
@@ -60,18 +57,26 @@ export async function handleDatabaseConsistencyTask(
         output.write('---------------------------------');
         output.write('STAGE #1: Calculate Common stats');
 
+        const db = requireMongoDb();
+        const baselinesCol = db.collection('vrsbaselines');
+        const runsCol = db.collection('vrsruns');
+        const suitesCol = db.collection('vrssuites');
+        const testsCol = db.collection('vrstests');
+        const checksCol = db.collection('vrschecks');
+        const snapshotsCol = db.collection('vrssnapshots');
+
         output.write('get baselines count');
-        const baselinesCount = await Baseline.countDocuments();
+        const baselinesCount = await baselinesCol.countDocuments();
         output.write('get runs count');
-        const runsCount = await Run.countDocuments();
+        const runsCount = await runsCol.countDocuments();
         output.write('get suites count');
-        const suitesCount = await Suite.countDocuments();
+        const suitesCount = await suitesCol.countDocuments();
         output.write('get tests count');
-        const testsCount = await Test.countDocuments();
+        const testsCount = await testsCol.countDocuments();
         output.write('get checks count');
-        const checksCount = await Check.countDocuments();
+        const checksCount = await checksCol.countDocuments();
         output.write('get snapshots count');
-        const snapshotsCount = await Snapshot.countDocuments();
+        const snapshotsCount = await snapshotsCol.countDocuments();
 
         output.write('get files data');
         const allFilesBefore = (await fsp.readdir(config.defaultImagesPath, { withFileTypes: true }))
@@ -99,12 +104,12 @@ export async function handleDatabaseConsistencyTask(
         output.write('> building baseline snapshot references (protected from deletion)');
         const baselineSnapshotIds = new Set<string>();
         const baselineSnapshotFilenames = new Set<string>();
-        const baselineCursor = Baseline.find().select('snapshootId').cursor();
+        const baselineCursor = baselinesCol.find({}, { projection: { snapshootId: 1 } });
         let baselinesProcessed = 0;
 
         for await (const baseline of baselineCursor) {
             if (baseline.snapshootId) {
-                baselineSnapshotIds.add(baseline.snapshootId.toString());
+                baselineSnapshotIds.add(String(baseline.snapshootId));
             }
             baselinesProcessed++;
             if (baselinesProcessed % 10000 === 0) {
@@ -119,10 +124,10 @@ export async function handleDatabaseConsistencyTask(
         const snapshotsByFilename = new Map<string, string>();
 
         let snapshotsProcessed = 0;
-        const snapshotCursor = Snapshot.find().select('filename _id').cursor();
+        const snapshotCursor = snapshotsCol.find({}, { projection: { filename: 1, _id: 1 } });
         for await (const snapshot of snapshotCursor) {
-            const snapshotId = (snapshot as any)._id.toString();
-            if (snapshot.filename) {
+            const snapshotId = String(snapshot._id);
+            if (typeof snapshot.filename === 'string' && snapshot.filename) {
                 snapshotFilenamesSet.add(snapshot.filename);
                 snapshotsByFilename.set(snapshot.filename, snapshotId);
 
@@ -191,7 +196,7 @@ export async function handleDatabaseConsistencyTask(
 
         // Build checks index using cursor
         output.write('> calculate abandoned checks (checks with missing snapshots)');
-        const abandonedChecks = await Check.aggregate([
+        const abandonedChecks = await checksCol.aggregate([
             {
                 $lookup: {
                     from: 'vrssnapshots',
@@ -221,13 +226,13 @@ export async function handleDatabaseConsistencyTask(
                     _id: 1
                 }
             }
-        ]);
-        const abandonedCheckIds = abandonedChecks.map(c => c._id.toString());
+        ]).toArray();
+        const abandonedCheckIds = abandonedChecks.map(c => String(c._id));
         output.write(`>> found ${abandonedCheckIds.length} abandoned checks`);
 
         // Calculate empty tests (tests without checks)
         output.write('> calculate empty tests');
-        const emptyTests = await Test.aggregate([
+        const emptyTests = await testsCol.aggregate([
             {
                 $lookup: {
                     from: 'vrschecks',
@@ -246,13 +251,13 @@ export async function handleDatabaseConsistencyTask(
                     _id: 1
                 }
             }
-        ]);
-        const emptyTestIds = emptyTests.map(t => t._id.toString());
+        ]).toArray();
+        const emptyTestIds = emptyTests.map(t => String(t._id));
         output.write(`>> found ${emptyTestIds.length} empty tests`);
 
         // Calculate empty runs (runs without checks)
         output.write('> calculate empty runs');
-        const emptyRuns = await Run.aggregate([
+        const emptyRuns = await runsCol.aggregate([
             {
                 $lookup: {
                     from: 'vrschecks',
@@ -271,13 +276,13 @@ export async function handleDatabaseConsistencyTask(
                     _id: 1
                 }
             }
-        ]);
-        const emptyRunIds = emptyRuns.map(r => r._id.toString());
+        ]).toArray();
+        const emptyRunIds = emptyRuns.map(r => String(r._id));
         output.write(`>> found ${emptyRunIds.length} empty runs`);
 
         // Calculate empty suites (suites without checks)
         output.write('> calculate empty suites');
-        const emptySuites = await Suite.aggregate([
+        const emptySuites = await suitesCol.aggregate([
             {
                 $lookup: {
                     from: 'vrschecks',
@@ -296,8 +301,8 @@ export async function handleDatabaseConsistencyTask(
                     _id: 1
                 }
             }
-        ]);
-        const emptySuiteIds = emptySuites.map(s => s._id.toString());
+        ]).toArray();
+        const emptySuiteIds = emptySuites.map(s => String(s._id));
         output.write(`>> found ${emptySuiteIds.length} empty suites`);
         output.write('~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~');
         output.write('Current inconsistent items:');
@@ -339,21 +344,18 @@ export async function handleDatabaseConsistencyTask(
             let useTransaction = true;
 
             // Check if MongoDB supports transactions (requires replica set or sharded cluster)
-            // @ts-ignore - accessing internal mongoose connection
-            const isReplicaSet = mongoose.connection.db?.admin &&
-                               await mongoose.connection.db.admin()
-                                   .command({ isMaster: 1 })
-                                   .then((result: { setName?: string; msg?: string }) => !!(result.setName || result.msg === 'isdbgrid'))
-                                   .catch(() => false);
+            const isReplicaSet = await db.command({ hello: 1 })
+                .then((result) => Boolean(result.setName || result.msg === 'isdbgrid'))
+                .catch(() => false);
 
             // Try to use transaction if supported (requires replica set)
-            let session: mongoose.ClientSession | undefined;
+            let session: ReturnType<ActiveMongoDb['client']['startSession']> | undefined;
             if (isReplicaSet) {
                 try {
-                    session = await mongoose.startSession();
-                    await session.startTransaction();
+                    session = db.client.startSession();
+                    session.startTransaction();
                     output.write('> using MongoDB transaction for data consistency');
-                } catch (err) {
+                } catch {
                     if (session) {
                         await session.endSession();
                         session = undefined;
@@ -373,36 +375,36 @@ export async function handleDatabaseConsistencyTask(
                 // This ensures that each run only deletes one "layer" of dependencies
 
                 output.write('> remove abandoned snapshots');
-                const snapshotsResult = await Snapshot.deleteMany(
-                    { _id: { $in: abandonedSnapshotIds } },
+                const snapshotsResult = await snapshotsCol.deleteMany(
+                    { _id: { $in: toObjectIds(abandonedSnapshotIds) } },
                     deleteOptions
                 );
                 output.write(`>> deleted ${snapshotsResult.deletedCount} snapshots`);
 
                 output.write('> remove abandoned checks');
-                const checksResult = await Check.deleteMany(
-                    { _id: { $in: abandonedCheckIds } },
+                const checksResult = await checksCol.deleteMany(
+                    { _id: { $in: toObjectIds(abandonedCheckIds) } },
                     deleteOptions
                 );
                 output.write(`>> deleted ${checksResult.deletedCount} checks`);
 
                 output.write('> remove empty tests');
-                const testsResult = await Test.deleteMany(
-                    { _id: { $in: emptyTestIds } },
+                const testsResult = await testsCol.deleteMany(
+                    { _id: { $in: toObjectIds(emptyTestIds) } },
                     deleteOptions
                 );
                 output.write(`>> deleted ${testsResult.deletedCount} tests`);
 
                 output.write('> remove empty runs');
-                const runsResult = await Run.deleteMany(
-                    { _id: { $in: emptyRunIds } },
+                const runsResult = await runsCol.deleteMany(
+                    { _id: { $in: toObjectIds(emptyRunIds) } },
                     deleteOptions
                 );
                 output.write(`>> deleted ${runsResult.deletedCount} runs`);
 
                 output.write('> remove empty suites');
-                const suitesResult = await Suite.deleteMany(
-                    { _id: { $in: emptySuiteIds } },
+                const suitesResult = await suitesCol.deleteMany(
+                    { _id: { $in: toObjectIds(emptySuiteIds) } },
                     deleteOptions
                 );
                 output.write(`>> deleted ${suitesResult.deletedCount} suites`);
@@ -474,12 +476,12 @@ export async function handleDatabaseConsistencyTask(
             output.write('~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~');
             output.write('Current items:');
             const afterStatTable = createTable([
-                { item: 'baselines', count: await Baseline.countDocuments() },
-                { item: 'suites', count: await Suite.countDocuments() },
-                { item: 'runs', count: await Run.countDocuments() },
-                { item: 'tests', count: await Test.countDocuments() },
-                { item: 'checks', count: await Check.countDocuments() },
-                { item: 'snapshots', count: await Snapshot.countDocuments() },
+                { item: 'baselines', count: await baselinesCol.countDocuments() },
+                { item: 'suites', count: await suitesCol.countDocuments() },
+                { item: 'runs', count: await runsCol.countDocuments() },
+                { item: 'tests', count: await testsCol.countDocuments() },
+                { item: 'checks', count: await checksCol.countDocuments() },
+                { item: 'snapshots', count: await snapshotsCol.countDocuments() },
                 { item: 'files', count: allFilesAfter.length },
             ]);
             output.write(afterStatTable);

@@ -1,5 +1,5 @@
-import mongoose from 'mongoose';
 import { env } from '../../server/envConfig';
+import { closeMongoStorage, openMongoStorage } from '../../server/lib/mongoStorage';
 
 const visualUsesSqlite = Boolean(env.SYNGRISI_LOCAL_DIR) || env.SYNGRISI_VISUAL_DRIVER === 'mikro-sqlite';
 
@@ -13,15 +13,13 @@ export function requireMongoBackupStorage() {
     }
 }
 
-const connect = async () => {
-    const { config } = await import('../../server/config');
-    const connection = await mongoose.connect(config.connectionString, {});
-    console.log(`Mongoose default connection open to: '${config.connectionString}', models: '${Object.keys(connection.models).join(', ')}'`);
-    return connection;
-};
-
 export const runMongoCode = async (cb: () => Promise<void>) => {
-    await connect();
-    await cb();
-    await mongoose.connection.close();
+    const { config } = await import('../../server/config');
+    await openMongoStorage(config.connectionString);
+    console.log(`MongoDB connection open to: '${config.connectionString}'`);
+    try {
+        await cb();
+    } finally {
+        await closeMongoStorage();
+    }
 };

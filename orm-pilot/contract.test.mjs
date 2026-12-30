@@ -70,9 +70,8 @@ for (const engine of ['sqlite', 'mongo']) {
             await service.set(name, 'keep')
             await assert.rejects(service.set('no-such-setting', 1), /not found/)
             if (mongo) {
-                const original = await new AppSettings().init()
-                assert.equal((await original.get(name)).value, 'keep')
-                await original.set(name, 'legacy-update')
+                assert.equal((await Setting.findOne({ name }).lean()).value, 'keep')
+                await Setting.updateOne({ name }, { $set: { value: 'legacy-update' } })
                 await service.init()
                 assert.equal((await service.get(name)).value, 'legacy-update')
                 await service.set(name, 'keep')

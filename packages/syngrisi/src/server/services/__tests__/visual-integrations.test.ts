@@ -80,14 +80,6 @@ test('github-status and AI triage services work through mikro-sqlite visual stor
     assert.ok(store);
     closers.visual = () => store.close();
 
-    const failMongoose = (): never => assert.fail('Mongoose must not be used when visual is active');
-    t.mock.method(Test, 'find', failMongoose);
-    t.mock.method(Check, 'findById', failMongoose);
-    t.mock.method(Check, 'find', failMongoose);
-    t.mock.method(Check, 'findOneAndUpdate', failMongoose);
-    t.mock.method(App, 'findById', failMongoose);
-    t.mock.method(App, 'find', failMongoose);
-
     await t.test('githubStatusService.notifyRunStatus aggregates tests from visual store and posts commit status', async (st) => {
         const ghApp = await store.insert(App, { name: 'gh-status-app' });
         const run = await store.insert(Run, {

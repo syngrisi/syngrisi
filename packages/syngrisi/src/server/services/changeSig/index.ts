@@ -4,7 +4,7 @@ import { PNG } from 'pngjs';
 import { Check, App, Snapshot, type CheckDocument } from '@models';
 import { config } from '@config';
 import log from '@logger';
-import { visual } from '../../lib/visual';
+import { requireVisual } from '../../lib/visual';
 import { changeVectorFromRaw, cosineDistance, SIG_VERSION } from './descriptor';
 
 const scope = 'changeSig';
@@ -18,9 +18,7 @@ const failedWithDiff = { status: 'failed', diffId: { $exists: true, $ne: null } 
 // "<id>.png" (snapshots are de-duplicated by image hash, so a baseline can reuse another
 // snapshot's file), so resolve the real filename via the Snapshot document.
 async function readRaw(snapshotId: NonNullable<CheckDocument['actualSnapshotId']>) {
-    const snap = visual
-        ? await visual.one(Snapshot, { _id: snapshotId })
-        : await Snapshot.findById(snapshotId).select('filename').exec();
+    const snap = await requireVisual().one(Snapshot, { _id: snapshotId });
     if (!snap || !snap.filename) throw new Error(`snapshot not found or has no file: ${snapshotId}`);
     const buf = await fsp.readFile(path.join(config.defaultImagesPath, snap.filename));
     const png = PNG.sync.read(buf); // RGBA
@@ -42,8 +40,7 @@ export async function computeCheckSig(check: CheckDocument): Promise<Sig> {
         log.warn(`changeSig failed for ${check._id}: ${e}`, { scope });
         sig = { vector: [], version: SIG_VERSION, at: new Date(), failed: true };
     }
-    if (visual) await visual.patch(Check, check._id, { changeSig: sig });
-    else await Check.findByIdAndUpdate(check._id, { $set: { changeSig: sig } }).exec();
+    await requireVisual().patch(Check, check._id, { changeSig: sig });
     return sig;
 }
 
@@ -62,14 +59,16 @@ const CLAIM_TTL_MS = 10 * 60_000;
 // whole `changeSig` subdoc, clearing the claim.
 export async function findChecksNeedingSig(limit: number): Promise<string[]> {
     const staleBefore = new Date(Date.now() - CLAIM_TTL_MS);
-    const store = visual;
-    if (store && !store.mongoDatabase()) {
+    const store = requireVisual();
+    const db = store.mongoDatabase();
+    if (!db) {
         if (!Number.isSafeInteger(limit) || limit <= 0) return [];
         return store.claimSqliteSignatures(limit, SIG_VERSION, staleBefore);
     }
+    const collection = db.collection(Check.collection.name);
     const ids: string[] = [];
     for (let i = 0; i < limit; i++) {
-        const claimed = await Check.findOneAndUpdate(
+        const claimed = await collection.findOneAndUpdate(
             {
                 ...failedWithDiff,
                 $and: [
@@ -78,8 +77,8 @@ export async function findChecksNeedingSig(limit: number): Promise<string[]> {
                 ],
             },
             { $set: { 'changeSig.claimedAt': new Date() } },
-            { new: true, projection: { _id: 1 } },
-        ).exec();
+            { returnDocument: 'after', projection: { _id: 1 } },
+        );
         if (!claimed) break;
         ids.push(String(claimed._id));
     }
@@ -93,7 +92,7 @@ export async function computeForId(checkId: string): Promise<Sig> {
 }
 
 function findCheck(checkId: string) {
-    return visual ? visual.one(Check, { _id: checkId }) : Check.findById(checkId).exec();
+    return requireVisual().one(Check, { _id: checkId });
 }
 
 // One-time backfill over all failed checks lacking a current descriptor.
@@ -120,10 +119,11 @@ export type SimilarResult = {
 // other resolutions — same-viewport/other-browser candidates are included; only the query check
 // itself is excluded. The per-project gate is an optional cutoff (drops clearly-unrelated changes).
 export async function findSimilar(checkId: string): Promise<{ results: SimilarResult[]; gate: number }> {
+    const store = requireVisual();
     const query = await findCheck(checkId);
     if (!query) throw new Error(`check not found: ${checkId}`);
     const app = query.app
-        ? await (visual ? visual.one(App, { _id: query.app }) : App.findById(query.app).exec())
+        ? await store.one(App, { _id: query.app })
         : null;
     const gate = typeof app?.changeSimGate === 'number' ? app.changeSimGate : DEFAULT_GATE;
 
@@ -135,7 +135,7 @@ export async function findSimilar(checkId: string): Promise<{ results: SimilarRe
         run: query.run ?? null,
         _id: { $ne: query._id },
     };
-    const candidates = visual ? await visual.many(Check, filter) : await Check.find(filter).exec();
+    const candidates = await store.many(Check, filter);
 
     const scored: { check: CheckDocument; dist: number }[] = [];
     for (const c of candidates) {

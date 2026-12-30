@@ -1,11 +1,11 @@
-import { ObjectId } from 'bson';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { localDir } from '../lib/localMode';
 import { Webhook } from '@models';
-import { paginationOptions } from '@models/plugins/paginate.plugin';
+import { paginationOptions, toMongoSort } from '@models/plugins/paginate.plugin';
 import { PaginateOptions } from '@models/plugins/utils';
 import log from '@logger';
 import { validateWebhookUrl } from '@utils';
-import { visual } from '../lib/visual';
+import { requireMongoDb } from '../lib/mongoStorage';
 
 interface WebhookRow {
     _id: ObjectId;
@@ -56,17 +56,6 @@ const serializeWebhook = (row: WebhookRow): WebhookRecord => {
     return record;
 };
 
-const toMongoSort = (sort: string | { _id: -1 }): Record<string, 1 | -1> => {
-    if (typeof sort !== 'string') return sort;
-    const entries = sort
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((part): [string, 1 | -1] => (
-            part.startsWith('-') ? [part.slice(1), -1] : [part, 1]
-        ));
-    return Object.fromEntries(entries);
-};
-
 const normalizeWebhookFilter = (filter: Record<string, unknown>): Record<string, unknown> => {
     if (typeof filter._id === 'string' && ObjectId.isValid(filter._id)) {
         return { ...filter, _id: new ObjectId(filter._id) };
@@ -76,12 +65,10 @@ const normalizeWebhookFilter = (filter: Record<string, unknown>): Record<string,
 
 const triggerWebhooks = async (event: string, payload: unknown) => {
     if (localDir) return;
-    const db = visual?.mongoDatabase();
-    const webhooks = db
-        ? await db.collection<WebhookRow>(Webhook.collection.name)
-            .find({ events: event, enabled: { $ne: false } })
-            .toArray()
-        : await Webhook.find({ events: event, enabled: { $ne: false } });
+    const db = requireMongoDb();
+    const webhooks = await db.collection<WebhookRow>(Webhook.collection.name)
+        .find({ events: event, enabled: { $ne: false } })
+        .toArray();
 
     for (const webhook of webhooks) {
         try {
@@ -124,9 +111,7 @@ const triggerWebhooks = async (event: string, payload: unknown) => {
 };
 
 const getWebhooks = async (filter: Record<string, unknown>, options: PaginateOptions) => {
-    const db = visual?.mongoDatabase();
-    if (!db) return Webhook.paginate(filter, options);
-
+    const db = requireMongoDb();
     const collection = db.collection<WebhookRow>(Webhook.collection.name);
     const { sort, limit, page, skip, countStrategy } = paginationOptions(filter, options);
     const where = normalizeWebhookFilter(filter);
@@ -153,8 +138,7 @@ const getWebhooks = async (filter: Record<string, unknown>, options: PaginateOpt
 
 const createWebhook = async (data: { url: string; events?: string[]; secret?: string; enabled?: boolean }) => {
     await validateWebhookUrl(data.url);
-    const db = visual?.mongoDatabase();
-    if (!db) return Webhook.create(data);
+    const db = requireMongoDb();
 
     const doc: WebhookRow = {
         _id: new ObjectId(),
@@ -170,12 +154,7 @@ const createWebhook = async (data: { url: string; events?: string[]; secret?: st
 
 const updateWebhook = async (id: string, data: Partial<{ url: string; events: string[]; secret: string; enabled: boolean }>) => {
     if (data.url) await validateWebhookUrl(data.url);
-    const db = visual?.mongoDatabase();
-    if (!db) {
-        const webhook = await Webhook.findByIdAndUpdate(id, data, { new: true }).exec();
-        if (!webhook) throw new Error(`cannot find webhook with id: ${id}`);
-        return webhook;
-    }
+    const db = requireMongoDb();
 
     if (!ObjectId.isValid(id)) {
         throw new Error(`cannot find webhook with id: ${id}`);
@@ -197,12 +176,7 @@ const updateWebhook = async (id: string, data: Partial<{ url: string; events: st
 };
 
 const removeWebhook = async (id: string) => {
-    const db = visual?.mongoDatabase();
-    if (!db) {
-        const webhook = await Webhook.findByIdAndDelete(id).exec();
-        if (!webhook) throw new Error(`cannot find webhook with id: ${id}`);
-        return webhook;
-    }
+    const db = requireMongoDb();
 
     if (!ObjectId.isValid(id)) {
         throw new Error(`cannot find webhook with id: ${id}`);

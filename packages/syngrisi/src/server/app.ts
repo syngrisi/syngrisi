@@ -4,7 +4,7 @@ import compression from 'compression';
 import fileUpload from 'express-fileupload';
 import { cookieParser } from '@utils';
 import { localDir, localRoutes } from './lib/localMode';
-import { visual } from './lib/visual';
+import { getMongoDb } from './lib/mongoStorage';
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
 import passport from 'passport';
@@ -21,7 +21,6 @@ import aiRoutes from './routes/ai.route';
 
 import { compressionFilter, disableCors, apiLimiter, sdkVersionCheck } from './middlewares';
 import { corsEmbedMiddleware } from './middlewares/corsEmbed';
-import { User } from './models';
 import { authenticatePrincipal, deserializePrincipal } from './services/principal.service';
 import httpLoggerMiddleware from '@lib/httpLoggerWinston';
 import errorHandler from './middlewares/errorHandler';
@@ -66,7 +65,7 @@ if (config.enableHttpLogger) app.use(httpLoggerMiddleware);
 
 log.info('\t- authentication', logMeta);
 // Session and Passport setup
-const sessionDatabase = visual?.mongoDatabase();
+const sessionDatabase = getMongoDb();
 if (!localDir) app.use(session({
     secret: config.storeSessionKey,
     resave: false,
@@ -83,24 +82,13 @@ if (!localDir) app.use(session({
 }));
 app.use(passport.initialize());
 if (!localDir) app.use(passport.session());
-// passport-local-mongoose v9 returns async authenticate() - wrap it for passport-local callback API
-const asyncAuthenticate = User.authenticate();
 passport.use(new LocalStrategy({}, async (username, password, done) => {
     try {
-        if (visual?.mongoDatabase()) {
-            const result = await authenticatePrincipal(username, password);
-            if (result.user) {
-                done(null, result.user);
-            } else {
-                done(null, false, { message: result.message || 'Authentication failed' });
-            }
-            return;
-        }
-        const result = await asyncAuthenticate(username, password);
+        const result = await authenticatePrincipal(username, password);
         if (result.user) {
             done(null, result.user);
         } else {
-            done(null, false, { message: result.error?.message || 'Authentication failed' });
+            done(null, false, { message: result.message || 'Authentication failed' });
         }
     } catch (err) {
         done(err);
@@ -108,13 +96,8 @@ passport.use(new LocalStrategy({}, async (username, password, done) => {
 }));
 if (!localDir) initSSOStrategies(passport);
 
-const legacySerialize = User.serializeUser() as (user: Express.User, done: (err: unknown, id?: unknown) => void) => void;
 passport.serializeUser((user: Express.User, done: (err: unknown, id?: unknown) => void) => {
-    if (visual?.mongoDatabase()) {
-        done(null, (user as { username?: string })?.username);
-        return;
-    }
-    legacySerialize(user, done);
+    done(null, (user as { username?: string })?.username);
 });
 passport.deserializeUser(deserializePrincipal);
 

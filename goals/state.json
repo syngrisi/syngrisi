@@ -513,7 +513,7 @@
           "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
         },
         {
@@ -537,19 +537,26 @@
         "orm-pilot/server-smoke.mjs",
         "orm-pilot/cycle-smoke.mjs",
         "packages/syngrisi/src/server/lib/visual.ts",
-        "quick-start/mongo.test.cjs"
+        "quick-start/mongo.test.cjs",
+        "packages/syngrisi/src/server/server.ts",
+        "packages/syngrisi/src/server/lib/localMode.ts",
+        "orm-pilot/housekeeping-smoke.mjs",
+        "orm-pilot/housekeeping-cli-smoke.mjs",
+        "orm-pilot/backup-smoke.mjs",
+        "orm-pilot/browser-features.txt"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 13,
-      "next": "Определить объём командного режима и перенести управление сессиями и фоновыми заданиями. Расширить восстановление на повреждённые копии и аварийное завершение процесса.",
-      "note": "Открыли копию остановленного сервера с недоступным исходным каталогом. ID ссылок и байты PNG совпали на Node.js 22 и 24. Пройдены Review Queue, импорт Git и чтение MongoDB после переключения на Mongoose. Локальный режим поддерживает одного гостя.",
+      "next": "Поддерживать регрессию orm-pilot при изменениях схемы SQLite и маршрутов локального режима.",
+      "note": "Команда start:local поднимает полноценный интерфейс и Review Queue на SQLite без mongod; сессии, задачи обслуживания и бэкапы разделены по движкам. На Node 22.19.0 и 24.19.0 пройдены цикл создания/принятия/перезапуска, восстановление после SIGKILL, перенос из Git и 227/227 сценариев Chromium BDD.",
       "priority": 2,
-      "progress_at": 19,
-      "stage": "implementation",
+      "progress_at": 25,
+      "regression": false,
+      "stage": "accepted",
       "title": "Запустить полноценный Syngrisi на SQLite без MongoDB",
-      "verdict": "pending",
-      "version": 7,
+      "verdict": "keep",
+      "version": 9,
       "wave": "2027 Q2"
     },
     {
@@ -755,7 +762,7 @@
           "text": "Перенести снимки DOM и проверить связи при удалении"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
         },
         {
@@ -794,19 +801,26 @@
         "packages/syngrisi/src/server/services/__tests__/user-auth.test.ts",
         "packages/syngrisi/src/server/services/__tests__/visual-integrations.test.ts",
         "packages/syngrisi/src/server/services/__tests__/team-collections.test.ts",
-        "packages/syngrisi/src/server/services/sso/__tests__/sso-storage.test.ts"
+        "packages/syngrisi/src/server/services/sso/__tests__/sso-storage.test.ts",
+        "packages/syngrisi/package.json",
+        "packages/syngrisi/src/server/models/modelDescriptor.ts",
+        "packages/syngrisi/src/server/lib/logger.ts",
+        "packages/syngrisi/src/tasks/lib/dataBackupRestore.ts",
+        "orm-pilot/housekeeping-cli-smoke.mjs",
+        "orm-pilot/regression.mjs"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 19,
-      "next": "Перенести задачи обслуживания (src/tasks/core), транспорт логов winston-mongodb, убрать типы Model/HydratedDocument и connectDB(), снять гейт SYNGRISI_TEST_MODE и удалить пакеты mongoose и passport-local-mongoose.",
-      "note": "Учётные записи, PBKDF2-пароли, API-ключи, SSO, JWT-плагин, дампы админки, ShareToken, Webhook, PluginSettings, Log, AI Triage и GitHub commit status перенесены с запросов Mongoose на MikroORM. На Node 22.19.0 и 24.19.0 прошли по 13/13 групп регрессии orm-pilot (245 серверных тестов) и housekeeping-cli-smoke.",
+      "next": "Перед обновлением продуктового стенда сохранять резервную копию БД и каталога снимков.",
+      "note": "Все серверные операции, пользователи, сессии, командные коллекции, логгер и задачи обслуживания работают через MikroORM без зависимостей mongoose, passport-local-mongoose и winston-mongodb (0 файлов с импортом mongoose). На Node 22.19.0 и 24.19.0 пройдены 12/12 групп регрессии, 18 тестов задач и Chromium BDD (227/227 SQLite и 229/229 MongoDB).",
       "priority": 1,
-      "progress_at": 24,
-      "stage": "implementation",
+      "progress_at": 25,
+      "regression": false,
+      "stage": "accepted",
       "title": "Завершить переход серверных функций с Mongoose на MikroORM",
-      "verdict": "partial",
-      "version": 13,
+      "verdict": "keep",
+      "version": 15,
       "wave": "2027 Q2"
     },
     {
@@ -6360,6 +6374,225 @@
       "note": "Учётные записи, PBKDF2-пароли, API-ключи, SSO, JWT-плагин, дампы админки, ShareToken, Webhook, PluginSettings, Log, AI Triage и GitHub commit status перенесены с запросов Mongoose на MikroORM. На Node 22.19.0 и 24.19.0 прошли по 13/13 групп регрессии orm-pilot (245 серверных тестов) и housekeeping-cli-smoke.",
       "verdict": "partial",
       "version": 13
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": false,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            },
+            {
+              "done": true,
+              "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+            },
+            {
+              "done": true,
+              "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+            },
+            {
+              "done": true,
+              "text": "Отделить выбор базы и инициализацию индексов MongoDB от Mongoose, проверить старые индексы"
+            },
+            {
+              "done": true,
+              "text": "Перенести учётные записи, PBKDF2-пароли, SSO, командные коллекции, AI Triage и статус коммита без запросов Mongoose"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": true,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            },
+            {
+              "done": true,
+              "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+            },
+            {
+              "done": true,
+              "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+            },
+            {
+              "done": true,
+              "text": "Отделить выбор базы и инициализацию индексов MongoDB от Mongoose, проверить старые индексы"
+            },
+            {
+              "done": true,
+              "text": "Перенести учётные записи, PBKDF2-пароли, SSO, командные коллекции, AI Triage и статус коммита без запросов Mongoose"
+            }
+          ]
+        ],
+        "stage": [
+          "implementation",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/package.json",
+        "packages/syngrisi/src/server/models/modelDescriptor.ts",
+        "packages/syngrisi/src/server/lib/logger.ts",
+        "packages/syngrisi/src/tasks/lib/dataBackupRestore.ts",
+        "orm-pilot/housekeeping-cli-smoke.mjs"
+      ],
+      "id": 19,
+      "next": "Проверить итоговую приёмку цели №19.",
+      "note": "Удалены пакеты mongoose, passport-local-mongoose и winston-mongodb, снят гейт SYNGRISI_TEST_MODE, перенесены задачи обслуживания src/tasks/core, резервное копирование и транспорт логов. На Node 22.19.0 и 24.19.0 прошли 12/12 групп orm-pilot (245 серверных тестов), 18 тестов задач и 227/227 + 229/229 сценариев Chromium BDD на сборке 90d8567ae0a1.",
+      "verdict": "partial",
+      "version": 14
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "partial",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/orm-migration.md",
+        "packages/syngrisi/package.json",
+        "orm-pilot/regression.mjs",
+        "orm-pilot/housekeeping-cli-smoke.mjs"
+      ],
+      "id": 19,
+      "next": "Перед обновлением продуктового стенда сохранять резервную копию БД и каталога снимков.",
+      "note": "Все серверные операции, пользователи, сессии, командные коллекции, логгер и задачи обслуживания работают через MikroORM без зависимостей mongoose, passport-local-mongoose и winston-mongodb (0 файлов с импортом mongoose). На Node 22.19.0 и 24.19.0 пройдены 12/12 групп регрессии, 18 тестов задач и Chromium BDD (227/227 SQLite и 229/229 MongoDB).",
+      "verdict": "keep",
+      "version": 15
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Перенести настройки и сохранить поведение кеша"
+            },
+            {
+              "done": true,
+              "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
+            },
+            {
+              "done": false,
+              "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
+            },
+            {
+              "done": true,
+              "text": "Пройти E2E, миграцию из Git и обратное переключение"
+            },
+            {
+              "done": true,
+              "text": "Подключить App, Suite, Run, Test и Snapshot к серверным сервисам с сохранением валидации, значений по умолчанию и индексов"
+            },
+            {
+              "done": true,
+              "text": "Проверить через HTTP создание, принятие, смену эталона и перезапуск на трёх драйверах"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести настройки и сохранить поведение кеша"
+            },
+            {
+              "done": true,
+              "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
+            },
+            {
+              "done": true,
+              "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
+            },
+            {
+              "done": true,
+              "text": "Пройти E2E, миграцию из Git и обратное переключение"
+            },
+            {
+              "done": true,
+              "text": "Подключить App, Suite, Run, Test и Snapshot к серверным сервисам с сохранением валидации, значений по умолчанию и индексов"
+            },
+            {
+              "done": true,
+              "text": "Проверить через HTTP создание, принятие, смену эталона и перезапуск на трёх драйверах"
+            }
+          ]
+        ],
+        "stage": [
+          "implementation",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/server.ts",
+        "packages/syngrisi/src/server/lib/localMode.ts",
+        "orm-pilot/housekeeping-smoke.mjs",
+        "orm-pilot/housekeeping-cli-smoke.mjs",
+        "orm-pilot/backup-smoke.mjs",
+        "orm-pilot/browser-features.txt"
+      ],
+      "id": 13,
+      "next": "Проверить итоговую приёмку цели №13.",
+      "note": "Сессии, фоновые планировщики, CLI-задачи очистки и резервное копирование разделены между локальным режимом SQLite, визуальным драйвером mikro-sqlite и командным режимом mikro-mongo. Проверены start:local без mongod, восстановление после SIGKILL, перенос из Git и 227/227 сценариев Chromium BDD на SQLite.",
+      "verdict": "pending",
+      "version": 8
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/orm-migration.md",
+        "orm-pilot/cycle-smoke.mjs",
+        "orm-pilot/backup-smoke.mjs",
+        "orm-pilot/housekeeping-cli-smoke.mjs"
+      ],
+      "id": 13,
+      "next": "Поддерживать регрессию orm-pilot при изменениях схемы SQLite и маршрутов локального режима.",
+      "note": "Команда start:local поднимает полноценный интерфейс и Review Queue на SQLite без mongod; сессии, задачи обслуживания и бэкапы разделены по движкам. На Node 22.19.0 и 24.19.0 пройдены цикл создания/принятия/перезапуска, восстановление после SIGKILL, перенос из Git и 227/227 сценариев Chromium BDD.",
+      "verdict": "keep",
+      "version": 9
     }
   ],
   "lang": "ru",
@@ -6753,6 +6986,16 @@
       "target": 10,
       "unit": "комбинаций",
       "value": 10
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "down",
+      "id": 19,
+      "name": "Файлы с прямым импортом mongoose",
+      "scope": "src/server, TypeScript без *.test.ts, включая импорты типов",
+      "target": 0,
+      "unit": "файлов",
+      "value": 0
     }
   ],
   "receipts": {
@@ -6761,6 +7004,12 @@
       "id": null,
       "request": "1c2e451f5194100b7c8b88f254b880628208fc5aec64174ead303135f90f334a",
       "revision": 2
+    },
+    "agy-overnight-20261230": {
+      "date": "2026-12-30",
+      "id": null,
+      "request": "7cdc8bdda9fdae88370a4b6ba56abc9e6bd08912731900ec21dd81bd18a481f3",
+      "revision": 174
     },
     "audit-1": {
       "date": "2026-12-30",
@@ -7224,6 +7473,18 @@
       "request": "442cfa60286d5c88fdaabc76c88b21326edd071551fc2b59aa4fb8c6c42d3fc8",
       "revision": 164
     },
+    "orm-mongoose-removed-accept-v2": {
+      "date": "2026-12-30",
+      "id": 19,
+      "request": "a1a08fb65e3a0505a8b50e3ff8c5bc85e9e3511267414340a63b2c837f24533d",
+      "revision": 176
+    },
+    "orm-mongoose-removed-update": {
+      "date": "2026-12-30",
+      "id": 19,
+      "request": "55599d961b44295427a2e09145942655c0baeb6d765ab6889ce635adae9792ee",
+      "revision": 175
+    },
     "orm-next-20261230": {
       "date": "2026-12-30",
       "id": null,
@@ -7301,6 +7562,18 @@
       "id": 22,
       "request": "f9beeb0c13979dea7d28f5687be586374c572e1d11c1a99016b83f420c123fe3",
       "revision": 139
+    },
+    "orm-sqlite-full-accept": {
+      "date": "2026-12-30",
+      "id": 13,
+      "request": "dd74eb8957e2576f7c15025d16e6f1954251ed8a815633a7d0e3e0c29c8c1818",
+      "revision": 178
+    },
+    "orm-sqlite-full-update": {
+      "date": "2026-12-30",
+      "id": 13,
+      "request": "2445abfdabfe552bbb6dc8e819b273969570539d4535367c8cb529f2e86695a3",
+      "revision": 177
     },
     "orm-start-service-30": {
       "date": "2026-12-30",
@@ -7795,9 +8068,9 @@
       "revision": 152
     }
   },
-  "revision": 173,
+  "revision": 178,
   "schema": 1,
-  "seal": "92bbbf6c4e5a6942c021a347227b88ef5100023b3d7099ce7b457435303ce2d7",
+  "seal": "c1520e538a253f331fe470da52f2d23d9a6e70105346af79f0091777012c841b",
   "sessions": [
     "adoption-20261230",
     "improve-charts-20261230",
@@ -7822,7 +8095,8 @@
     "orm-ts-broad-session",
     "orm-independent-roles-24",
     "sy-orm-af00aaa989274f63",
-    "session-2026-12-30-mongo-indexes"
+    "session-2026-12-30-mongo-indexes",
+    "agy-overnight-20261230"
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"
 }

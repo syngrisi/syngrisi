@@ -1,6 +1,6 @@
-import Baseline from '../models/Baseline.model';
+import { ObjectId } from '@mikro-orm/mongodb';
 import log from '../lib/logger';
-import { ensureMongoIndexes } from '../lib/mongoStorage';
+import { ensureMongoIndexes, type ActiveMongoDb } from '../lib/mongoStorage';
 import type { Migration } from '../lib/migrations/types';
 
 const identFields = ['name', 'app', 'branch', 'browserName', 'viewport', 'os', 'snapshootId'] as const;
@@ -11,8 +11,13 @@ const pickIdent = (doc: Record<string, unknown>) => {
     return picked;
 };
 
-async function deduplicateBaselines(): Promise<void> {
-    const duplicates = await Baseline.aggregate<Record<string, unknown>>([
+async function deduplicateBaselines(db: ActiveMongoDb): Promise<void> {
+    const collection = db.collection('vrsbaselines');
+    const duplicates = await collection.aggregate<{
+        _id: Record<string, unknown>;
+        ids: unknown[];
+        count: number;
+    }>([
         {
             $group: {
                 _id: pickIdent({
@@ -31,30 +36,32 @@ async function deduplicateBaselines(): Promise<void> {
             },
         },
         { $match: { count: { $gt: 1 } } },
-    ]);
+    ]).toArray();
 
     for (const group of duplicates) {
-        const ids = (group.ids as Array<{ toString: () => string }>).map((id) => id.toString());
-        const keep = await Baseline.findOne({
-            _id: { $in: ids },
-        }).sort({ lastMarkedDate: -1, createdDate: -1, _id: -1 }).select('_id').lean();
+        const objectIds = group.ids.map((id) =>
+            id instanceof ObjectId ? id : new ObjectId(String(id)),
+        );
+        const keep = await collection
+            .find({ _id: { $in: objectIds } }, { projection: { _id: 1 } })
+            .sort({ lastMarkedDate: -1, createdDate: -1, _id: -1 })
+            .limit(1)
+            .next();
 
         if (!keep) continue;
-        const keepId = keep._id?.toString();
-        const toRemove = ids.filter((id) => id !== keepId);
-        if (toRemove.length > 0) {
-            log.warn(`deduplicating baselines ${JSON.stringify(group._id)}, removing ${toRemove.length} duplicates`, { scope: 'migration' });
-            await Baseline.deleteMany({ _id: { $in: toRemove } });
+        const keepId = keep._id.toString();
+        const removeObjectIds = objectIds.filter((id) => id.toString() !== keepId);
+        if (removeObjectIds.length > 0) {
+            log.warn(`deduplicating baselines ${JSON.stringify(group._id)}, removing ${removeObjectIds.length} duplicates`, { scope: 'migration' });
+            await collection.deleteMany({ _id: { $in: removeObjectIds } });
         }
     }
 }
 
 export const ensureBaselineUniqueness: Migration = {
     name: '2025-11-ensure-baseline-uniqueness',
-    up: async ({ connection }) => {
-        await deduplicateBaselines();
-        const db = connection?.db ?? Baseline.db.db;
-        if (!db) throw new Error('Expected an active MongoDB database for baseline uniqueness migration');
+    up: async ({ db }) => {
+        await deduplicateBaselines(db);
         await ensureMongoIndexes(db, 'vrsbaselines', [
             {
                 properties: [...identFields],

@@ -9,18 +9,14 @@ type Options = {
     mongoUri: string;
     dbName?: string;
     sqliteFile: string;
-    testMode: boolean;
+    testMode?: boolean;
 };
 
 export async function openSettings(options: Options): Promise<{ store: SettingsStore; close: () => Promise<void> }> {
-    if (options.driver === 'mongoose') {
-        const { mongooseSettings } = await import('./mongooseSettings');
-        return { store: mongooseSettings, close: async () => {} };
-    }
     const mongo = options.driver === 'mikro-mongo';
     if (!mongo && options.driver !== 'mikro-sqlite') throw Error('Unknown settings driver');
-    if (!mongo && (!options.testMode || !isAbsolute(options.sqliteFile))) {
-        throw Error('SQLite settings require test mode and an absolute SYNGRISI_SETTINGS_SQLITE_FILE');
+    if (!mongo && !isAbsolute(options.sqliteFile)) {
+        throw Error('SQLite settings require an absolute SYNGRISI_SETTINGS_SQLITE_FILE');
     }
     const { EntitySchema, MikroORM } = await import('@mikro-orm/core');
     const entities = [new EntitySchema({

@@ -59,13 +59,7 @@ test('MikroORM Mongo initializes database name and indexes without Mongoose and 
     process.env.SYNGRISI_TEST_MODE = 'true';
     process.env.SYNGRISI_VISUAL_DRIVER = 'mikro-mongo';
 
-    const { default: mongoose } = await import('mongoose');
-    await import('../../models');
     const { openSettings } = await import('../AppSettings/openSettings');
-
-    if (mongoose.connection.readyState !== 0) {
-        await mongoose.disconnect();
-    }
 
     const visualModule = await import('../visual');
     const tempRoot = mkdtempSync(join(tmpdir(), 'syngrisi-mongo-storage-'));
@@ -109,15 +103,7 @@ test('MikroORM Mongo initializes database name and indexes without Mongoose and 
         }
     });
 
-    for (const schema of visualSchemas) {
-        t.mock.method(mongoose.model(schema.name), 'init', () => {
-            assert.fail(`Mongoose Model.init() must not be called for ${schema.name}`);
-        });
-    }
-
-    assert.equal(mongoose.connection.readyState, 0);
-
-    // 1. Fresh database without Mongoose connection: builds every visual & settings index directly.
+    // 1. Fresh database without Mongoose: builds every visual & settings index directly.
     const freshDbName = 'SyngrisiFreshIdxTest_' + randomUUID();
     const freshUri = dbUri(freshDbName);
     const freshSettings = await openSettings({

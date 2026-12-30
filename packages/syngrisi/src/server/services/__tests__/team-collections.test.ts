@@ -1,20 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const stubMongooseMethod = (
-    target: object,
-    methodName: string,
-    restorers: Array<() => void>,
-): void => {
-    const original: unknown = Reflect.get(target, methodName);
-    Reflect.set(target, methodName, () => {
-        assert.fail(`Mongoose fallback must not be used in mikro-mongo mode (${methodName})`);
-    });
-    restorers.push(() => {
-        Reflect.set(target, methodName, original);
-    });
-};
-
 test('team collection services execute against visual.mongoDatabase() in mikro-mongo mode', async (t) => {
     const baseUri = process.env.SYNGRISI_MONGO_STORAGE_TEST_URI || process.env.SYNGRISI_SESSION_TEST_MONGO_URI;
     if (!baseUri) {
@@ -42,18 +28,11 @@ test('team collection services execute against visual.mongoDatabase() in mikro-m
         envKeys.map(key => [key, process.env[key]]),
     );
 
-    const restorers: Array<() => void> = [];
     const originalFetch = globalThis.fetch;
 
-    const mongoose = (await import('mongoose')).default;
-    if (mongoose.connection.readyState !== 0) {
-        await mongoose.disconnect();
-    }
-    assert.equal(mongoose.connection.readyState, 0);
-
-    const { ObjectId } = await import('bson');
+    const { ObjectId } = await import('@mikro-orm/mongodb');
     const visualModule = await import('../../lib/visual');
-    const { Check, ShareToken, Webhook, PluginSettings, Log } = await import('@models');
+    const { Check } = await import('@models');
     const shareService = await import('../share.service');
     const { webhookService } = await import('../webhook.service');
     const pluginSettingsService = await import('../plugin-settings.service');
@@ -61,9 +40,6 @@ test('team collection services execute against visual.mongoDatabase() in mikro-m
 
     t.after(async () => {
         globalThis.fetch = originalFetch;
-        for (const restore of restorers.reverse()) {
-            restore();
-        }
         for (const key of envKeys) {
             const value = prevPluginEnv.get(key);
             if (value === undefined) delete process.env[key];
@@ -89,30 +65,6 @@ test('team collection services execute against visual.mongoDatabase() in mikro-m
     await visualModule.openVisual(testDbUri);
     const db = visualModule.visual?.mongoDatabase();
     assert.ok(db, 'Expected visual.mongoDatabase() to be initialized');
-
-    stubMongooseMethod(ShareToken, 'create', restorers);
-    stubMongooseMethod(ShareToken, 'findOne', restorers);
-    stubMongooseMethod(ShareToken, 'find', restorers);
-    stubMongooseMethod(ShareToken, 'findByIdAndUpdate', restorers);
-    stubMongooseMethod(ShareToken, 'updateMany', restorers);
-
-    stubMongooseMethod(Webhook, 'create', restorers);
-    stubMongooseMethod(Webhook, 'find', restorers);
-    stubMongooseMethod(Webhook, 'paginate', restorers);
-    stubMongooseMethod(Webhook, 'findByIdAndUpdate', restorers);
-    stubMongooseMethod(Webhook, 'findByIdAndDelete', restorers);
-
-    stubMongooseMethod(PluginSettings, 'find', restorers);
-    stubMongooseMethod(PluginSettings, 'findOne', restorers);
-    stubMongooseMethod(PluginSettings, 'getEffectiveConfig', restorers);
-    stubMongooseMethod(PluginSettings, 'upsertSettings', restorers);
-    stubMongooseMethod(PluginSettings, 'updateOne', restorers);
-    stubMongooseMethod(PluginSettings, 'create', restorers);
-
-    stubMongooseMethod(Log, 'create', restorers);
-    stubMongooseMethod(Log, 'insertMany', restorers);
-    stubMongooseMethod(Log, 'paginate', restorers);
-    stubMongooseMethod(Log, 'distinct', restorers);
 
     // 1. share.service
     const checkId = new ObjectId();
@@ -143,16 +95,16 @@ test('team collection services execute against visual.mongoDatabase() in mikro-m
     const validated = await shareService.validateShareToken(checkId.toHexString(), createdShare.token);
     assert.ok(validated);
     assert.equal(String(validated._id), createdShare.shareTokenId);
-    assert.equal('id' in validated ? validated.id : String(validated._id), createdShare.shareTokenId);
+    assert.equal(validated.id, createdShare.shareTokenId);
     assert.equal(await shareService.validateShareToken('not-an-object-id', createdShare.token), null);
 
     const foundShare = await shareService.findShareToken(createdShare.token);
     assert.ok(foundShare);
-    assert.equal('id' in foundShare ? foundShare.id : String(foundShare._id), createdShare.shareTokenId);
+    assert.equal(foundShare.id, createdShare.shareTokenId);
 
     const activeTokens = await shareService.getShareTokensForCheck(checkId.toHexString());
     assert.equal(activeTokens.length, 1);
-    assert.equal('id' in activeTokens[0] ? activeTokens[0].id : String(activeTokens[0]._id), createdShare.shareTokenId);
+    assert.equal(activeTokens[0].id, createdShare.shareTokenId);
     assert.deepEqual(await shareService.getShareTokensForCheck('not-an-object-id'), []);
 
     await shareService.revokeShareToken(createdShare.shareTokenId, actor);
@@ -267,7 +219,7 @@ test('team collection services execute against visual.mongoDatabase() in mikro-m
     });
     assert.equal(upsertedSettings.pluginName, 'test-plugin');
     assert.equal(upsertedSettings.enabled, true);
-    assert.match(String('id' in upsertedSettings ? upsertedSettings.id : upsertedSettings._id), /^[a-f0-9]{24}$/);
+    assert.match(String(upsertedSettings.id), /^[a-f0-9]{24}$/);
 
     const allSettings = await pluginSettingsService.find({ pluginName: 'test-plugin' });
     assert.equal(allSettings.length, 1);

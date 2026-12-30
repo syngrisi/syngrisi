@@ -1,14 +1,12 @@
 import { User } from '@models';
 import testUsers from '../../../seeds/testUsers.json';
 import log from "@logger";
-import { visual } from '../visual';
-import { ensureMongoIndexes } from '../mongoStorage';
+import { ensureMongoIndexes, requireMongoDb } from '../mongoStorage';
 
 const indexedTestUserDbs = new WeakSet<object>();
 
 async function getMongoUsersCollection() {
-    const db = visual?.mongoDatabase();
-    if (!db) return null;
+    const db = requireMongoDb();
     if (!indexedTestUserDbs.has(db)) {
         await ensureMongoIndexes(db, User.collection.name, [{ properties: ['username'], unique: true }]);
         indexedTestUserDbs.add(db);
@@ -73,17 +71,11 @@ export async function createTestsUsers(): Promise<void> {
 
         for (const userData of testUsers) {
             const insertPayload = buildUserInsertPayload(userData);
-            const result = collection
-                ? await collection.updateOne(
-                    { username: userData.username },
-                    { $setOnInsert: insertPayload },
-                    { upsert: true }
-                )
-                : await User.updateOne(
-                    { username: userData.username },
-                    { $setOnInsert: insertPayload },
-                    { upsert: true }
-                );
+            const result = await collection.updateOne(
+                { username: userData.username },
+                { $setOnInsert: insertPayload },
+                { upsert: true },
+            );
 
             if (result.upsertedCount > 0) {
                 log.info(`Created user: ${userData.username} with role: ${userData.role}`, logOpts);
@@ -103,9 +95,7 @@ export async function createTestsUsers(): Promise<void> {
                 createdApiKeys.map(async (apiKey) => {
                     const indexed = await waitForCondition(
                         async () => {
-                            const found = collection
-                                ? await collection.findOne({ apiKey }, { projection: { _id: 1 } })
-                                : await User.findOne({ apiKey });
+                            const found = await collection.findOne({ apiKey }, { projection: { _id: 1 } });
                             return !!found;
                         },
                         2000, // 2 second timeout (reduced from 5s - indexing usually takes <500ms)
@@ -121,9 +111,7 @@ export async function createTestsUsers(): Promise<void> {
             log.info(`✓ All test users indexed and findable by apiKey: ${allIndexed}`, logOpts);
         }
 
-        const totalUsers = collection
-            ? await collection.countDocuments({})
-            : (await User.find({})).length;
+        const totalUsers = await collection.countDocuments({});
         log.info(`Total users in DB: ${totalUsers}`, logOpts);
     } catch (e) {
         console.warn(e);

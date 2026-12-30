@@ -85,7 +85,7 @@ async function exercise(driver, expected, change, dbName = 'OrmPilotTest', extra
 try {
     const id = await exercise(null, 'true', 'false')
     assert.equal(await exercise('mikro-mongo', 'false', 'true'), id)
-    assert.equal(await exercise('mongoose', 'true'), id)
+    assert.equal(await exercise(null, 'true'), id)
     await exercise('mikro-mongo', 'true', undefined, 'OrmFreshTest')
     const legacyDbName = 'OrmLegacyIndexesTest'
     const client = new MongoClient(db.getUri(legacyDbName))

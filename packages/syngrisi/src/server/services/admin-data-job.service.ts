@@ -5,12 +5,11 @@ import { randomUUID } from 'crypto';
 import { createGzip, createGunzip } from 'zlib';
 import { promisify } from 'util';
 import { pipeline } from 'stream';
-import mongoose from 'mongoose';
 import { UploadedFile } from 'express-fileupload';
 import { config } from '@config';
 import { env } from '@env';
 import ApiError from '@utils/ApiError';
-import { visual } from '../lib/visual';
+import { getMongoDb } from '../lib/mongoStorage';
 import { safeJoinWithin } from './../utils/safeJoinWithin';
 import {
     type AdminDataJobType,
@@ -72,8 +71,8 @@ const PRE_RESTORE_RECOVER_DIRNAME = 'pre-restore-recover';
 const PRE_RESTORE_BACKUP_FILENAME = 'pre-restore-backup.tar.gz';
 
 // Small filesystem-independent lock used to make job admission (Problem B)
-// mutually exclusive. Backed by the shared Mongoose connection, same as the
-// rest of this service — no new client/dependency.
+// mutually exclusive. Backed by the shared MongoDB storage connection, same as
+// the rest of this service — no new client/dependency.
 const JOB_ADMISSION_LOCK_COLLECTION = 'admin_data_job_locks';
 const JOB_ADMISSION_LOCK_ID = 'admin-data-job-admission';
 
@@ -145,11 +144,6 @@ export async function claimJobSlot(gate: JobAdmissionGate, getBlockingJobId: () 
 }
 
 type AdminDataJobLockDoc = { _id: string; count: number };
-
-type ActiveMongoDb = NonNullable<ReturnType<NonNullable<typeof visual>['mongoDatabase']>>;
-
-const getMongoDb = (): ActiveMongoDb | undefined =>
-    visual?.mongoDatabase() ?? ((mongoose.connection.readyState === 1 ? mongoose.connection.db : undefined) as unknown as ActiveMongoDb | undefined);
 
 function getJobLocksCollection() {
     const db = getMongoDb();

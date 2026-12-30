@@ -4,6 +4,7 @@ features/AP/settings/rca_setting.feature
 features/AP/settings/settings.feature
 features/CHECKS_HANDLING/accept_button_clickable.feature
 features/CHECKS_HANDLING/accept_button_cursor.feature
+features/CHECKS_HANDLING/accept_via_sdk.feature
 features/CHECKS_HANDLING/baseline_promotion.feature
 features/CHECKS_HANDLING/branch_baseline_fallback.feature
 features/CHECKS_HANDLING/check_menu_baselines.feature

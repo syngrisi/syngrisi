@@ -50,7 +50,7 @@ await run('Quick Start', quick, ['--test', '--test-concurrency=1', 'cli.test.cjs
     'open.test.cjs', 'local.test.cjs', 'report.test.cjs', '../scripts/adoption-diagnose.test.cjs'])
 await run('Quick Start browser', quick, ['--test', '--test-concurrency=1',
     'capture.test.cjs', 'url.test.cjs', 'url-errors.test.cjs', 'review.test.cjs'])
-for (const storage of ['mongoose', 'mikro-mongo', 'local']) {
+for (const storage of ['mikro-mongo', 'local']) {
     await run('Git handoff to ' + storage, quick, ['--test', 'mongo.test.cjs'], {
         SY_TEST_SERVER_ENTRY: entry, SY_TEST_STORAGE: storage,
         NODE_PATH: [join(pilot, 'node_modules'), environment.NODE_PATH].filter(Boolean).join(delimiter),

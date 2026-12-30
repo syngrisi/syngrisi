@@ -1,4 +1,3 @@
-import Baseline from '../models/Baseline.model';
 import { ensureMongoIndexes } from '../lib/mongoStorage';
 import type { Migration } from '../lib/migrations/types';
 
@@ -8,11 +7,7 @@ import type { Migration } from '../lib/migrations/types';
  */
 export const ensureRetentionSnapshotIndexes: Migration = {
     name: '2026-07-ensure-retention-snapshot-indexes',
-    up: async ({ connection }) => {
-        const db = connection?.db ?? Baseline.db.db;
-        if (!db) throw new Error('Expected an active MongoDB database for retention index migration');
-
-        // Baseline has autoIndex:false — must create explicitly while accepting compatible legacy indexes
+    up: async ({ db }) => {
         await ensureMongoIndexes(db, 'vrsbaselines', [
             { properties: ['snapshootId'], name: 'baseline_snapshootId_idx' },
         ]);

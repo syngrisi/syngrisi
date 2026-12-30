@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Types } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { handleOrphanSnapshotsTask } from '../handle-orphan-snapshots.task';
 import { MockOutputWriter } from '@/tasks/lib/output-writer';
 
 test('handleOrphanSnapshotsTask dry-run reports orphans without deleting', async () => {
-    const kept = new Types.ObjectId();
-    const orphan = new Types.ObjectId();
+    const kept = new ObjectId();
+    const orphan = new ObjectId();
     const removed: string[] = [];
 
     const output = new MockOutputWriter();
@@ -49,9 +49,9 @@ test('handleOrphanSnapshotsTask dry-run reports orphans without deleting', async
 });
 
 test('handleOrphanSnapshotsTask execute removes only unreferenced snapshots', async () => {
-    const keptByBaseline = new Types.ObjectId();
-    const keptByCheck = new Types.ObjectId();
-    const orphan = new Types.ObjectId();
+    const keptByBaseline = new ObjectId();
+    const keptByCheck = new ObjectId();
+    const orphan = new ObjectId();
     const removed: string[] = [];
     let remaining = 3;
 

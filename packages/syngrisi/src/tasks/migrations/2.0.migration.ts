@@ -1,27 +1,39 @@
 /* eslint-disable no-await-in-loop,no-restricted-syntax */
-require('../../server/models');
+import { ObjectId } from '@mikro-orm/mongodb';
+import { requireMongoDb } from '../../server/lib/mongoStorage';
+import { runMongoCode } from '../lib/utils';
 
-const utils = require('../lib');
-const { Check, Test, Run, Suite } = require('../lib');
+type MigrationDoc = Record<string, unknown> & { _id: ObjectId };
+
+function getTimestampFromId(id: unknown): Date {
+    if (id instanceof ObjectId) {
+        return id.getTimestamp();
+    }
+    return new ObjectId(String(id)).getTimestamp();
+}
 
 async function task() {
-    await utils.runMongoCode(async () => {
+    await runMongoCode(async () => {
+        const db = requireMongoDb();
+        const checksCol = db.collection<MigrationDoc>('vrschecks');
+        const testsCol = db.collection<MigrationDoc>('vrstests');
+        const runsCol = db.collection<MigrationDoc>('vrsruns');
+        const suitesCol = db.collection<MigrationDoc>('vrssuites');
+
         try {
             /**
              * 0. fill test collection with 'checks' field array
-             * */
+             */
             console.log('\nStage: 0');
 
-            const checks = await Check.find({});
-            // console.log(checks);
+            const checks = await checksCol.find({}).toArray();
             for (const check of checks) {
-                const testId = check.test;
-                const test = await Test.findOne({ _id: testId });
-                if (test && testId && !test.checks.map((x: any) => x.toString()).includes(check?._id.toString())) {
-                    const newChecksArray = test.checks || [];
-                    newChecksArray.push(check._id);
-                    await test.update({ _id: test._id }, { $set: { checks: newChecksArray } });
-                    await test.save();
+                const testId = check.test instanceof ObjectId ? check.test : (check.test ? new ObjectId(String(check.test)) : null);
+                const test = testId ? await testsCol.findOne({ _id: testId }) : null;
+                const existingChecks = Array.isArray(test?.checks) ? test.checks : [];
+                if (test && testId && !existingChecks.map((x) => String(x)).includes(String(check._id))) {
+                    const newChecksArray = [...existingChecks, check._id];
+                    await testsCol.updateOne({ _id: test._id }, { $set: { checks: newChecksArray } });
                     process.stdout.write('.');
                 } else {
                     process.stdout.write('x');
@@ -30,24 +42,20 @@ async function task() {
 
             /**
              * 1. fill test suite fields
-             * */
+             */
             console.log('\nStage: 1');
 
-            const tests: any = await Test.find({});
+            const tests = await testsCol.find({}).toArray();
 
             for (const test of tests) {
-                // console.log(test.checks[0]);
-                const firstCheckId = test.checks[0];
+                const testChecks = Array.isArray(test.checks) ? test.checks : [];
+                const firstCheckId = testChecks[0];
                 if (firstCheckId) {
-                    // @ts-ignore
-                    const firstCheck = await Check.findOne({ _id: test.checks[0] });
-
-                    if (firstCheck) {
-                        const { suite } = firstCheck;
-                        if (suite) {
-                            test.suite = suite;
-                            await Test.update({ _id: test._id }, { $set: { suite } });
-                        }
+                    const checkObjId = firstCheckId instanceof ObjectId ? firstCheckId : new ObjectId(String(firstCheckId));
+                    const firstCheck = await checksCol.findOne({ _id: checkObjId });
+                    if (firstCheck?.suite) {
+                        test.suite = firstCheck.suite;
+                        await testsCol.updateOne({ _id: test._id }, { $set: { suite: firstCheck.suite } });
                     }
                 } else {
                     process.stdout.write('x');
@@ -57,31 +65,36 @@ async function task() {
 
             /**
              * 2. set app id for runs and suites
-             * */
-
+             */
             console.log('\nStage: 2');
 
             for (const x of tests) {
                 const appId = x.app;
-                await Run.update({ _id: x.run }, { $set: { app: appId } });
-                await Suite.update({ _id: x.suite }, { $set: { app: appId } });
+                if (x.run) {
+                    const runObjId = x.run instanceof ObjectId ? x.run : new ObjectId(String(x.run));
+                    await runsCol.updateOne({ _id: runObjId }, { $set: { app: appId } });
+                }
+                if (x.suite) {
+                    const suiteObjId = x.suite instanceof ObjectId ? x.suite : new ObjectId(String(x.suite));
+                    await suitesCol.updateOne({ _id: suiteObjId }, { $set: { app: appId } });
+                }
                 process.stdout.write('.');
             }
 
             /**
              * 3. populate 'runs' and 'suites' with 'createdDate' field
-             * */
+             */
             console.log('\nStage: 3');
 
-            const suites = await Suite.find({});
+            const suites = await suitesCol.find({}).toArray();
             for (const x of suites) {
-                await Suite.update({ _id: x._id }, { $set: { createdDate: x._id.getTimestamp() } });
+                await suitesCol.updateOne({ _id: x._id }, { $set: { createdDate: getTimestampFromId(x._id) } });
                 process.stdout.write('+');
             }
 
-            const runs = await Run.find({});
+            const runs = await runsCol.find({}).toArray();
             for (const x of runs) {
-                await Run.update({ _id: x._id }, { $set: { createdDate: x._id.getTimestamp() } });
+                await runsCol.updateOne({ _id: x._id }, { $set: { createdDate: getTimestampFromId(x._id) } });
                 process.stdout.write('>');
             }
         } catch (err) {
@@ -92,4 +105,4 @@ async function task() {
     });
 }
 
-task();
+void task();

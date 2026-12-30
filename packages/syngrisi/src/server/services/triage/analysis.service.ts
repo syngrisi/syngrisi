@@ -5,7 +5,7 @@ import { Check, Snapshot } from '@models';
 import { config } from '@config';
 import { domSnapshotService } from '@services/dom-snapshot.service';
 import log from '@lib/logger';
-import { visual } from '../../lib/visual';
+import { requireVisual } from '../../lib/visual';
 import { TriageInput, TriageExample, VerdictDef } from './types';
 
 async function getBase64(filename?: string): Promise<string | null> {
@@ -25,29 +25,18 @@ export async function buildTriageInput(
     verdicts: VerdictDef[],
     opts: { systemPrompt?: string; examples?: TriageExample[] } = {},
 ): Promise<TriageInput | null> {
-    const store = visual;
-    const check: any = store
-        ? await store.one(Check, { _id: checkId })
-        : await Check.findById(checkId).populate('actualSnapshotId baselineId diffId');
+    const store = requireVisual();
+    const check = await store.one(Check, { _id: checkId });
     if (!check) return null;
 
-    let actualFilename: string | undefined;
-    let baselineFilename: string | undefined;
-    let diffFilename: string | undefined;
-    if (store) {
-        const [actualSnapshot, baselineSnapshot, diffSnapshot] = await Promise.all([
-            check.actualSnapshotId ? store.one(Snapshot, { _id: check.actualSnapshotId }) : null,
-            check.baselineId ? store.one(Snapshot, { _id: check.baselineId }) : null,
-            check.diffId ? store.one(Snapshot, { _id: check.diffId }) : null,
-        ]);
-        actualFilename = actualSnapshot?.filename;
-        baselineFilename = baselineSnapshot?.filename;
-        diffFilename = diffSnapshot?.filename;
-    } else {
-        actualFilename = check.actualSnapshotId?.filename;
-        baselineFilename = check.baselineId?.filename;
-        diffFilename = check.diffId?.filename;
-    }
+    const [actualSnapshot, baselineSnapshot, diffSnapshot] = await Promise.all([
+        check.actualSnapshotId ? store.one(Snapshot, { _id: check.actualSnapshotId }) : null,
+        check.baselineId ? store.one(Snapshot, { _id: check.baselineId }) : null,
+        check.diffId ? store.one(Snapshot, { _id: check.diffId }) : null,
+    ]);
+    const actualFilename = actualSnapshot?.filename;
+    const baselineFilename = baselineSnapshot?.filename;
+    const diffFilename = diffSnapshot?.filename;
 
     let domDiff: unknown;
     try {

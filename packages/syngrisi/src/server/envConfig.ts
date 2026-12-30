@@ -12,9 +12,9 @@ if (!process.env.NODE_ENV) {
 export const env = cleanEnv(process.env, {
     NODE_ENV: str({ choices: ['development', 'production', 'test'] }),
     SYNGRISI_LOCAL_DIR: str({ default: '' }),
-    SYNGRISI_VISUAL_DRIVER: str({ choices: ['mongoose', 'mikro-mongo', 'mikro-sqlite'], default: 'mongoose' }),
+    SYNGRISI_VISUAL_DRIVER: str({ choices: ['mikro-mongo', 'mikro-sqlite'], default: 'mikro-mongo' }),
     SYNGRISI_VISUAL_SQLITE_FILE: str({ default: '' }),
-    SYNGRISI_SETTINGS_DRIVER: str({ choices: ['mongoose', 'mikro-mongo', 'mikro-sqlite'], default: 'mongoose' }),
+    SYNGRISI_SETTINGS_DRIVER: str({ choices: ['mikro-mongo', 'mikro-sqlite'], default: 'mikro-mongo' }),
     SYNGRISI_SETTINGS_SQLITE_FILE: str({ default: '' }),
     SYNGRISI_DB_URI: str({ default: 'mongodb://127.0.0.1:27017/SyngrisiDb' }),
     SYNGRISI_APP_PORT: port({ default: 3000 }),

@@ -6,7 +6,7 @@ import { requestWithSession } from '@utils/http-client';
 import { renderTemplate } from '@helpers/template';
 import { got } from 'got-cjs';
 import { expect } from '@playwright/test';
-import mongoose from 'mongoose';
+import { MongoClient, ObjectId } from 'mongodb';
 import { gzipSync } from 'node:zlib';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -58,9 +58,6 @@ Given(
     if (!connectionString) {
       throw new Error('Cannot seed DOM snapshot: missing connection string');
     }
-    if (mongoose.connection.readyState === 0) {
-      await mongoose.connect(connectionString);
-    }
 
     const domDump = { tag: 'html', children: [{ tag: 'body', checkName: name }] };
     const serialized = JSON.stringify(domDump);
@@ -79,16 +76,23 @@ Given(
     await fs.promises.mkdir(domSnapshotsPath, { recursive: true });
     await fs.promises.writeFile(path.join(domSnapshotsPath, filename), compressed);
 
-    await mongoose.connection.collection('vrsdomsnapshots').insertOne({
-      checkId: new mongoose.Types.ObjectId(checkId),
-      type: 'actual',
-      filename,
-      hash,
-      compressed: true,
-      originalSize: Buffer.byteLength(serialized, 'utf8'),
-      compressedSize: compressed.length,
-      createdDate: new Date(),
-    });
+    const client = new MongoClient(connectionString);
+    await client.connect();
+    try {
+      const db = client.db();
+      await db.collection('vrsdomsnapshots').insertOne({
+        checkId: new ObjectId(checkId),
+        type: 'actual',
+        filename,
+        hash,
+        compressed: true,
+        originalSize: Buffer.byteLength(serialized, 'utf8'),
+        compressedSize: compressed.length,
+        createdDate: new Date(),
+      });
+    } finally {
+      await client.close();
+    }
 
     logger.info(`Seeded DOM snapshot for check "${name}" (${checkId}): ${filename}`);
   }

@@ -10,7 +10,7 @@ import fs from 'fs';
 import log from '@logger';
 import { PluginExport } from '../sdk/types';
 import { pluginManager, PluginManager } from './PluginManager';
-import { PluginSettings } from '@models';
+import * as pluginSettingsService from '@services/plugin-settings.service';
 
 const logOpts = {
     scope: 'PluginLoader',
@@ -37,7 +37,7 @@ async function getEffectivePluginConfig(
     envConfig: Record<string, unknown>
 ): Promise<{ config: Record<string, unknown>; enabled: boolean }> {
     try {
-        const effectiveConfig = await PluginSettings.getEffectiveConfig(pluginName);
+        const effectiveConfig = await pluginSettingsService.getEffectiveConfig(pluginName);
 
         // Merge: DB config values override ENV config
         const mergedConfig: Record<string, unknown> = { ...envConfig };

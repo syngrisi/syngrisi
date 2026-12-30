@@ -1,20 +1,18 @@
-import { ObjectId } from 'bson';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { PluginSettings } from '@models';
 import {
     PluginSettingsDocument,
     PluginSettingSchema,
     PluginSettingValue,
 } from '@models/PluginSettings.model';
-import { ensureMongoIndexes } from '../lib/mongoStorage';
-import { visual } from '../lib/visual';
+import { ensureMongoIndexes, requireMongoDb, type ActiveMongoDb } from '../lib/mongoStorage';
 
 /**
  * Plugin Settings Service
- * Direct MongoDB operations when visual.mongoDatabase() is active,
- * falling back to the Mongoose PluginSettings model otherwise.
+ * Direct MongoDB operations backed by the shared MikroORM MongoDB storage.
  */
 
-type MongoDb = NonNullable<ReturnType<NonNullable<typeof visual>['mongoDatabase']>>;
+type MongoDb = ActiveMongoDb;
 
 interface PluginSettingsRow {
     _id: ObjectId;
@@ -87,9 +85,7 @@ const serializePluginSettings = (row: PluginSettingsRow): PluginSettingsRecord =
 };
 
 const find = async (filter: Record<string, unknown> = {}) => {
-    const db = visual?.mongoDatabase();
-    if (!db) return PluginSettings.find(filter);
-
+    const db = requireMongoDb();
     await ensurePluginSettingsIndexes(db);
     const rows = await db.collection<PluginSettingsRow>(PluginSettings.collection.name)
         .find(filter)
@@ -98,9 +94,7 @@ const find = async (filter: Record<string, unknown> = {}) => {
 };
 
 const findOne = async (filter: Record<string, unknown>) => {
-    const db = visual?.mongoDatabase();
-    if (!db) return PluginSettings.findOne(filter);
-
+    const db = requireMongoDb();
     await ensurePluginSettingsIndexes(db);
     const row = await db.collection<PluginSettingsRow>(PluginSettings.collection.name)
         .findOne(filter);
@@ -111,9 +105,6 @@ const getEffectiveConfig = async (
     pluginName: string,
     envPrefix: string = 'SYNGRISI_PLUGIN_'
 ): Promise<{ config: Record<string, PluginSettingValue>; enabled: boolean }> => {
-    const db = visual?.mongoDatabase();
-    if (!db) return PluginSettings.getEffectiveConfig(pluginName, envPrefix);
-
     const doc = await findOne({ pluginName });
 
     // Build env key from plugin name (e.g., 'jwt-auth' -> 'JWT_AUTH')
@@ -169,9 +160,7 @@ const upsertSettings = async (
     pluginName: string,
     updates: Partial<Pick<PluginSettingsDocument, 'enabled' | 'settings' | 'displayName' | 'description' | 'settingsSchema'>>
 ) => {
-    const db = visual?.mongoDatabase();
-    if (!db) return PluginSettings.upsertSettings(pluginName, updates);
-
+    const db = requireMongoDb();
     await ensurePluginSettingsIndexes(db);
     const now = new Date();
     const definedUpdates: Record<string, unknown> = {};
@@ -204,9 +193,7 @@ const upsertSettings = async (
 };
 
 const updateOne = async (filter: Record<string, unknown>, update: Record<string, unknown>) => {
-    const db = visual?.mongoDatabase();
-    if (!db) return PluginSettings.updateOne(filter, update);
-
+    const db = requireMongoDb();
     await ensurePluginSettingsIndexes(db);
     const now = new Date();
     const hasOperator = Object.keys(update).some(key => key.startsWith('$'));
@@ -233,9 +220,7 @@ const create = async (doc: {
     settings: Record<string, unknown>;
     settingsSchema: PluginSettingSchema[];
 }) => {
-    const db = visual?.mongoDatabase();
-    if (!db) return PluginSettings.create(doc);
-
+    const db = requireMongoDb();
     await ensurePluginSettingsIndexes(db);
     const now = new Date();
     const row: PluginSettingsRow = {

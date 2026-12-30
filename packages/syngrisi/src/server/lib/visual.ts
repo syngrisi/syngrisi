@@ -1,12 +1,12 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { localDir } from './localMode';
 import { isAbsolute, join } from 'node:path';
-import type { HydratedDocument, Model } from 'mongoose';
 import type { EntityManager, MikroORM } from '@mikro-orm/core';
 import { type MongoEntityManager } from '@mikro-orm/mongodb';
 import type { SqlEntityManager } from '@mikro-orm/sql';
+import type { ModelDescriptor, StoredDocument } from '../models/modelDescriptor';
 import type { PaginateOptions } from '../models/plugins/utils';
-import { ensureMongoIndexes, mongoDatabaseName } from './mongoStorage';
+import { ensureMongoIndexes, mongoDatabaseName, registerVisualMongoDb } from './mongoStorage';
 import { visualRecord } from './visualRecords';
 import { visualReadDocument } from './visualReadDocument';
 import { sqliteReadFilter, visualReadFilter } from './visualReadFilter';
@@ -22,11 +22,14 @@ type Effect = () => unknown;
 type Scope = { em: EntityManager; effects: Effect[]; rollback: Effect[] };
 export let visual: VisualStore | null = null;
 
+export function requireVisual(): VisualStore {
+    if (!visual) throw new Error('Visual storage is not initialized');
+    return visual;
+}
+
 export async function openVisual(uri: string) {
     if (visual) await visual.close();
-    if (!localDir && env.SYNGRISI_VISUAL_DRIVER === 'mongoose') return;
-    if (!localDir && !env.SYNGRISI_TEST_MODE) throw Error('Visual ORM drivers require test mode');
-    const mongo = env.SYNGRISI_VISUAL_DRIVER === 'mikro-mongo';
+    const mongo = !localDir && env.SYNGRISI_VISUAL_DRIVER === 'mikro-mongo';
     const file = localDir ? join(localDir, 'visual.sqlite') : env.SYNGRISI_VISUAL_SQLITE_FILE;
     if (!mongo && !isAbsolute(file)) throw Error('Expected an absolute SYNGRISI_VISUAL_SQLITE_FILE');
     const { EntitySchema, MikroORM } = await import('@mikro-orm/core');
@@ -58,7 +61,9 @@ export async function openVisual(uri: string) {
                     ...schema.indexes,
                 ]);
             }
+            registerVisualMongoDb(db);
         } else {
+            registerVisualMongoDb(null);
             const sql = (orm.em as SqlEntityManager).getConnection();
             await sql.execute('PRAGMA busy_timeout = 3000');
             const tables = await sql.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
@@ -87,6 +92,7 @@ export async function openVisual(uri: string) {
         }
         visual = new VisualStore(orm, mongo, transactions);
     } catch (error) {
+        registerVisualMongoDb(null);
         await orm.close(true);
         throw error;
     }
@@ -96,11 +102,14 @@ export function visualWrite<T>(fn: () => Promise<T>): Promise<T> {
     return visual ? visual.write(fn) : fn();
 }
 
-class VisualStore {
+export class VisualStore {
     private readonly scope = new AsyncLocalStorage<Scope>();
     constructor(private orm: MikroORM, private mongo: boolean, private transactions: boolean) {}
     async close() {
-        if (visual === this) visual = null;
+        if (visual === this) {
+            visual = null;
+            registerVisualMongoDb(null);
+        }
         await this.orm.close(true);
     }
     supports(name: string) { return names.includes(name); }
@@ -173,20 +182,27 @@ class VisualStore {
         ));
     }
 
-    private async read<T>(model: Model<T>, filter: Fields, sort: Sort, limit?: number, offset?: number, fields?: string[]) {
+    private async read<T extends StoredDocument>(
+        model: ModelDescriptor<T>,
+        filter: Fields,
+        sort: Sort,
+        limit?: number,
+        offset?: number,
+        fields?: string[],
+    ): Promise<T[]> {
         const rows = await this.readRows(model, filter, sort, limit, offset, fields);
-        return rows.map(row => visualReadDocument<HydratedDocument<T>>(model.modelName, row));
+        return rows.map(row => visualReadDocument<T>(model.modelName, row));
     }
 
-    async one<T>(model: Model<T>, filter: Fields, sort: Sort = {}) {
+    async one<T extends StoredDocument>(model: ModelDescriptor<T>, filter: Fields, sort: Sort = {}): Promise<T | null> {
         return (await this.read(model, filter, sort, 1))[0] ?? null;
     }
 
-    many<T>(model: Model<T>, filter: Fields, sort: Sort = {}, fields?: string[]) {
+    many<T extends StoredDocument>(model: ModelDescriptor<T>, filter: Fields, sort: Sort = {}, fields?: string[]): Promise<T[]> {
         return this.read(model, filter, sort, undefined, 0, fields);
     }
 
-    private async insertRow<T>(model: Model<T>, row: Fields) {
+    private async insertRow<T extends StoredDocument>(model: ModelDescriptor<T>, row: Fields) {
         const em = this.manager();
         if (this.mongo) {
             await (em as MongoEntityManager).getCollection(model.modelName)
@@ -196,13 +212,13 @@ class VisualStore {
         }
     }
 
-    async insert<T>(model: Model<T>, input: Fields) {
+    async insert<T extends StoredDocument>(model: ModelDescriptor<T>, input: Fields): Promise<T> {
         const row = visualRecord(model.modelName, input);
         await this.insertRow(model, row);
-        return visualReadDocument<HydratedDocument<T>>(model.modelName, row);
+        return visualReadDocument<T>(model.modelName, row);
     }
 
-    private async update<T>(model: Model<T>, id: unknown, fields: Fields) {
+    private async update<T extends StoredDocument>(model: ModelDescriptor<T>, id: unknown, fields: Fields) {
         const em = this.manager();
         if (this.mongo) {
             const { ObjectId } = await import('@mikro-orm/mongodb');
@@ -216,16 +232,16 @@ class VisualStore {
         }
     }
 
-    async patch<T>(model: Model<T>, id: unknown, fields: Fields) {
+    async patch<T extends StoredDocument>(model: ModelDescriptor<T>, id: unknown, fields: Fields): Promise<T | null> {
         const [row] = await this.readRows(model, { _id: id }, {}, 1);
         if (!row) return null;
         const patch = visualRecord(model.modelName, fields, row);
         delete patch._id;
         if (Object.keys(patch).length) await this.update(model, row._id, patch);
-        return visualReadDocument<HydratedDocument<T>>(model.modelName, { ...row, ...patch });
+        return visualReadDocument<T>(model.modelName, { ...row, ...patch });
     }
 
-    async append<T>(model: Model<T>, id: unknown, field: 'checks', value: unknown) {
+    async append<T extends StoredDocument>(model: ModelDescriptor<T>, id: unknown, field: 'checks', value: unknown) {
         const em = this.manager();
         if (this.mongo) {
             const { ObjectId } = await import('@mikro-orm/mongodb');
@@ -240,21 +256,21 @@ class VisualStore {
         }
     }
 
-    async remove<T>(model: Model<T>, id: unknown) {
+    async remove<T extends StoredDocument>(model: ModelDescriptor<T>, id: unknown): Promise<T | null> {
         const em = this.manager();
         if (this.mongo) {
             const { ObjectId } = await import('@mikro-orm/mongodb');
             const _id = new ObjectId(String(id));
             const row = await (em as MongoEntityManager).getCollection(model.modelName)
                 .findOneAndDelete({ _id }, { session: em.getTransactionContext() });
-            return row ? visualReadDocument<HydratedDocument<T>>(model.modelName, row) : null;
+            return row ? visualReadDocument<T>(model.modelName, row) : null;
         }
         const doc = await this.one(model, { _id: id });
         if (doc) await em.nativeDelete(em.getMetadata().getByClassName(model.modelName).class, { _id: String(id) });
         return doc;
     }
 
-    async pull<T>(model: Model<T>, id: unknown, field: 'checks', value: unknown) {
+    async pull<T extends StoredDocument>(model: ModelDescriptor<T>, id: unknown, field: 'checks', value: unknown) {
         if (model.modelName !== 'VRSTest' || field !== 'checks') throw Error('Unsupported list field');
         const em = this.manager();
         if (this.mongo) {
@@ -269,7 +285,7 @@ class VisualStore {
         }
     }
 
-    async ensure<T>(model: Model<T>, filter: Fields, defaults: Fields) {
+    async ensure<T extends StoredDocument>(model: ModelDescriptor<T>, filter: Fields, defaults: Fields): Promise<T> {
         const existing = await this.one(model, filter);
         if (existing) return existing;
         const input = { ...defaults, ...filter };
@@ -289,7 +305,7 @@ class VisualStore {
     }
 
     // Keep missing fields as a null group, matching the legacy pagination totals.
-    async distinctValues<T>(model: Model<T>, filter: Fields, field: string): Promise<unknown[]> {
+    async distinctValues<T extends StoredDocument>(model: ModelDescriptor<T>, filter: Fields, field: string): Promise<unknown[]> {
         const path = !field.includes('.') && visualField(model.modelName, field);
         if (path && path.kind === 'String' && !path.default) {
             const where = visualReadFilter(model.modelName, filter);
@@ -314,7 +330,7 @@ class VisualStore {
         return [...values.values()];
     }
 
-    async page<T>(model: Model<T>, filter: Fields, options: PaginateOptions) {
+    async page<T extends StoredDocument>(model: ModelDescriptor<T>, filter: Fields, options: PaginateOptions) {
         const size = parseInt(String(options.limit), 10);
         const limit = size >= 0 ? size : 10;
         const page = Math.max(1, parseInt(String(options.page), 10) || 1);

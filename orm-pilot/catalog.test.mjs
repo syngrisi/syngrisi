@@ -4,12 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MongoMemoryServer } from 'mongodb-memory-server-core'
-import { mongoose, Setting, Baseline } from './legacy.mjs'
-import App from '../packages/syngrisi/src/server/models/App.model.ts'
-import Suite from '../packages/syngrisi/src/server/models/Suite.model.ts'
-import Run from '../packages/syngrisi/src/server/models/Run.model.ts'
-import Test from '../packages/syngrisi/src/server/models/Test.model.ts'
-import Snapshot from '../packages/syngrisi/src/server/models/Snapshot.model.ts'
+import { mongoose, Setting, Baseline, App, Suite, Run, Test, Snapshot } from './legacy.mjs'
 import { openStore } from './store.mjs'
 
 const models = { App, Suite, Run, Test, Snapshot }

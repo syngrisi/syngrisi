@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildUsageCountMap } from '../baseline.service';
-import { Types } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 
 test('buildUsageCountMap builds map by stringified id', () => {
-    const id1 = new Types.ObjectId();
-    const id2 = new Types.ObjectId();
+    const id1 = new ObjectId();
+    const id2 = new ObjectId();
 
     const map = buildUsageCountMap([
         { _id: id1, count: 3 },

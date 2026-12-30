@@ -24,7 +24,8 @@ test('MikroORM Mongo reuses its client and keeps Passport sessions compatible wi
 
     const { config } = await import('../config');
     const { appSettings } = await import('../lib/AppSettings');
-    const { default: User } = await import('../models/User.model');
+    const { hashUserPassword } = await import('../lib/userPassword');
+    const { ObjectId } = await import('@mikro-orm/mongodb');
     const visualModule = await import('../lib/visual');
     const legacyStore = MongoStore.create({ mongoUrl: uri.href });
     const servers: ReturnType<express.Express['listen']>[] = [];
@@ -33,9 +34,10 @@ test('MikroORM Mongo reuses its client and keeps Passport sessions compatible wi
             await Promise.all(servers.map(server => new Promise<void>((resolve, reject) => {
                 server.close(error => error ? reject(error) : resolve());
             })));
-            if (User.db.readyState === 1) await User.db.dropDatabase();
+            const activeDb = visualModule.visual?.mongoDatabase();
+            if (activeDb) await activeDb.dropDatabase();
         } finally {
-            await Promise.all([legacyStore.close(), visualModule.visual?.close(), User.db.close()]);
+            await Promise.all([legacyStore.close(), visualModule.visual?.close()]);
         }
     });
 
@@ -48,13 +50,26 @@ test('MikroORM Mongo reuses its client and keeps Passport sessions compatible wi
         return `http://127.0.0.1:${address.port}`;
     };
 
-    await User.db.openUri(uri.href);
+    await visualModule.openVisual(uri.href);
+    const database = visualModule.visual?.mongoDatabase();
+    assert(database);
     await appSettings.init();
     const username = 'session-user';
     const password = 'session-test-password';
-    const user = new User({ username, firstName: 'Test', lastName: 'User', role: 'user' });
-    await user.setPassword(password);
-    await user.save();
+    const { salt, password: passwordHash } = await hashUserPassword(password);
+    const userId = new ObjectId();
+    await database.collection('vrsusers').insertOne({
+        _id: userId,
+        username,
+        firstName: 'Test',
+        lastName: 'User',
+        role: 'user',
+        salt,
+        password: passwordHash,
+        provider: 'local',
+        authSource: 'local',
+        createdDate: new Date(),
+    });
 
     const legacyApp = express();
     legacyApp.use(session({
@@ -79,9 +94,6 @@ test('MikroORM Mongo reuses its client and keeps Passport sessions compatible wi
     assert(stored?.expires instanceof Date);
     assert((await collection.indexes()).some(index => index.key.expires === 1 && index.expireAfterSeconds === 0));
 
-    await visualModule.openVisual(uri.href);
-    const database = visualModule.visual?.mongoDatabase();
-    assert(database);
     const { ssoTokenStore } = await import('../services/sso/token-store');
     t.after(() => ssoTokenStore.destroy());
     const createStore = t.mock.method(MongoStore, 'create');
@@ -108,7 +120,7 @@ test('MikroORM Mongo reuses its client and keeps Passport sessions compatible wi
     const touched = await collection.findOne({ _id: sid });
     assert(touched?.expires && touched.expires > shortenedExpiry);
 
-    await User.updateOne({ _id: user._id }, { $set: { role: 'reviewer' } });
+    await database.collection('vrsusers').updateOne({ _id: userId }, { $set: { role: 'reviewer' } });
     const updated = await currentUser(legacyCookie);
     assert.equal(updated.status, 200);
     assert.equal((await updated.json() as { role: string }).role, 'reviewer');

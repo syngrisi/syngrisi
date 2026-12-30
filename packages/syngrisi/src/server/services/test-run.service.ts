@@ -1,6 +1,5 @@
 import { removeEmptyProperties, waitUntil, errMsg, calculateAcceptedStatus } from '@utils';
 import { App, Check, Run, Suite, Test } from '@models';
-import { createRunIfNotExist, createSuiteIfNotExist, createItemIfNotExistAsync, createTest, updateItemDate } from '@lib/dbItems';
 import log from '@logger';
 import { LogOpts } from '@types';
 import { ClientStartSessionType } from '@schemas/Client.schema';
@@ -9,8 +8,7 @@ import { TestDocument } from '@models/Test.model';
 import { CheckDocument } from '@models/Check.model';
 import { webhookService } from './webhook.service';
 import { githubStatusService } from './github-status.service';
-import type { ClientSession } from 'mongoose';
-import { visual, visualWrite } from '../lib/visual';
+import { requireVisual, visualWrite } from '../lib/visual';
 
 const updateTest = async (id: string, update: UpdateTestType) => {
     const logOpts: LogOpts = {
@@ -21,18 +19,12 @@ const updateTest = async (id: string, update: UpdateTestType) => {
     };
     log.debug(`update test id '${id}' with params '${JSON.stringify(update)}'`, logOpts);
     const updatedDate = update.updatedDate || Date.now();
-    const store = visual;
-    if (store) return visualWrite(async () => {
+    const store = requireVisual();
+    return visualWrite(async () => {
         const test = await store.one(Test, { _id: id });
         if (test) await store.patch(Test, id, { ...update, updatedDate });
         return test;
     });
-    const test = await Test.findByIdAndUpdate(
-        id,
-        { ...update, updatedDate }
-    ).exec();
-    await test?.save();
-    return test;
 };
 
 export const startSession = async (params: ClientStartSessionType, username: string) => {
@@ -43,6 +35,7 @@ export const startSession = async (params: ClientStartSessionType, username: str
         msgType: 'CREATE',
     };
     log.info(`create test with name '${params.name}', params: '${JSON.stringify(params)}'`, logOpts);
+    const store = requireVisual();
     const opts = removeEmptyProperties({
         name: params.name,
         status: 'Running',
@@ -59,32 +52,25 @@ export const startSession = async (params: ClientStartSessionType, username: str
     });
     try {
         const appFilter = { name: params.app };
-        const app = visual
-            ? await visual.ensure(App, appFilter, {})
-            : await createItemIfNotExistAsync('VRSApp', appFilter, { user: username, itemType: 'app' });
+        const app = await store.ensure(App, appFilter, {});
         opts.app = app._id;
 
         const runParams = { name: params.run, app: app._id, commit: params.commit };
-        const run = visual
-            ? await visual.ensure(Run, { ident: params.runident }, { ...runParams, createdDate: new Date() })
-            : await createRunIfNotExist({ ...runParams, ident: params.runident }, { user: username, itemType: 'run' });
+        const run = await store.ensure(Run, { ident: params.runident }, { ...runParams, createdDate: new Date() });
         opts.run = run._id;
 
-        // Backfill the commit on a pre-existing run (createRunIfNotExist only sets it on insert)
+        // Backfill the commit on a pre-existing run (ensure only sets it on insert)
         if (params.commit && !run.commit) {
-            if (visual) await visual.patch(Run, run._id, { commit: params.commit });
-            else await Run.findByIdAndUpdate(run._id, { commit: params.commit }).exec();
+            await store.patch(Run, run._id, { commit: params.commit });
         }
 
         const suiteName = params.suite || 'Others';
         const suiteParams = { app: app._id, createdDate: new Date() };
-        const suite = visual
-            ? await visual.ensure(Suite, { name: suiteName }, suiteParams)
-            : await createSuiteIfNotExist({ name: suiteName, ...suiteParams }, { user: username, itemType: 'suite' });
+        const suite = await store.ensure(Suite, { name: suiteName }, suiteParams);
 
         opts.suite = suite._id;
 
-        return await (visual ? visual.insert(Test, opts) : createTest(opts));
+        return await store.insert(Test, opts);
     } catch (e: unknown) {
         log.error(`cannot start session '${params.name}', params: '${JSON.stringify(params)}', error: ${errMsg(e)}`, logOpts);
         throw e;
@@ -112,6 +98,7 @@ const calculateTestStatus = (checksStatuses: string[]) => {
 };
 
 export const endSession = async (testId: string, username: string) => {
+    const store = requireVisual();
     const logOpts = {
         scope: 'stopSession',
         msgType: 'END_SESSION',
@@ -122,9 +109,7 @@ export const endSession = async (testId: string, username: string) => {
     let checksStatuses: string[] = [];
     await waitUntil(async () => {
         const filter = { test: testId };
-        const sessionChecks = visual
-            ? await visual.many(Check, filter)
-            : await Check.find(filter, { _id: 0, status: 1 }).lean().exec();
+        const sessionChecks = await store.many(Check, filter, {}, ['status']);
         checksStatuses = sessionChecks.map((check) => check.status[0]);
         return checksStatuses.length > 0 && checksStatuses.every((status) => status !== 'pending');
     });
@@ -136,12 +121,12 @@ export const endSession = async (testId: string, username: string) => {
     };
     log.info(`the session is over, the test will be updated with parameters: '${JSON.stringify(testParams)}'`, logOpts);
     const updatedTest = await updateTest(testId, testParams);
-    const result = updatedTest?.toObject() as TestDocument;
+    const result = updatedTest?.toObject() as unknown as TestDocument;
     const notifyFinished = () => {
         webhookService.triggerWebhooks('test.finished', result).catch((e) => log.error(`Webhook error: ${errMsg(e)}`));
         if (!result?.run) return;
 
-        const findRun = visual ? visual.one(Run, { _id: result.run }) : Run.findById(result.run).exec();
+        const findRun = store.one(Run, { _id: result.run });
         findRun
             .then((run) => run && githubStatusService.notifyRunStatus(run))
             .catch((e) => log.error(`GitHub status error: ${errMsg(e)}`));
@@ -150,16 +135,13 @@ export const endSession = async (testId: string, username: string) => {
         // run end concurrently this gate could theoretically fire more than once - acceptable,
         // webhook consumers should be idempotent (mirrors the fire-and-forget posture above).
         const runningFilter = { run: result.run, status: 'Running' };
-        const hasRunningTests = visual
-            ? visual.one(Test, runningFilter).then(Boolean)
-            : Test.countDocuments(runningFilter).exec().then((count) => count > 0);
-        hasRunningTests
+        store.one(Test, runningFilter).then(Boolean)
             .then(async (stillRunning) => {
                 if (stillRunning) return;
-                const run = visual ? (await findRun)?.toObject() : await Run.findById(result.run).lean().exec();
+                const run = (await findRun)?.toObject();
                 if (!run) return;
                 const filter = { run: result.run };
-                const tests = visual ? await visual.many(Test, filter) : await Test.find(filter).lean().exec();
+                const tests = await store.many(Test, filter);
                 const payload = {
                     run,
                     total: tests.length,
@@ -171,35 +153,19 @@ export const endSession = async (testId: string, username: string) => {
             })
             .catch((e) => log.error(`Webhook error: ${errMsg(e)}`));
     };
-    if (visual) visual.afterCommit(notifyFinished);
-    else notifyFinished();
+    store.afterCommit(notifyFinished);
     return result;
 };
 
-export const updateTestAfterCheck = async (test: TestDocument, check: CheckDocument, logOpts: LogOpts, session?: ClientSession) => {
+export const updateTestAfterCheck = async (test: TestDocument, check: CheckDocument, logOpts: LogOpts) => {
+    const store = requireVisual();
     log.debug(`update test with check id: '${check.id}'`, logOpts);
-    if (visual) {
-        const markedAs = await calculateAcceptedStatus(check.test);
-        const updatedDate = new Date();
-        await visual.append(Test, test._id, 'checks', check._id);
-        await visual.patch(Test, test._id, { markedAs, updatedDate });
-
-        log.debug('update suite and run', logOpts);
-        if (check.suite != null) await visual.patch(Suite, check.suite, { updatedDate });
-        if (check.run != null) await visual.patch(Run, check.run, { updatedDate });
-        return;
-    }
-
-    if (test.checks) {
-        test.checks.push(check._id);
-    } else {
-        test.checks = [check._id];
-    }
-    test.markedAs = await calculateAcceptedStatus(check.test);
-    test.updatedDate = new Date();
-    await test.save({ session });
+    const markedAs = await calculateAcceptedStatus(check.test);
+    const updatedDate = new Date();
+    await store.append(Test, test._id, 'checks', check._id);
+    await store.patch(Test, test._id, { markedAs, updatedDate });
 
     log.debug('update suite and run', logOpts);
-    await updateItemDate('VRSSuite', check.suite, session);
-    await updateItemDate('VRSRun', check.run, session);
+    if (check.suite != null) await store.patch(Suite, check.suite, { updatedDate });
+    if (check.run != null) await store.patch(Run, check.run, { updatedDate });
 };

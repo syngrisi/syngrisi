@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import mongoose from 'mongoose';
 import testUsers from '../../../seeds/testUsers.json';
 import { hashUserPassword, verifyUserPassword } from '../../lib/userPassword';
 import { hashSync } from '../../utils/hash';
@@ -50,11 +49,6 @@ test('User seeding, authentication, API keys, and CRUD run through MikroORM Mong
     const { changePasswordFirstRun, changeUserPassword, generateApiKey } = await import('../auth.service');
     const { createUser, getUserById, getUserByUsername, updateUserById } = await import('../user.service');
 
-    if (mongoose.connection.readyState !== 0) {
-        await mongoose.disconnect();
-    }
-    assert.equal(mongoose.connection.readyState, 0);
-
     await store.openVisual(uri.href);
     const db = store.visual?.mongoDatabase();
     assert.ok(db, 'Expected active MikroORM Mongo database');
@@ -66,11 +60,6 @@ test('User seeding, authentication, API keys, and CRUD run through MikroORM Mong
             await store.visual?.close();
         }
     });
-
-    t.mock.method(User, 'findOne', () => assert.fail('Unexpected Mongoose User.findOne'));
-    t.mock.method(User, 'findById', () => assert.fail('Unexpected Mongoose User.findById'));
-    t.mock.method(User, 'updateOne', () => assert.fail('Unexpected Mongoose User.updateOne'));
-    t.mock.method(User.prototype, 'save', () => assert.fail('Unexpected Mongoose User.prototype.save'));
 
     let firstRun = true;
     t.mock.method(appSettings, 'isAuthEnabled', (async () => true) as typeof appSettings.isAuthEnabled);
@@ -187,5 +176,4 @@ test('User seeding, authentication, API keys, and CRUD run through MikroORM Mong
         (await authenticatePrincipal('alice.renamed@example.com', 'AliceUpdated2!')).user?.username,
         'alice.renamed@example.com',
     );
-    assert.equal(mongoose.connection.readyState, 0);
 });

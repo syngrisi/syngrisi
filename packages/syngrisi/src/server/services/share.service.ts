@@ -1,16 +1,16 @@
-import { ObjectId } from 'bson';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { hashSync, generateApiKey } from '@utils/hash';
 import { ShareToken, Check } from '@models';
 import type { ShareTokenDocument } from '@models/ShareToken.model';
 import log from '@lib/logger';
 import { RequestUser } from '@types';
 import { ApiError, HttpStatus } from '@utils';
-import { ensureMongoIndexes } from '../lib/mongoStorage';
-import { visual } from '../lib/visual';
+import { ensureMongoIndexes, requireMongoDb, type ActiveMongoDb } from '../lib/mongoStorage';
+import { requireVisual } from '../lib/visual';
 
 const logOpts = { scope: 'shareService', msgType: 'SHARE', itemType: 'shareToken' };
 
-type MongoDb = NonNullable<ReturnType<NonNullable<typeof visual>['mongoDatabase']>>;
+type MongoDb = ActiveMongoDb;
 type ShareActor = RequestUser | { _id: string | ObjectId; username: string };
 
 interface ShareTokenRow {
@@ -62,16 +62,14 @@ const createShareToken = async (
 
     log.info(`Creating share token for check: '${checkId}'`, opts);
 
-    const db = visual?.mongoDatabase();
-    if (db && !ObjectId.isValid(checkId)) {
+    const db = requireMongoDb();
+    if (!ObjectId.isValid(checkId)) {
         log.error(`Check not found: '${checkId}'`, opts);
         throw new ApiError(HttpStatus.NOT_FOUND, `Check not found: ${checkId}`);
     }
 
     // Verify check exists
-    const check = visual
-        ? await visual.one(Check, { _id: checkId })
-        : await Check.findById(checkId).exec();
+    const check = await requireVisual().one(Check, { _id: checkId });
     if (!check) {
         log.error(`Check not found: '${checkId}'`, opts);
         throw new ApiError(HttpStatus.NOT_FOUND, `Check not found: ${checkId}`);
@@ -81,44 +79,24 @@ const createShareToken = async (
     const rawToken = generateApiKey();
     const hashedToken = hashSync(rawToken);
 
-    if (db) {
-        await ensureShareTokenIndexes(db);
-        const _id = new ObjectId();
-        await db.collection<ShareTokenRow>(ShareToken.collection.name).insertOne({
-            _id,
-            checkId: new ObjectId(checkId),
-            token: hashedToken,
-            createdById: new ObjectId(String(user._id)),
-            createdByUsername: user.username,
-            createdDate: new Date(),
-            isRevoked: false,
-        });
-
-        log.info(`Share token created: '${_id}' for check: '${checkId}'`, opts);
-
-        return {
-            token: rawToken,
-            shareUrl: `/?checkId=${checkId}&modalIsOpen=true&share=${rawToken}`,
-            shareTokenId: _id.toHexString(),
-        };
-    }
-
-    // Create share token record
-    const shareToken = await ShareToken.create({
-        checkId: new ShareToken.base.Types.ObjectId(checkId),
+    await ensureShareTokenIndexes(db);
+    const _id = new ObjectId();
+    await db.collection<ShareTokenRow>(ShareToken.collection.name).insertOne({
+        _id,
+        checkId: new ObjectId(checkId),
         token: hashedToken,
-        createdById: new ShareToken.base.Types.ObjectId(String(user._id)),
+        createdById: new ObjectId(String(user._id)),
         createdByUsername: user.username,
         createdDate: new Date(),
         isRevoked: false,
     });
 
-    log.info(`Share token created: '${shareToken._id}' for check: '${checkId}'`, opts);
+    log.info(`Share token created: '${_id}' for check: '${checkId}'`, opts);
 
     return {
         token: rawToken,
         shareUrl: `/?checkId=${checkId}&modalIsOpen=true&share=${rawToken}`,
-        shareTokenId: String(shareToken._id),
+        shareTokenId: _id.toHexString(),
     };
 };
 
@@ -127,36 +105,21 @@ const validateShareToken = async (
     rawToken: string
 ): Promise<ShareTokenRecord | null> => {
     const hashedToken = hashSync(rawToken);
+    const db = requireMongoDb();
 
-    const db = visual?.mongoDatabase();
-    if (db) {
-        if (!ObjectId.isValid(checkId)) {
-            log.debug(`Invalid or revoked share token for check: '${checkId}'`, logOpts);
-            return null;
-        }
-        await ensureShareTokenIndexes(db);
-        const row = await db.collection<ShareTokenRow>(ShareToken.collection.name).findOne({
-            checkId: new ObjectId(checkId),
-            token: hashedToken,
-            isRevoked: false,
-        });
-        if (row) {
-            log.debug(`Valid share token used for check: '${checkId}'`, logOpts);
-            return formatShareToken(row);
-        }
+    if (!ObjectId.isValid(checkId)) {
         log.debug(`Invalid or revoked share token for check: '${checkId}'`, logOpts);
         return null;
     }
-
-    const shareToken = await ShareToken.findOne({
-        checkId,
+    await ensureShareTokenIndexes(db);
+    const row = await db.collection<ShareTokenRow>(ShareToken.collection.name).findOne({
+        checkId: new ObjectId(checkId),
         token: hashedToken,
         isRevoked: false,
-    }).exec();
-
-    if (shareToken) {
+    });
+    if (row) {
         log.debug(`Valid share token used for check: '${checkId}'`, logOpts);
-        return shareToken;
+        return formatShareToken(row);
     }
 
     log.debug(`Invalid or revoked share token for check: '${checkId}'`, logOpts);
@@ -171,45 +134,24 @@ const revokeShareToken = async (
 
     log.info(`Revoking share token: '${shareTokenId}'`, opts);
 
-    const db = visual?.mongoDatabase();
-    if (db) {
-        if (!ObjectId.isValid(shareTokenId)) {
-            log.error(`Share token not found: '${shareTokenId}'`, opts);
-            throw new ApiError(HttpStatus.NOT_FOUND, `Share token not found: ${shareTokenId}`);
-        }
-        await ensureShareTokenIndexes(db);
-        const shareToken = await db.collection<ShareTokenRow>(ShareToken.collection.name).findOneAndUpdate(
-            { _id: new ObjectId(shareTokenId) },
-            {
-                $set: {
-                    isRevoked: true,
-                    revokedDate: new Date(),
-                    revokedById: new ObjectId(String(user._id)),
-                    revokedByUsername: user.username,
-                },
-            },
-            { returnDocument: 'after' },
-        );
-
-        if (!shareToken) {
-            log.error(`Share token not found: '${shareTokenId}'`, opts);
-            throw new ApiError(HttpStatus.NOT_FOUND, `Share token not found: ${shareTokenId}`);
-        }
-
-        log.info(`Share token revoked: '${shareTokenId}'`, opts);
-        return;
+    const db = requireMongoDb();
+    if (!ObjectId.isValid(shareTokenId)) {
+        log.error(`Share token not found: '${shareTokenId}'`, opts);
+        throw new ApiError(HttpStatus.NOT_FOUND, `Share token not found: ${shareTokenId}`);
     }
-
-    const shareToken = await ShareToken.findByIdAndUpdate(
-        shareTokenId,
+    await ensureShareTokenIndexes(db);
+    const shareToken = await db.collection<ShareTokenRow>(ShareToken.collection.name).findOneAndUpdate(
+        { _id: new ObjectId(shareTokenId) },
         {
-            isRevoked: true,
-            revokedDate: new Date(),
-            revokedById: user._id,
-            revokedByUsername: user.username,
+            $set: {
+                isRevoked: true,
+                revokedDate: new Date(),
+                revokedById: new ObjectId(String(user._id)),
+                revokedByUsername: user.username,
+            },
         },
-        { new: true }
-    ).exec();
+        { returnDocument: 'after' },
+    );
 
     if (!shareToken) {
         log.error(`Share token not found: '${shareTokenId}'`, opts);
@@ -220,22 +162,16 @@ const revokeShareToken = async (
 };
 
 const getShareTokensForCheck = async (checkId: string): Promise<ShareTokenRecord[]> => {
-    const db = visual?.mongoDatabase();
-    if (db) {
-        if (!ObjectId.isValid(checkId)) {
-            return [];
-        }
-        await ensureShareTokenIndexes(db);
-        const rows = await db.collection<ShareTokenRow>(ShareToken.collection.name)
-            .find({ checkId: new ObjectId(checkId), isRevoked: false })
-            .sort({ createdDate: -1 })
-            .toArray();
-        return rows.map(formatShareToken);
+    const db = requireMongoDb();
+    if (!ObjectId.isValid(checkId)) {
+        return [];
     }
-
-    return ShareToken.find({ checkId, isRevoked: false })
+    await ensureShareTokenIndexes(db);
+    const rows = await db.collection<ShareTokenRow>(ShareToken.collection.name)
+        .find({ checkId: new ObjectId(checkId), isRevoked: false })
         .sort({ createdDate: -1 })
-        .exec();
+        .toArray();
+    return rows.map(formatShareToken);
 };
 
 const revokeAllTokensForCheck = async (
@@ -246,39 +182,23 @@ const revokeAllTokensForCheck = async (
 
     log.info(`Revoking all share tokens for check: '${checkId}'`, opts);
 
-    const db = visual?.mongoDatabase();
-    if (db) {
-        if (!ObjectId.isValid(checkId)) {
-            return 0;
-        }
-        await ensureShareTokenIndexes(db);
-        const result = await db.collection<ShareTokenRow>(ShareToken.collection.name).updateMany(
-            { checkId: new ObjectId(checkId), isRevoked: false },
-            {
-                $set: {
-                    isRevoked: true,
-                    revokedDate: new Date(),
-                    revokedById: new ObjectId(String(user._id)),
-                    revokedByUsername: user.username,
-                },
-            },
-        );
-        log.info(`Revoked ${result.modifiedCount} tokens for check: '${checkId}'`, opts);
-        return result.modifiedCount;
+    const db = requireMongoDb();
+    if (!ObjectId.isValid(checkId)) {
+        return 0;
     }
-
-    const result = await ShareToken.updateMany(
-        { checkId, isRevoked: false },
+    await ensureShareTokenIndexes(db);
+    const result = await db.collection<ShareTokenRow>(ShareToken.collection.name).updateMany(
+        { checkId: new ObjectId(checkId), isRevoked: false },
         {
-            isRevoked: true,
-            revokedDate: new Date(),
-            revokedById: user._id,
-            revokedByUsername: user.username,
-        }
-    ).exec();
-
+            $set: {
+                isRevoked: true,
+                revokedDate: new Date(),
+                revokedById: new ObjectId(String(user._id)),
+                revokedByUsername: user.username,
+            },
+        },
+    );
     log.info(`Revoked ${result.modifiedCount} tokens for check: '${checkId}'`, opts);
-
     return result.modifiedCount;
 };
 
@@ -286,30 +206,16 @@ const findShareToken = async (
     rawToken: string
 ): Promise<ShareTokenRecord | null> => {
     const hashedToken = hashSync(rawToken);
+    const db = requireMongoDb();
 
-    const db = visual?.mongoDatabase();
-    if (db) {
-        await ensureShareTokenIndexes(db);
-        const row = await db.collection<ShareTokenRow>(ShareToken.collection.name).findOne({
-            token: hashedToken,
-            isRevoked: false,
-        });
-        if (row) {
-            log.debug(`Found share token: '${row._id}'`, logOpts);
-            return formatShareToken(row);
-        }
-        log.debug('Share token not found or revoked', logOpts);
-        return null;
-    }
-
-    const shareToken = await ShareToken.findOne({
+    await ensureShareTokenIndexes(db);
+    const row = await db.collection<ShareTokenRow>(ShareToken.collection.name).findOne({
         token: hashedToken,
         isRevoked: false,
-    }).exec();
-
-    if (shareToken) {
-        log.debug(`Found share token: '${shareToken._id}'`, logOpts);
-        return shareToken;
+    });
+    if (row) {
+        log.debug(`Found share token: '${row._id}'`, logOpts);
+        return formatShareToken(row);
     }
 
     log.debug('Share token not found or revoked', logOpts);

@@ -1,19 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Types } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { handleOrphanBaselinesTask } from '../handle-orphan-baselines.task';
 import { MockOutputWriter } from '@/tasks/lib/output-writer';
 
-const makeBaseline = (id: string, snap: Types.ObjectId, name?: string) => ({
-    _id: new Types.ObjectId(id),
+const makeBaseline = (id: string, snap: ObjectId, name?: string) => ({
+    _id: new ObjectId(id),
     snapshootId: snap,
     name,
 });
 
 test('handleOrphanBaselinesTask reports orphans in dry run', async () => {
-    const usedSnap = new Types.ObjectId();
-    const orphanSnap = new Types.ObjectId();
-    const orphanSnap2 = new Types.ObjectId();
+    const usedSnap = new ObjectId();
+    const orphanSnap = new ObjectId();
+    const orphanSnap2 = new ObjectId();
 
     const baselines = [
         makeBaseline('656dd9e1a9f9dcd4a0c1beef', usedSnap, 'kept'),
@@ -46,8 +46,8 @@ test('handleOrphanBaselinesTask reports orphans in dry run', async () => {
 });
 
 test('handleOrphanBaselinesTask removes orphans when execute', async () => {
-    const usedSnap = new Types.ObjectId();
-    const orphanSnap = new Types.ObjectId();
+    const usedSnap = new ObjectId();
+    const orphanSnap = new ObjectId();
     let baselines = [
         makeBaseline('656dd9e1a9f9dcd4a0c1beef', usedSnap, 'kept'),
         makeBaseline('656dd9e1a9f9dcd4a0c1be00', orphanSnap, 'orphan-1'),
@@ -66,7 +66,7 @@ test('handleOrphanBaselinesTask removes orphans when execute', async () => {
                     }),
                 }),
                 deleteMany: async ({ _id }: any) => {
-                    const idsToDelete: string[] = _id.$in.map((id: Types.ObjectId) => id.toString());
+                    const idsToDelete: string[] = _id.$in.map((id: ObjectId) => id.toString());
                     baselines = baselines.filter((b) => !idsToDelete.includes(b._id.toString()));
                 },
             } as any,

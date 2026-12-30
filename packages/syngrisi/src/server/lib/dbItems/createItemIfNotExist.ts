@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import mongoose from 'mongoose';
-import log from "@logger";
+import { getVisualModelDescriptor } from '@models';
+import { requireVisual } from '../visual';
+import log from '@logger';
 
 export async function createItemIfNotExist(modelName: string, params: any, logsMeta = {}): Promise<any> {
     const logOpts = {
@@ -9,16 +10,12 @@ export async function createItemIfNotExist(modelName: string, params: any, logsM
         msgType: 'CREATE',
         itemType: modelName,
     };
+    const itemModel = getVisualModelDescriptor(modelName);
+    if (!itemModel) {
+        throw new Error(`Unsupported visual model: ${modelName}`);
+    }
     try {
-        const itemModel = mongoose.model(modelName);
-        const options = {
-            upsert: true,
-            new: true,
-            setDefaultsOnInsert: true,
-        };
-
-        await itemModel.init();
-        const item = await itemModel.findOneAndUpdate(params, params, options);
+        const item = await requireVisual().ensure(itemModel, params, params);
 
         log.info(`ORM item '${modelName}' was created: '${JSON.stringify(item)}'`, { ...logOpts, ...{ ref: String(item?._id) }, ...logsMeta });
         return item;

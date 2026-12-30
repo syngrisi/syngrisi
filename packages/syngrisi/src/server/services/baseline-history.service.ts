@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { promises as fsp } from 'fs';
 import path from 'path';
-import { visual } from '../lib/visual';
+import { requireVisual } from '../lib/visual';
 import { Baseline } from '@models';
 import { config } from '@config';
 import { appSettings } from '@settings';
@@ -38,9 +38,9 @@ export async function getHistory(ident: BaselineHistoryIdent): Promise<BaselineH
     const filter: any = { ...ident, markedAs: 'accepted' };
     log.debug(`Get baseline history with filter: '${JSON.stringify(filter)}'`, logOpts);
 
-    const baselines: any[] = visual
-        ? (await visual.page(Baseline, filter, { sortBy: 'createdDate:asc', limit: 0, populate: 'snapshootId' })).results
-        : await Baseline.find(filter).sort({ createdDate: 1 }).populate('snapshootId').exec();
+    const baselines: any[] = (
+        await requireVisual().page(Baseline, filter, { sortBy: 'createdDate:asc', limit: 0, populate: 'snapshootId' })
+    ).results;
 
     return baselines.map((baseline) => {
         const snapshot = baseline.snapshootId;
@@ -107,9 +107,10 @@ export interface HistorySummaryResult {
 export async function getHistorySummary(fromBaselineId: string, toBaselineId: string): Promise<HistorySummaryResult> {
     const logOpts: LogOpts = { scope: 'baselineHistorySummary', itemType: 'baseline', msgType: 'GET' };
 
-    const load = async (_id: string) => visual
-        ? (await visual.page(Baseline, { _id }, { limit: 1, populate: 'snapshootId' })).results[0]
-        : Baseline.findById(_id).populate('snapshootId').exec();
+    const store = requireVisual();
+    const load = async (_id: string) => (
+        await store.page(Baseline, { _id }, { limit: 1, populate: 'snapshootId' })
+    ).results[0];
     const [fromBaseline, toBaseline]: any[] = await Promise.all([load(fromBaselineId), load(toBaselineId)]);
     if (!fromBaseline) throw new ApiError(HttpStatus.NOT_FOUND, `cannot find baseline with id: '${fromBaselineId}'`);
     if (!toBaseline) throw new ApiError(HttpStatus.NOT_FOUND, `cannot find baseline with id: '${toBaselineId}'`);
@@ -159,8 +160,7 @@ export async function getHistorySummary(fromBaselineId: string, toBaselineId: st
     }
 
     newer.historySummary = { fromBaselineId: olderId, text };
-    if (visual) await visual.patch(Baseline, newer._id, { historySummary: newer.historySummary });
-    else await newer.save();
+    await store.patch(Baseline, newer._id, { historySummary: newer.historySummary });
 
     return { summary: text, cached: false };
 }

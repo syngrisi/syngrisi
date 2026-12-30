@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { subDays, dateToISO8601 } from '@utils';
+import { requireMongoDb } from '../../server/lib/mongoStorage';
 import { IOutputWriter } from '../lib/output-writer';
-import { Log } from '../lib';
 
 export interface RemoveOldLogsOptions {
     days: number;
@@ -20,17 +19,18 @@ export async function removeOldLogsTask(
     output: IOutputWriter
 ): Promise<void> {
     try {
+        const logsCol = requireMongoDb().collection('vrslogs');
         const trashHoldDate = subDays(new Date(), options.days);
         const filter = { timestamp: { $lt: trashHoldDate } };
-        const allLogsCountBefore = await Log.find({}).countDocuments();
-        const oldLogsCount = await Log.find(filter).countDocuments();
+        const allLogsCountBefore = await logsCol.countDocuments({});
+        const oldLogsCount = await logsCol.countDocuments(filter);
         output.write(`- the count of all documents is: '${allLogsCountBefore}'\n`);
         output.write(`- the count of documents to be removed is: '${oldLogsCount}'\n`);
 
         if (!options.dryRun) {
             output.write(`- will remove all logs older that: '${options.days}' days, '${dateToISO8601(trashHoldDate)}'\n`);
-            await Log.deleteMany(filter);
-            const allLogsCountAfter = await Log.find({}).countDocuments();
+            await logsCol.deleteMany(filter);
+            const allLogsCountAfter = await logsCol.countDocuments({});
             output.write(`- the count of all documents now is: '${allLogsCountAfter}'\n`);
         }
 

@@ -154,7 +154,7 @@ try {
     mongo = await MongoMemoryServer.create({ instance: { ip: '127.0.0.1' } })
     await exercise(mongo, 'visualSqlite', { SYNGRISI_VISUAL_DRIVER: 'mikro-sqlite' }, { visualSqlite: true })
     await exercise(mongo, 'settingsSqlite', { SYNGRISI_SETTINGS_DRIVER: 'mikro-sqlite' }, { settingsSqlite: true })
-    await exercise(mongo, 'mongoose', {})
+    await exercise(mongo, 'defaultDrivers', {})
     await exercise(mongo, 'mikroMongo', { SYNGRISI_VISUAL_DRIVER: 'mikro-mongo', SYNGRISI_SETTINGS_DRIVER: 'mikro-mongo' })
 } finally {
     await mongo?.stop()

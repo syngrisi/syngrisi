@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Types } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 import {
     collectReferencedSnapshotIds,
     handleOldBaselinesTask,
@@ -10,16 +10,16 @@ import { MockOutputWriter } from '@/tasks/lib/output-writer';
 const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
 
 test('collectReferencedSnapshotIds batches distinct across Baseline and Check fields', async () => {
-    const a = new Types.ObjectId();
-    const b = new Types.ObjectId();
-    const c = new Types.ObjectId();
-    const d = new Types.ObjectId();
+    const a = new ObjectId();
+    const b = new ObjectId();
+    const c = new ObjectId();
+    const d = new ObjectId();
 
     const distinctCalls: Array<{ model: string; field: string; ids: string[] }> = [];
 
     const BaselineModel = {
         distinct: async (field: string, filter: any) => {
-            const ids = (filter[field].$in as Types.ObjectId[]).map((id) => id.toString());
+            const ids = (filter[field].$in as ObjectId[]).map((id) => id.toString());
             distinctCalls.push({ model: 'baseline', field, ids });
             // only `a` still referenced by a baseline
             return ids.includes(a.toString()) ? [a] : [];
@@ -28,7 +28,7 @@ test('collectReferencedSnapshotIds batches distinct across Baseline and Check fi
 
     const CheckModel = {
         distinct: async (field: string, filter: any) => {
-            const ids = (filter[field].$in as Types.ObjectId[]).map((id) => id.toString());
+            const ids = (filter[field].$in as ObjectId[]).map((id) => id.toString());
             distinctCalls.push({ model: 'check', field, ids });
             if (field === 'baselineId' && ids.includes(b.toString())) return [b];
             if (field === 'actualSnapshotId' && ids.includes(c.toString())) return [c];
@@ -64,11 +64,11 @@ test('collectReferencedSnapshotIds treats invalid ids as referenced', async () =
 });
 
 test('handleOldBaselinesTask remove path deletes baselines then only unreferenced snapshots', async () => {
-    const keptSnap = new Types.ObjectId();
-    const freeSnap = new Types.ObjectId();
+    const keptSnap = new ObjectId();
+    const freeSnap = new ObjectId();
     const identity = {
         name: 'Login',
-        app: new Types.ObjectId(),
+        app: new ObjectId(),
         branch: 'main',
         browserName: 'chrome',
         viewport: '1280x720',
@@ -78,14 +78,14 @@ test('handleOldBaselinesTask remove path deletes baselines then only unreference
     // rank 0 kept (newest), rank 1+ removable when keepLast=1 and both old enough
     const baselines = [
         {
-            _id: new Types.ObjectId(),
+            _id: new ObjectId(),
             ...identity,
             snapshootId: keptSnap,
             createdDate: daysAgo(200),
             markedAs: 'accepted',
         },
         {
-            _id: new Types.ObjectId(),
+            _id: new ObjectId(),
             ...identity,
             snapshootId: freeSnap,
             createdDate: daysAgo(250),
@@ -105,13 +105,13 @@ test('handleOldBaselinesTask remove path deletes baselines then only unreference
             }),
         }),
         deleteMany: async ({ _id }: any) => {
-            const ids = new Set((_id.$in as Types.ObjectId[]).map((id) => id.toString()));
+            const ids = new Set((_id.$in as ObjectId[]).map((id) => id.toString()));
             const before = remaining.length;
             remaining = remaining.filter((b) => !ids.has(b._id.toString()));
             return { deletedCount: before - remaining.length };
         },
         distinct: async (_field: string, filter: any) => {
-            distinctFilterSnapIds = (filter.snapshootId.$in as Types.ObjectId[])
+            distinctFilterSnapIds = (filter.snapshootId.$in as ObjectId[])
                 .map((id) => id.toString());
             // keptSnap still referenced by remaining (newer) baseline
             return remaining

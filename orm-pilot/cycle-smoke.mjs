@@ -4,6 +4,7 @@ import { workflows } from './workflows.mjs'
 import { queueSmoke } from './queue-smoke.mjs'
 import { cleanupSmoke } from './cleanup-smoke.mjs'
 import { reviewFailedCheck } from './browser-smoke.mjs'
+import { mongoose, Setting, Baseline, Check } from './legacy.mjs'
 import assert from 'node:assert/strict'
 import { fork, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -17,7 +18,7 @@ import { MongoClient } from 'mongodb'
 import { MongoMemoryServer, MongoMemoryReplSet } from 'mongodb-memory-server-core'
 
 const entry = resolve(process.argv[2] ?? fileURLToPath(new URL('../packages/syngrisi/dist/server/server.js', import.meta.url)))
-const drivers = ['mongoose', 'mikro-mongo', 'mikro-sqlite', 'local']
+const drivers = ['mikro-mongo', 'mikro-sqlite', 'local']
 const requestedDriver = process.argv[3]
 assert.ok(!requestedDriver || drivers.includes(requestedDriver), 'Unknown visual driver: ' + requestedDriver)
 
@@ -286,7 +287,7 @@ async function exercise(driver, root, preload, uri, reopen = null) {
             }
             if (reopen.readOnly) return
             await cleanupSmoke(api, { ...reopen, driver, imagesPath: join(root, 'images'), sqliteFile: sqlite ? sqliteFile : undefined })
-            if (driver !== 'mongoose') await workflows(api, driver, black, white, local ? root : undefined)
+            await workflows(api, driver, black, white, local ? root : undefined)
             if (local) {
                 // Independent SDK clients can start the same run concurrently.
                 const sessions = await Promise.all(Array.from({ length: 4 }, (_, index) =>
@@ -345,7 +346,7 @@ try {
             for (const [key, value, message] of [
                 ['SYNGRISI_AUTH', 'true', 'single-user guest access'],
                 ['SYNGRISI_DB_URI', 'mongodb://127.0.0.1:1/Unused', 'cannot be combined'],
-                ['SYNGRISI_VISUAL_DRIVER', 'mongoose', 'cannot be combined'],
+                ['SYNGRISI_VISUAL_DRIVER', 'mikro-mongo', 'cannot be combined'],
             ]) {
                 const invalid = spawnSync(process.execPath, ['--require', preload, entry], {
                     cwd: dir, timeout: 10000, encoding: 'utf8',
@@ -358,8 +359,22 @@ try {
         const uri = driver === 'local' ? undefined : db.getUri('VisualCycleTest_' + driver)
         const { context, ...result } = await exercise(driver, dir, preload, uri)
         if (driver === 'mikro-mongo') {
-            await exercise('mongoose', dir, preload, uri, { ...context, readOnly: true })
-            console.log('Mongoose readback of MikroORM references and PNG bytes OK')
+            await mongoose.connect(uri)
+            try {
+                const [settings, baselines, checks] = await Promise.all([
+                    Setting.find({}).lean(),
+                    Baseline.find({ name: checkName, branch, markedAs: 'accepted' }).lean(),
+                    Check.find({ test: context.session._id }).sort({ _id: 1 }).lean(),
+                ])
+                assert.ok(settings.length > 0)
+                assert.equal(baselines.length, 2)
+                assert.equal(checks.length, 3)
+                assert.equal(String(checks[0]._id), context.initial._id)
+                assert.equal(String(checks[2]._id), context.different._id)
+            } finally {
+                await mongoose.disconnect()
+            }
+            console.log('Mongoose readback of MikroORM Setting, Baseline and Check rows OK')
         }
         if (driver === 'local') {
             // The server is stopped. Move the source out of reach so stale paths cannot pass.
@@ -376,7 +391,7 @@ try {
         }
         await exercise(driver, dir, preload, uri, context)
         reference ??= result
-        assert.deepEqual(result, reference, driver + ' diverged from the Mongoose visual cycle')
+        assert.deepEqual(result, reference, driver + ' diverged from the baseline visual cycle')
         console.log(driver, 'visual cycle OK', result.statuses.map(row => row.status[0]).join(', '))
     }
 } finally {

@@ -11,7 +11,7 @@ const { chromium } = require('playwright')
 const { PlaywrightDriver } = require('@syngrisi/playwright-sdk')
 const { startSdkAdapter } = require('./sdk.cjs')
 
-const storage = process.env.SY_TEST_STORAGE ?? 'mongoose'
+const storage = process.env.SY_TEST_STORAGE ?? 'mikro-mongo'
 const serverEntry = process.env.SY_TEST_SERVER_ENTRY
 
 async function startServer(root, cleanup) {
@@ -107,7 +107,7 @@ async function withCheck(page, connection, options, useResult = result => result
 }
 
 test(`Ten Quick Start Git baselines can be replayed and accepted on a clean ${storage} server`, { timeout: 120_000 }, async t => {
-    assert.ok(['local', 'mikro-mongo', 'mongoose'].includes(storage), `Unsupported SY_TEST_STORAGE: ${storage}`)
+    assert.ok(['local', 'mikro-mongo'].includes(storage), `Unsupported SY_TEST_STORAGE: ${storage}`)
     if (serverEntry !== undefined) assert.ok(isAbsolute(serverEntry), 'SY_TEST_SERVER_ENTRY must be an absolute path')
     const root = mkdtempSync(join(tmpdir(), 'syngrisi-handoff-'))
     const cleanup = [() => rmSync(root, { recursive: true, force: true })]

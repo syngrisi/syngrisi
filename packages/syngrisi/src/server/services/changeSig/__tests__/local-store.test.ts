@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { Types } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { PNG } from 'pngjs';
 import type { CheckDocument } from '@models';
 
@@ -47,9 +47,9 @@ test('local similarity computes, ranks, and stores descriptors in SQLite', async
             const app = await store.insert(App, { name: 'similarity', changeSimGate: 0.1 });
             const params = {
                 app: app._id,
-                test: new Types.ObjectId(),
-                suite: new Types.ObjectId(),
-                run: new Types.ObjectId(),
+                test: new ObjectId(),
+                suite: new ObjectId(),
+                run: new ObjectId(),
                 status: ['failed'],
                 baselineId: baseline._id,
                 actualSnapshotId: actual._id,
@@ -57,7 +57,7 @@ test('local similarity computes, ranks, and stores descriptors in SQLite', async
             };
             const query = await store.insert(Check, { ...params, name: 'query' });
             const sibling = await store.insert(Check, { ...params, name: 'sibling' });
-            const otherRun = await store.insert(Check, { ...params, run: new Types.ObjectId(), name: 'other run' });
+            const otherRun = await store.insert(Check, { ...params, run: new ObjectId(), name: 'other run' });
             await store.insert(Check, { ...params, status: ['passed'], name: 'passed' });
             await store.insert(Check, { ...params, diffId: undefined, name: 'no diff' });
 

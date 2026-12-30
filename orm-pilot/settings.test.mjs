@@ -10,8 +10,8 @@ import { mongoose, Setting } from './legacy.mjs'
 
 test('settings reject invalid driver configuration without fallback', async () => {
     await assert.rejects(openSettings({ driver: 'unknown' }), /Unknown settings driver/)
-    await assert.rejects(openSettings({ driver: 'mikro-sqlite', testMode: false, sqliteFile: '/tmp/settings' }), /test mode/)
-    await assert.rejects(openSettings({ driver: 'mikro-sqlite', testMode: true, sqliteFile: 'relative' }), /absolute/)
+    await assert.rejects(openSettings({ driver: 'mongoose' }), /Unknown settings driver/)
+    await assert.rejects(openSettings({ driver: 'mikro-sqlite', sqliteFile: 'relative' }), /absolute/)
 })
 
 test('server settings switch drivers across restarts and preserve the MongoDB rollback path', async t => {
@@ -40,19 +40,16 @@ test('server settings switch drivers across restarts and preserve the MongoDB ro
     })
     await mongoose.connect(options.mongoUri)
     await Setting.init()
-    await open('mongoose')
-    await service.loadInitialFromFile()
-    await service.set('first_run', 'false')
-    const id = String((await service.get('first_run'))._id)
+    const seeded = await Setting.create({ name: 'first_run', label: 'First Run', type: 'String', value: 'false', enabled: true })
+    const id = String(seeded._id)
     await open('mikro-mongo')
+    await service.loadInitialFromFile()
     assert.equal(await service.isFirstRun(), false)
     assert.equal(String((await service.get('first_run'))._id), id)
     await service.set('first_run', 'true')
-    await open('mongoose')
-    assert.equal(await service.isFirstRun(), true)
-    assert.equal(String((await service.get('first_run'))._id), id)
+    assert.equal((await Setting.findOne({ name: 'first_run' })).value, 'true')
 
-    for (const driver of ['mongoose', 'mikro-mongo', 'mikro-sqlite']) {
+    for (const driver of ['mikro-mongo', 'mikro-sqlite']) {
         await open(driver)
         await service.ensureDefault('cors_embed')
         const cors = { enabled: false, allowedOrigins: ['https://example.org'] }

@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { ObjectId } from '@mikro-orm/mongodb';
 import initialAppSettings from '../../../seeds/initialAppSettings.json';
+import { ensureMongoIndexes, requireMongoDb } from '../mongoStorage';
 
-type Setting = { name: string; value: unknown; enabled?: boolean };
+type Setting = { _id?: unknown; __v?: number; name: string; label?: string; description?: string; type?: unknown; value: unknown; env_variable?: string; enabled?: boolean };
 type Patch = { value: unknown } | { enabled: boolean };
 
 export interface SettingsStore {
@@ -13,6 +15,46 @@ export interface SettingsStore {
     update(name: string, patch: Patch): Promise<Setting | null>;
 }
 
+const formatMongoSetting = (row: Record<string, unknown>): Setting => ({
+    ...(row as Setting),
+    _id: String(row._id),
+    __v: typeof row.__v === 'number' ? row.__v : 0,
+});
+
+const activeMongoSettingsStore: SettingsStore = {
+    async all() {
+        const rows = await requireMongoDb().collection('vrsappsettings').find({}).toArray();
+        return rows.map(row => formatMongoSetting(row as Record<string, unknown>));
+    },
+    async count() {
+        return requireMongoDb().collection('vrsappsettings').countDocuments();
+    },
+    async get(name: string) {
+        const row = await requireMongoDb().collection('vrsappsettings').findOne({ name });
+        return row ? formatMongoSetting(row as Record<string, unknown>) : null;
+    },
+    async loadDefaults(rows) {
+        const db = requireMongoDb();
+        await ensureMongoIndexes(db, 'vrsappsettings', [{ properties: ['name'], unique: true }]);
+        const col = db.collection('vrsappsettings');
+        for (const row of rows) {
+            await col.updateOne(
+                { name: row.name },
+                { $setOnInsert: { _id: new ObjectId(), __v: 0, ...row } },
+                { upsert: true },
+            );
+        }
+    },
+    async update(name: string, patch: Patch) {
+        const row = await requireMongoDb().collection('vrsappsettings').findOneAndUpdate(
+            { name },
+            { $set: patch },
+            { returnDocument: 'after' },
+        );
+        return row ? formatMongoSetting(row as Record<string, unknown>) : null;
+    },
+};
+
 class AppSettings {
     private cache: Setting[] | null = null;
     private lastFetch = 0;
@@ -21,13 +63,13 @@ class AppSettings {
     constructor(private store?: SettingsStore) {}
 
     private async storage(): Promise<SettingsStore> {
-        return this.store ??= (await import('./mongooseSettings')).mongooseSettings;
+        return this.store ?? activeMongoSettingsStore;
     }
 
     async init(store?: SettingsStore) {
-        const next = store ?? await this.storage();
+        if (store) this.store = store;
+        const next = await this.storage();
         const rows = await next.all();
-        this.store = next;
         this.cache = rows;
         this.lastFetch = Date.now();
         return this;
@@ -95,13 +137,11 @@ class AppSettings {
 
     async isAuthEnabled(): Promise<boolean> {
         await this.ensureInitialized();
-        // Prefer explicit override to force-enable auth when set
         const envOverride = process.env.SYNGRISI_AUTH_OVERRIDE;
         if (typeof envOverride !== 'undefined') {
             if (envOverride === 'true') {
                 return true;
             }
-            // Allow DB setting to win when override is explicitly false
         }
 
         const envAuth = process.env.SYNGRISI_AUTH;

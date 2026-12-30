@@ -2,11 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { createGzip, createGunzip } from 'zlib';
 import { serialize, deserialize } from 'bson';
-import mongoose from 'mongoose';
-import { visual } from '../../lib/visual';
+import { getMongoDb } from '../../lib/mongoStorage';
 import { ensureDir } from './job-store';
-
-const getMongoDb = () => visual?.mongoDatabase() ?? (mongoose.connection.readyState === 1 ? mongoose.connection.db : undefined);
 
 export type DbBackupManifest = {
     format: 'syngrisi-db-backup-v1';

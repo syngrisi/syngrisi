@@ -18,13 +18,15 @@ import {
     removeOldLogsTask,
 } from '@/tasks/core';
 
+import { ObjectId } from '@mikro-orm/mongodb';
 import {
     User,
 } from '@models';
 import { ExtRequest } from '@types';
+import { requireMongoDb } from '../lib/mongoStorage';
 
 const status = async (currentUser: any) => {
-    const count = await User.countDocuments().exec();
+    const count = await requireMongoDb().collection(User.collection.name).countDocuments();
 
     log.silly(`server status: check users counts: ${count}`);
     if (count > 1) {
@@ -47,17 +49,27 @@ const loadTestUser = async () => {
     if (!env.SYNGRISI_TEST_MODE) {
         return { message: 'the feature works only in test mode' };
     }
-    const testAdmin = await User.findOne({ username: 'Test' }).exec();
+    const collection = requireMongoDb().collection(User.collection.name);
+    const testAdmin = await collection.findOne({ username: 'Test' });
     if (!testAdmin) {
         log.info('create the test Administrator', logOpts);
         if (testAdminUser.role !== 'admin') throw new Error('Expected the test administrator role');
-        const admin = await User.create({ ...testAdminUser, role: testAdminUser.role });
+        const doc = {
+            _id: new ObjectId(),
+            ...testAdminUser,
+            role: testAdminUser.role,
+            provider: 'local' as const,
+            authSource: 'local' as const,
+        };
+        await collection.insertOne(doc);
+        const admin = User.hydrate(doc);
         log.info(`test Administrator with id: '${admin._id}' was created`, logOpts);
         return admin;
     }
 
-    log.info(`test admin is exists: ${JSON.stringify(testAdmin, null, 2)}`, logOpts);
-    return { msg: `already exist '${testAdmin}'` };
+    const hydrated = User.hydrate(testAdmin);
+    log.info(`test admin is exists: ${JSON.stringify(hydrated, null, 2)}`, logOpts);
+    return { msg: `already exist '${hydrated}'` };
 };
 
 const task_handle_database_consistency = async (options: any, res: Response) => {
