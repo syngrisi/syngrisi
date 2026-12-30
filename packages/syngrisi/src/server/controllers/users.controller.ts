@@ -35,7 +35,7 @@ const get = catchAsync(async (req: ExtRequest, res: Response) => {
 
 
 const getById = catchAsync(async (req: ExtRequest, res: Response) => {
-    const user = await usersService.getUserById(req.params.userId);
+    const user = await usersService.getUserDetailsById(req.params.userId as string);
     res.send(user);
 });
 

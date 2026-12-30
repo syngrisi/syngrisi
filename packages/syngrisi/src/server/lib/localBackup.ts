@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { constants, createWriteStream } from 'node:fs';
+import { constants, createWriteStream, existsSync, realpathSync } from 'node:fs';
 import { lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pipeline } from 'node:stream/promises';
+import { pathToFileURL } from 'node:url';
 import { acquireLocalLock } from './localLock';
 
 const databases = ['settings.sqlite', 'visual.sqlite'];
@@ -245,7 +246,8 @@ async function run(command: string, source: string, target?: string) {
     throw new Error('Usage: localBackup check <local-dir> | backup <local-dir> <new-backup-dir> | verify <backup-dir> | restore <backup-dir> <new-local-dir>');
 }
 
-if (import.meta.main) {
+const entry = process.argv[1];
+if (entry && existsSync(entry) && import.meta.url === pathToFileURL(realpathSync(entry)).href) {
     const [command, source, target, ...extra] = process.argv.slice(2);
     run(extra.length ? '' : command, source, target).then(report => {
         console.log(JSON.stringify(report, null, 2));

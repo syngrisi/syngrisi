@@ -154,6 +154,22 @@ try {
     await assert.rejects(backupLocal(live, backup), /already exists/)
     await assert.rejects(backupLocal(live, join(live, 'inside')), /outside/)
 
+    // Also exercise the packaged entry point. A source-only test cannot detect
+    // a bundler stripping the required node: prefix from node:sqlite.
+    if (process.argv[3]) {
+        const cli = resolve(process.argv[3])
+        const copy = join(root, 'CLI backup')
+        const target = join(root, 'CLI restore')
+        for (const args of [['check', live], ['backup', live, copy], ['verify', copy],
+            ['restore', copy, target], ['check', target]]) {
+            const run = spawnSync(process.execPath, [cli, ...args], {
+                cwd: root, env: { PATH: process.env.PATH }, encoding: 'utf8', timeout: 10000,
+            })
+            assert.equal(run.status, args[0] === 'check' ? 2 : 0, args[0] + ': ' + run.stderr)
+            assert.deepEqual(JSON.parse(run.stdout), orphan)
+        }
+    }
+
     const existing = join(root, 'existing')
     await mkdir(existing)
     await writeFile(join(existing, 'keep.txt'), 'existing user data')

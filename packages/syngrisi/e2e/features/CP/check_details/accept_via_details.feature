@@ -39,7 +39,7 @@ Feature: Check details Related Checks - Navigation and Accept
     status: [new]
       """
 
-    Then the css attribute "color" from element ".modal [data-test='check-accept-icon'] svg" is "rgba(47,158,68,1)"
+    Then the css attribute "stroke" from element ".modal [data-test='check-accept-icon'] svg" is "rgb(47, 158, 68)"
     Then the element with locator ".modal [data-test='check-accept-icon'] svg" should have has attribute "data-test-icon-type=fill"
 
     # check icon color after close modal
@@ -47,4 +47,4 @@ Feature: Check details Related Checks - Navigation and Accept
     When I wait 10 seconds for the element with locator "(//*[@data-test-preview-image='CheckName'])[1]" to be visible
 
     Then the element with locator "[data-test='check-accept-icon'][data-popover-icon-name='CheckName'] svg" should have has attribute "data-test-icon-type=fill"
-    Then the css attribute "color" from element "[data-test='check-accept-icon'][data-popover-icon-name='CheckName'] svg" is "rgba(47,158,68,1)"
+    Then the css attribute "stroke" from element "[data-test='check-accept-icon'][data-popover-icon-name='CheckName'] svg" is "rgb(47, 158, 68)"

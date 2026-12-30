@@ -109,6 +109,11 @@ class VisualStore {
     supports(name: string) { return names.includes(name); }
     private manager() { return this.scope.getStore()?.em ?? this.orm.em.fork(); }
 
+    // Team records stay in MongoDB even when the visual data lives in SQLite.
+    mongoDatabase() {
+        return this.mongo ? (this.manager() as MongoEntityManager).getConnection().getDb() : null;
+    }
+
     async write<T>(fn: () => Promise<T>): Promise<T> {
         if (this.scope.getStore()) return fn();
         const effects: Effect[] = [];
@@ -316,6 +321,32 @@ class VisualStore {
         const saved = await this.one(model, filter);
         if (!saved) throw Error('Failed to create ' + model.modelName);
         return saved;
+    }
+
+    // Keep missing fields as a null group, matching the legacy pagination totals.
+    async distinctValues<T>(model: Model<T>, filter: Fields, field: string): Promise<unknown[]> {
+        const path = Object.hasOwn(model.schema.paths, field) && model.schema.path(field);
+        if (path && path.instance === 'String' && path.options.default === undefined) {
+            const where = model.find().cast(model, { ...filter });
+            const em = this.manager();
+            if (this.mongo) {
+                const rows = await (em as MongoEntityManager).getCollection(model.modelName)
+                    .aggregate([{ $match: where }, { $group: { _id: '$' + field } }],
+                        { session: em.getTransactionContext() }).toArray();
+                return rows.map(row => row._id);
+            }
+            const rows = await (em as SqlEntityManager).createQueryBuilder<Fields>(em.getMetadata().getByClassName(model.modelName).class)
+                .select(field).distinct().where(await this.sqliteFilter(model, where)).execute();
+            return rows.map(row => row[field] ?? null);
+        }
+        // Arrays are whole groups. Mongo distinct() would flatten their elements.
+        const rows = await this.many(model, filter, {}, [path ? field : '_id']);
+        const values = new Map<string, unknown>();
+        for (const row of rows) {
+            const value = path ? row.get(field) ?? null : null;
+            values.set(JSON.stringify(value), value);
+        }
+        return [...values.values()];
     }
 
     async page<T>(model: Model<T>, filter: Fields, options: PaginateOptions) {

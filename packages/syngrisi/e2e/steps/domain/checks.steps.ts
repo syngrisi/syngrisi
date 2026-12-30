@@ -81,8 +81,8 @@ When('I accept the {string} check', async ({ page }: { page: Page }, checkName: 
       if (typeAttr !== 'fill') return false;
       const isDark = document.documentElement.dataset.mantineColorScheme === 'dark';
       const acceptedColor = isDark ? '55, 178, 77' : '47, 158, 68';
-      const color = window.getComputedStyle(svgIcon).color;
-      return color === `rgb(${acceptedColor})` || color === `rgba(${acceptedColor}, 1)`;
+      const stroke = window.getComputedStyle(svgIcon).stroke;
+      return stroke === `rgb(${acceptedColor})` || stroke === `rgba(${acceptedColor}, 1)`;
     },
     checkName,
     { timeout: 20000 }

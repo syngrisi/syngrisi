@@ -2,6 +2,12 @@
 
 This directory contains maintenance tasks for Syngrisi that can be executed via both CLI and HTTP API.
 
+## Choosing the right tool
+
+Use the same storage settings as the running server. The MongoDB maintenance commands cannot infer which images a separate SQLite file references. In local mode or with `SYNGRISI_VISUAL_DRIVER=mikro-sqlite`, avoid MongoDB cleanup commands for checks, baselines, consistency, orphan snapshots and orphan files. Do not point these commands at a shared image directory.
+
+Use the [offline SQLite tool](../../README.md#local-backup-and-recovery) for a single-user local server. For a MongoDB-only installation, run `corepack yarn tasks:backup` or `corepack yarn tasks:restore` in the built package. The interactive restore replaces existing data. Check the database and the backup before confirming.
+
 ## Architecture
 
 The tasks have been refactored to support dual execution modes:

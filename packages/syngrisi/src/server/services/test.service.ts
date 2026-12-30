@@ -71,14 +71,7 @@ const queryTests = async (
 const queryTestsDistinct = async (filter: FilterQuery<TestDocument>, options: PaginateOptions) => {
     if (visual) {
         const field = options.field || '';
-        const hasField = Boolean(Test.schema.path(field));
-        const rows = await visual.many(Test, filter || {}, {}, [hasField ? field : '_id']);
-        const values = new Map<string, unknown>();
-        for (const row of rows) {
-            const value = hasField ? row.get(field) : null;
-            values.set(JSON.stringify(value ?? null), value ?? null);
-        }
-
+        const values = await visual.distinctValues(Test, filter || {}, field);
         const direction = (options.sortBy || '_id:desc').split(',')
             .find((sort) => sort.startsWith('_id:')) === '_id:asc' ? 1 : -1;
         const sortKey = (value: unknown) => {
@@ -87,7 +80,7 @@ const queryTestsDistinct = async (filter: FilterQuery<TestDocument>, options: Pa
             const keys = value.map((member) => JSON.stringify(member)).sort();
             return (direction === 1 ? keys[0] : keys.at(-1)) ?? '';
         };
-        const groups = [...values.values()].sort((left, right) => {
+        const groups = values.sort((left, right) => {
             if (left === null) return -direction;
             if (right === null) return direction;
             const a = sortKey(left);

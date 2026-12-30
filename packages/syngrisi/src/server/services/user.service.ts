@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import { HttpStatus } from '@utils';
+import type { UserDocument } from '../models/User.model';
 import { User } from '@models';
 import { ApiError } from '@utils';
 import log from "../lib/logger";
 import { UserCreateReq } from '../schemas/User.schema';
 import type { QueryFilter as FilterQuery } from 'mongoose';
 import { PaginateOptions } from '../models/plugins/utils';
+import { visual } from '../lib/visual';
 
 const createUser = async (userBody: UserCreateReq) => {
     //  @ts-ignore
@@ -32,14 +34,30 @@ const createUser = async (userBody: UserCreateReq) => {
 
     return userWithSelectedFields;
 };
-const queryUsers = async (filter:  FilterQuery<typeof Test>, options: PaginateOptions) => {
+const queryUsers = async (filter: FilterQuery<UserDocument>, options: PaginateOptions) => {
     const users = await User.paginate(filter, options);
     return users;
 };
 
+const userDetailsProjection = {
+    _id: 1, username: 1, firstName: 1, lastName: 1, role: 1, createdDate: 1, updatedDate: 1,
+} as const;
+
 const getUserById = async (id: string) => User.findById(id)
-    .select('username firstName lastName role createdDate updatedDate createdDate')
+    .select(userDetailsProjection)
     .exec();
+
+const getUserDetailsById = async (id: string) => {
+    const db = visual?.mongoDatabase();
+    if (!db) return getUserById(id);
+
+    const { ObjectId } = await import('@mikro-orm/mongodb');
+    const row = await db.collection(User.collection.name).findOne(
+        { _id: new ObjectId(id) },
+        { projection: userDetailsProjection },
+    );
+    return row ? User.hydrate(row, userDetailsProjection) : null;
+};
 
 const getUserByEmail = async (email: string) => User.findOne({ email });
 
@@ -85,6 +103,7 @@ export {
     createUser,
     queryUsers,
     getUserById,
+    getUserDetailsById,
     getUserByEmail,
     getUserByUsername,
     updateUserById,

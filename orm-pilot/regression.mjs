@@ -31,6 +31,7 @@ const mongo = await MongoMemoryServer.create({ instance: { ip: '127.0.0.1' } })
 try {
     await run('Server unit tests', server, [fileURLToPath(import.meta.resolve('tsx/cli')), '--test',
         '--test-concurrency=1', 'src/server/**/*.test.ts'], {
+        SYNGRISI_USER_DETAILS_TEST_MONGO_URI: mongo.getUri(),
         SYNGRISI_DB_URI: mongo.getUri('SyngrisiRegressionTest'), SYNGRISI_TEST_MODE: 'true',
     })
 } finally {
@@ -39,7 +40,9 @@ try {
 await run('Settings and restart', pilot, ['server-smoke.mjs', entry])
 await run('Review, browser, recovery and cleanup', pilot, ['cycle-smoke.mjs', entry], { VISUAL_SMOKE_BROWSER: '1' })
 await run('MongoDB replica set', pilot, ['cycle-smoke.mjs', entry, 'mikro-mongo'], { VISUAL_SMOKE_REPLICA: '1' })
-await run('Offline backup and crash recovery', pilot, ['--import', 'tsx', 'backup-smoke.mjs', entry])
+await run('Offline backup and crash recovery', pilot, ['--import', 'tsx', 'backup-smoke.mjs', entry,
+    join(dirname(entry), 'lib/localBackup.js')])
+await run('Housekeeping and storage boundaries', pilot, ['housekeeping-smoke.mjs', entry])
 await run('Quick Start', quick, ['--test', '--test-concurrency=1', 'cli.test.cjs', 'git.test.cjs',
     'open.test.cjs', 'local.test.cjs', 'report.test.cjs', '../scripts/adoption-diagnose.test.cjs'])
 await run('Quick Start browser', quick, ['--test', '--test-concurrency=1',

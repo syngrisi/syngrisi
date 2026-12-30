@@ -192,6 +192,18 @@ async function measure(api, template) {
             if (iteration >= 0) timings[name].push(elapsed)
         }
     }
+    // Exercise the test filter separately so the queue measurements stay comparable.
+    timings.browserNames = []
+    for (let i = -3; i < samples; i++) {
+        const start = performance.now()
+        const names = await api('tests/distinct/browserName?limit=1', 200)
+        const elapsed = performance.now() - start
+        assert.deepEqual(names.results, [{ name: 'chrome' }])
+        assert.equal(names.totalResults, 1)
+        assert.equal(names.totalPages, 1)
+        if (i >= 0) timings.browserNames.push(elapsed)
+    }
+    scenarios.push({ name: 'browserNames', ids: ['chrome'], page: 1 })
     const rounded = value => Number(value.toFixed(2))
     return Object.fromEntries(scenarios.map(({ name, ids, page }) => {
         const ordered = timings[name].slice().sort((a, b) => a - b)

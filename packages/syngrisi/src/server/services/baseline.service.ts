@@ -9,7 +9,7 @@ import { HttpStatus } from '@utils';
 import { IdentType } from '@utils/buildIdentObject';
 import { BaselineDocument } from '../models/Baseline.model';
 import { CreateCheckParamsExtended } from '../../types/Check';
-import { Types } from 'mongoose';
+import { ObjectId } from 'bson';
 import { domSnapshotService } from './dom-snapshot.service';
 import * as snapshotService from './snapshot.service';
 import { visual, visualWrite } from '../lib/visual';
@@ -164,7 +164,7 @@ export const getBaselines = async (filter: RequiredIdentOptionsType, options: Pa
     return Baseline.paginate(filter, options);
 };
 
-export type BaselineUsageRow = { _id: Types.ObjectId | string, count: number };
+export type BaselineUsageRow = { _id: Pick<ObjectId, 'toHexString'> | string, count: number };
 export type BaselineUsageMap = Record<string, number>;
 
 /**
@@ -200,19 +200,19 @@ export const remove = (id: string, user: { username: string }) => visualWrite(as
     return baseline;
 });
 
-export const getUsageCountsBySnapshotIds = async (snapshootIds: Array<Types.ObjectId | string | undefined | null>): Promise<BaselineUsageMap> => {
+export const getUsageCountsBySnapshotIds = async (snapshootIds: Array<ObjectId | string | undefined | null>): Promise<BaselineUsageMap> => {
     const normalizedIds = snapshootIds
         .map((id) => {
             if (!id) return null;
             try {
                 return typeof id === 'string'
-                    ? new Types.ObjectId(id)
-                    : (id as Types.ObjectId);
+                    ? new ObjectId(id)
+                    : (id as ObjectId);
             } catch {
                 return null;
             }
         })
-        .filter((id): id is Types.ObjectId => Boolean(id));
+        .filter((id): id is ObjectId => Boolean(id));
 
     if (!normalizedIds.length) return {};
 

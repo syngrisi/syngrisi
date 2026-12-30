@@ -1,3 +1,4 @@
+import { shareSmoke } from './share-smoke.mjs'
 import { workflows } from './workflows.mjs'
 import { queueSmoke } from './queue-smoke.mjs'
 import { cleanupSmoke } from './cleanup-smoke.mjs'
@@ -299,6 +300,8 @@ async function exercise(driver, root, preload, uri, reopen = null) {
             return
         }
         const result = await cycle(api, sqlite ? sqliteFile : null, 'http://127.0.0.1:' + port)
+        if (local) await api('share/checks/' + result.context.initial._id + '/share', 501, { method: 'POST' })
+        else await shareSmoke(api, result.context.initial._id)
         if (sqlite) await verifySqlite(sqliteFile, uri)
         return result
     } catch (error) {

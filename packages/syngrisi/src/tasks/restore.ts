@@ -2,10 +2,12 @@
 import { input, confirm, select } from '@inquirer/prompts';
 import * as fs from 'node:fs'
 import * as path from 'node:path';
-import { config } from '../server/config';
-import { restoreDatabaseBackupArchive, restoreScreenshotsArchive } from './lib/dataBackupRestore';
+import { requireMongoBackupStorage } from './lib/utils';
 
 const run = async () => {
+    requireMongoBackupStorage();
+    const { config } = await import('../server/config');
+    const { restoreDatabaseBackupArchive, restoreScreenshotsArchive } = await import('./lib/dataBackupRestore');
     const backupFolder = config.backupsFolder;
     if (!fs.existsSync(backupFolder)) {
         fs.mkdirSync(backupFolder, { recursive: true });
@@ -58,4 +60,7 @@ const run = async () => {
     return '✅ Success'
 }
 
-run().then((result) => console.log(`operation complete: ${result}`));
+run().then((result) => console.log(`operation complete: ${result}`)).catch((error: Error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+});

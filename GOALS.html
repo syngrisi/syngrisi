@@ -1033,19 +1033,21 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "criterion": "Все поддерживаемые серверные операции проходят без Mongoose, роли и данные сохраняются, зависимость можно убрать из пакета.",
       "evidence": [
         "orm-pilot/workflows.mjs",
-        "packages/syngrisi/src/server/lib/visual.ts"
+        "packages/syngrisi/src/server/lib/visual.ts",
+        "orm-pilot/housekeeping-smoke.mjs",
+        "packages/syngrisi/src/server/services/user.service.ts"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 19,
-      "next": "Отделить схемы и валидацию, затем перенести пользователей, роли и фоновые задачи с проверкой обратной совместимости.",
-      "note": "8 моделей визуального цикла поддерживают MikroORM. В 44 файлах серверного кода остаются импорты mongoose, включая типы. Рабочий режим по умолчанию сохранён.",
+      "next": "Заменить общие схемы и валидацию Mongoose, затем перенести запись пользователей и проверить права.",
+      "note": "В полном дереве зависимостей три версии BSON. Для операций с документами DOM сохранён ObjectId Mongoose, для чтения карточки пользователя взят тип драйвера MikroORM. Остался 41 файл с прямым импортом, включая типы.",
       "priority": 1,
       "progress_at": 20,
       "stage": "implementation",
       "title": "Завершить переход серверных функций с Mongoose на MikroORM",
       "verdict": "partial",
-      "version": 3,
+      "version": 5,
       "wave": "2027 Q2"
     },
     {
@@ -5434,6 +5436,32 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "Два прогона Chromium по 31 сценарию в 15 файлах. Браузерные тесты драйверов используют временную MongoDB для настроек. Локальный режим проверен отдельно. Полный набор BDD остаётся открытым.",
       "verdict": "keep",
       "version": 4
+    },
+    {
+      "action": "result",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/housekeeping-smoke.mjs"
+      ],
+      "id": 19,
+      "next": "Отделить схему визуальных объектов от Mongoose, проверить совместимость существующих пользователей и ролей перед переключением.",
+      "note": "Прямые импорты Mongoose сократились с 44 до 40 файлов. Перенесены группировка строк, поиск проверки для ссылки и чтение карточки пользователя в режиме MikroORM MongoDB. Устранена потеря PNG при очистке в режиме SQLite.",
+      "verdict": "partial",
+      "version": 4
+    },
+    {
+      "action": "result",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/services/user.service.ts"
+      ],
+      "id": 19,
+      "next": "Заменить общие схемы и валидацию Mongoose, затем перенести запись пользователей и проверить права.",
+      "note": "В полном дереве зависимостей три версии BSON. Для операций с документами DOM сохранён ObjectId Mongoose, для чтения карточки пользователя взят тип драйвера MikroORM. Остался 41 файл с прямым импортом, включая типы.",
+      "verdict": "partial",
+      "version": 5
     }
   ],
   "lang": "ru",
@@ -5727,9 +5755,29 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "target": 62,
       "unit": "запуска",
       "value": 62
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "down",
+      "id": 19,
+      "name": "Файлы с прямым импортом mongoose",
+      "scope": "src/server, TypeScript без *.test.ts, включая импорты типов",
+      "target": 0,
+      "unit": "файлов",
+      "value": 40
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "down",
+      "id": 19,
+      "name": "Файлы с прямым импортом mongoose",
+      "scope": "src/server, TypeScript без *.test.ts, включая импорты типов",
+      "target": 0,
+      "unit": "файлов",
+      "value": 41
     }
   ],
-  "revision": 135,
+  "revision": 137,
   "schema": 1,
   "timeline": [
     {

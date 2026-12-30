@@ -23,6 +23,8 @@ import { initPlugins } from './plugins';
 import { adminDataJobService } from './services';
 
 const logMeta = { scope: 'entrypoint' };
+const visualUsesSqlite = env.SYNGRISI_VISUAL_DRIVER === 'mikro-sqlite';
+const cleanupSchedulers = visualUsesSqlite ? [autoCleanupSchedulers.logs] : Object.values(autoCleanupSchedulers);
 
 async function start() {
     const release = localDir ? await acquireLocalLock(localDir) : undefined;
@@ -66,9 +68,10 @@ async function start() {
         if (localDir) return;
         // Skip schedulers in test mode unless explicitly enabled
         if (!config.testMode || env.SYNGRISI_ENABLE_SCHEDULERS_IN_TEST_MODE) {
-            autoCleanupSchedulers.checks.start();
-            autoCleanupSchedulers.logs.start();
-            autoCleanupSchedulers.baselines.start();
+            if (visualUsesSqlite) {
+                log.warn('Check and baseline auto-cleanup require MongoDB visual storage', logMeta);
+            }
+            cleanupSchedulers.forEach(scheduler => scheduler.start());
         } else {
             log.debug('Skipping auto-cleanup schedulers in test mode', logMeta);
         }
@@ -82,11 +85,7 @@ async function start() {
     // exit events
     const onCloseSignal = () => {
         log.info('sigint received, shutting down');
-        if (!localDir && (!config.testMode || env.SYNGRISI_ENABLE_SCHEDULERS_IN_TEST_MODE)) {
-            autoCleanupSchedulers.checks.stop();
-            autoCleanupSchedulers.logs.stop();
-            autoCleanupSchedulers.baselines.stop();
-        }
+        cleanupSchedulers.forEach(scheduler => scheduler.stop());
         triageScheduler.stop();
         changeSigScheduler.stop();
         if (config.codeCoverage && env.SYNGRISI_V8_COVERAGE_ON_EXIT) {

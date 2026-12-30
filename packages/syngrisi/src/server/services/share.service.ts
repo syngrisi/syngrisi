@@ -3,6 +3,7 @@ import { ShareToken, Check } from '@models';
 import log from '@lib/logger';
 import { RequestUser } from '@types';
 import { ApiError, HttpStatus } from '@utils';
+import { visual } from '../lib/visual';
 
 const logOpts = { scope: 'shareService', msgType: 'SHARE', itemType: 'shareToken' };
 
@@ -21,7 +22,9 @@ const createShareToken = async (
     log.info(`Creating share token for check: '${checkId}'`, opts);
 
     // Verify check exists
-    const check = await Check.findById(checkId).exec();
+    const check = visual
+        ? await visual.one(Check, { _id: checkId })
+        : await Check.findById(checkId).exec();
     if (!check) {
         log.error(`Check not found: '${checkId}'`, opts);
         throw new ApiError(HttpStatus.NOT_FOUND, `Check not found: ${checkId}`);

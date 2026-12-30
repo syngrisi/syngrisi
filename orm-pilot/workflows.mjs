@@ -144,6 +144,24 @@ export async function workflows(api, driver, black, white, localRoot) {
     const runBaseline = await baselineFor(runSession, runCheck)
     const suiteBaseline = await baselineFor(suiteSession, suiteCheck)
 
+    // Database-side grouping must preserve page counts, filter scope and ordering.
+    const names = [runSession.name, suiteSession.name, testSession.name].sort()
+    for (const order of ['asc', 'desc']) {
+        const expected = order === 'asc' ? names : [...names].reverse()
+        for (const page of [1, 2, 3]) {
+            const params = filter({ app: testSession.app })
+            params.set('page', String(page))
+            params.set('limit', '2')
+            params.set('sortBy', '_id:' + order)
+            const group = await api('tests/distinct/name?' + params, 200)
+            assert.deepEqual(group.results, expected.slice((page - 1) * 2, page * 2).map(name => ({ name })))
+            assert.equal(group.totalPages, 2)
+            assert.equal(group.totalResults, 3)
+        }
+    }
+    const branches = await list('tests/distinct/branch', { app: testSession.app })
+    assert.deepEqual(branches, [fromBranch, toBranch].sort().reverse().map(name => ({ name })))
+
     // Cascades remove check-owned DOM while the accepted baseline keeps its copy.
     const cases = [
         ['tests', testSession._id, testSession, [[initial, initialBaseline, initialDom], [updated, updatedBaseline, updatedDom]]],

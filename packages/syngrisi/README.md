@@ -80,6 +80,12 @@ SYNGRISI_LOCAL_DIR=../local-restored node dist/server/server.js
 
 The server and offline tools share a directory lock. After a crash, leave SQLite journals in place. The tool recovers transactions in a temporary copy. It checks SQLite integrity, media references and SHA-256 checksums of backup files. Missing or invalid references block backup and restore. Unreferenced files are reported and preserved. The `check` command exits with 2 for reference issues or orphan files and 1 on operational errors. Open the restored Review Queue and verify an accepted baseline before switching directories.
 
+### Storage boundaries for maintenance
+
+Use the local backup tool above for single-user mode. The MongoDB backup and restore tools cannot capture a SQLite database. The server rejects MongoDB backup and restore jobs when either settings or visual data are in SQLite.
+
+With the test-only `mikro-sqlite` visual driver, the MongoDB cleanup tools cannot see which images are in use. The server disables scheduled cleanup of checks and baselines and returns HTTP 501 for incompatible maintenance requests. Log cleanup remains available. Keep the same storage environment when invoking standalone maintenance tools and never point a MongoDB cleanup job at a SQLite image directory.
+
 ### Container Mode Installation
 
 In addition to running the application natively, it can also be launched in a Docker container using a Docker Compose

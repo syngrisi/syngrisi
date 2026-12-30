@@ -2,6 +2,7 @@
   "compilerOptions": {
     "paths": {
       "@mikro-orm/*": ["./node_modules/@mikro-orm/*/index.js"],
+      "bson": ["./node_modules/bson/lib/bson.node.mjs"],
       "mongoose": ["./node_modules/mongoose/index.js"],
       "@utils": ["./model-utils.ts"]
     }

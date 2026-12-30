@@ -8,7 +8,8 @@ import {
     App,
 } from '@models';
 
-import { Types, Schema } from 'mongoose';
+import { ObjectId } from 'bson';
+import type { Schema } from 'mongoose';
 import { PaginateOptions } from '@models/plugins/utils';
 import { calculateAcceptedStatus, buildIdentObject } from '@utils';
 import * as snapshotService from './snapshot.service';
@@ -168,7 +169,7 @@ const extractSnapshotId = (snapshot: unknown): string | undefined => {
 // ObjectId.id is a binary buffer and must not be treated as a populated ref.
 const isBsonId = (value: unknown): boolean => {
     const type = (value as { _bsontype?: string } | null)?._bsontype;
-    return value instanceof Types.ObjectId || type === 'ObjectId' || type === 'ObjectID';
+    return value instanceof ObjectId || type === 'ObjectId' || type === 'ObjectID';
 };
 
 const unwrapIdentValue = (
@@ -212,7 +213,7 @@ const normalizeIdentValueForQuery = (field: string, value: unknown): unknown => 
         }
         const strValue = extractIdentValueAsString(unwrapped);
         if (!strValue) return undefined;
-        return Types.ObjectId.isValid(strValue) ? new Types.ObjectId(strValue) : strValue;
+        return ObjectId.isValid(strValue) ? new ObjectId(strValue) : strValue;
     }
     return extractIdentValueAsString(unwrapped);
 };
@@ -387,7 +388,7 @@ const accept = async (
     check.updatedDate = new Date();
 
     if (baselineId) {
-        check.baselineId = new Types.ObjectId(baselineId);
+        check.baselineId = new ObjectId(baselineId);
     }
 
     log.debug(`update check with options: '${JSON.stringify(check.toObject())}'`, logOpts);
@@ -640,7 +641,7 @@ const recompare = (id: string, user: RequestUser): Promise<Record<string, unknow
     check.updatedDate = new Date();
 
     if (compareResult.diffId) {
-        check.diffId = new Types.ObjectId(compareResult.diffId);
+        check.diffId = new ObjectId(compareResult.diffId);
     } else {
         check.diffId = undefined;
     }

@@ -1,9 +1,7 @@
-import mongoose from 'mongoose';
+import { EJSON } from 'bson';
 import isJSON from './isJSON';
 import ApiError from './ApiError';
 import HttpStatus from './httpStatus';
-
-const { EJSON } = mongoose.mongo.BSON;
 
 const EXTENDED_JSON_KEYS = [
     '$oid',

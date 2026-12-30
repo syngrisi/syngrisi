@@ -8,6 +8,8 @@ import { pipeline } from 'stream';
 import mongoose from 'mongoose';
 import { UploadedFile } from 'express-fileupload';
 import { config } from '@config';
+import { env } from '@env';
+import ApiError from '@utils/ApiError';
 import { safeJoinWithin } from './../utils/safeJoinWithin';
 import {
     type AdminDataJobType,
@@ -61,6 +63,8 @@ type ActiveTaskState = {
 };
 
 const activeTasks = new Map<string, ActiveTaskState>();
+const databaseUsesSqlite = env.SYNGRISI_VISUAL_DRIVER === 'mikro-sqlite' || env.SYNGRISI_SETTINGS_DRIVER === 'mikro-sqlite';
+const unsupportedDatabaseBackup = () => new ApiError(501, 'Database backup and restore require MongoDB visual and settings storage');
 
 const PRE_RESTORE_EXPORT_DIRNAME = 'pre-restore-export';
 const PRE_RESTORE_RECOVER_DIRNAME = 'pre-restore-recover';
@@ -764,6 +768,7 @@ async function persistUploadToJobDir(file: UploadedFile, jobDir: string, fileNam
 }
 
 async function createDbBackupJob() {
+    if (databaseUsesSqlite) throw unsupportedDatabaseBackup();
     const job = await createJob('db_backup', {});
     await startJob(job);
     return readJob(job.id);
@@ -776,6 +781,14 @@ async function createScreenshotsBackupJob() {
 }
 
 async function createDbRestoreJob(file: UploadedFile) {
+    if (databaseUsesSqlite) {
+        // Multipart parsing has already stored this request's upload on disk.
+        const uploadDir = path.resolve(config.tmpDir, 'uploads');
+        if (file.tempFilePath && path.dirname(path.resolve(file.tempFilePath)) === uploadDir) {
+            await fsp.rm(file.tempFilePath, { force: true });
+        }
+        throw unsupportedDatabaseBackup();
+    }
     const job = await createJob('db_restore', {});
     const uploadPath = await persistUploadToJobDir(file, path.join(job.workDir, 'staging'), file.name || 'db-restore.tar.gz');
     await updateJob(job.id, {

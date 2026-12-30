@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-import { runMongoCode } from '../lib/utils';
-import { handleOrphanSnapshotsTask } from '../core';
-import { ConsoleOutputWriter } from '../lib/output-writer';
+import { requireMongoVisualStorage, runMongoCode } from '../lib/utils';
 
 interface CliOptions {
     dryRun: boolean;
@@ -51,11 +49,14 @@ Examples:
 
 async function main() {
     const options = parseArgs(process.argv.slice(2));
+    requireMongoVisualStorage();
     console.log(`Mode: ${options.dryRun ? 'DRY RUN' : 'EXECUTE'}\n`);
     if (!options.dryRun) {
         console.log('WARNING: This will permanently delete orphan snapshots and their files!\n');
     }
 
+    const { handleOrphanSnapshotsTask } = await import('../core');
+    const { ConsoleOutputWriter } = await import('../lib/output-writer');
     await runMongoCode(async () => {
         const output = new ConsoleOutputWriter();
         await handleOrphanSnapshotsTask(options, output);

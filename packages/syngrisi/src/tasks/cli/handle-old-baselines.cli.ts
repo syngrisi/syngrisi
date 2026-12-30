@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-import { runMongoCode } from '../lib/utils';
-import { handleOldBaselinesTask } from '../core';
-import { ConsoleOutputWriter } from '../lib/output-writer';
+import { requireMongoVisualStorage, runMongoCode } from '../lib/utils';
 
 interface CliOptions {
     days: number;
@@ -80,6 +78,9 @@ async function main() {
     console.log(`Mode: ${options.remove ? 'REMOVE (will delete items)' : 'DRY RUN (shows statistics without deleting)'}\n`);
 
     try {
+        requireMongoVisualStorage();
+        const { handleOldBaselinesTask } = await import('../core');
+        const { ConsoleOutputWriter } = await import('../lib/output-writer');
         await runMongoCode(async () => {
             const output = new ConsoleOutputWriter();
             await handleOldBaselinesTask(options, output);
