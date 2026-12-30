@@ -10,12 +10,12 @@ import { MongoClient, ObjectId } from 'mongodb'
 import { MongoMemoryServer } from 'mongodb-memory-server-core'
 
 // Run with Node 22.19+. See the usage string for arguments.
-// One server, database and HTTP request at a time. Use the same fixtures and cases for build comparisons.
-const [server, sizeArg = '10000', driverArg = 'both', samplesArg = '20'] = process.argv.slice(2)
-const usage = 'Usage: node orm-pilot/scale.mjs SERVER [10000|100000] [both|local|mikro-mongo] [samples]'
+// One isolated server and database at a time. Mixed mode overlaps reads with writes.
+const [server, sizeArg = '10000', driverArg = 'both', samplesArg = '20', mode = 'read'] = process.argv.slice(2)
+const usage = 'Usage: node orm-pilot/scale.mjs SERVER [10000|100000] [both|local|mikro-mongo] [samples] [read|mixed]'
 const size = Number(sizeArg)
 const samples = Number(samplesArg)
-assert.ok(server && [10000, 100000].includes(size) && ['both', 'local', 'mikro-mongo'].includes(driverArg)
+assert.ok(server && ['read', 'mixed'].includes(mode) && [10000, 100000].includes(size) && ['both', 'local', 'mikro-mongo'].includes(driverArg)
     && Number.isInteger(samples) && samples > 0 && samples <= 100, usage)
 const entry = resolve(server)
 const black = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAEElEQVR4nGNgGAWjYBTAAAADEAABPywr7AAAAABJRU5ErkJggg==', 'base64')
@@ -212,6 +212,60 @@ async function measure(api, template) {
     }))
 }
 
+// Reuse a known PNG so this exercises concurrent database writes, independently of upload deduplication.
+async function mixedTraffic(api, writers) {
+    const name = 'Mixed traffic ' + writers
+    const session = await api('client/startSession', 200, {
+        method: 'POST', body: form({
+            ...context, name, app, suite, browser: 'chrome', run: name, runident: name,
+        }),
+    })
+    const hashcode = createHash('sha512').update(black).digest('hex')
+    const query = new URLSearchParams({ filter: JSON.stringify({ test: session._id }), limit: '50' })
+    const getChecks = () => api('checks?' + query, 200)
+    const count = 24
+    const ids = []
+    const started = performance.now()
+    for (let index = 0; index < count; index += writers) {
+        const tasks = Array.from({ length: writers }, (_, slot) => api('client/createCheck', 200, {
+            method: 'POST', body: form({
+                ...context, testid: session._id, name: name + '-' + (index + slot),
+                appName: app, suitename: suite, browserName: 'chrome', hashcode,
+            }),
+        }))
+        const [pages, created] = await Promise.all([
+            Promise.all(Array.from({ length: writers }, getChecks)), Promise.all(tasks),
+        ])
+        for (const page of pages) {
+            assert.ok(page.results.length >= index && page.results.length <= index + writers)
+            for (const row of page.results) assert.equal(row.test, session._id)
+        }
+        for (const row of created) {
+            assert.equal(row.status, 'new')
+            ids.push(row._id)
+        }
+    }
+    const elapsedMs = Math.round(performance.now() - started)
+    await api('client/stopSession/' + session._id, 200, { method: 'POST', body: form({}) })
+    const checks = await getChecks()
+    const tests = await api('tests?' + new URLSearchParams({ filter: JSON.stringify({ _id: session._id }) }), 200)
+    assert.equal(tests.totalResults, 1)
+    assert.equal(checks.totalResults, count)
+    assert.equal(new Set(ids).size, count)
+    assert.equal(new Set(checks.results.map(row => row.name)).size, count)
+    assert.deepEqual(checks.results.map(row => row._id).sort(), ids.sort())
+    assert.deepEqual(tests.results[0].checks.sort(), ids)
+    assert.equal(tests.results[0].status, 'New')
+    for (const row of checks.results) {
+        assert.equal(row.test, session._id)
+        assert.equal(row.app, session.app)
+        assert.equal(row.run, session.run)
+        assert.equal(row.suite, session.suite)
+        assert.deepEqual(row.status, ['new'])
+    }
+    return { writers, writes: count, reads: count, elapsedMs }
+}
+
 async function exercise(driver, root, preload, log) {
     const local = driver === 'local'
     let mongo
@@ -258,6 +312,11 @@ async function exercise(driver, root, preload, log) {
         if (local) await seedSqlite(join(root, 'visual.sqlite'), template)
         else await seedMongo(uri, template)
         const seedMs = Math.round(performance.now() - started)
+        if (mode === 'mixed') {
+            const traffic = []
+            for (const writers of [1, 4]) traffic.push(await mixedTraffic(api, writers))
+            return { driver, size, seedMs, traffic }
+        }
         return { driver, size, samples, seedMs, queries: await measure(api, template) }
     } finally {
         try {

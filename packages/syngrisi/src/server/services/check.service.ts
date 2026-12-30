@@ -104,8 +104,9 @@ async function createNewBaseline(params: BaselineParams): Promise<BaselineDocume
         let baseline: BaselineDocument;
         if (visual) {
             baseline = await visual.ensure(Baseline, filter, { ...update.$setOnInsert, ...update.$set });
-            baseline.set(update.$set);
-            baseline = await visual.save(baseline);
+            const saved = await visual.patch(Baseline, baseline._id, update.$set);
+            if (!saved) throw new Error('Baseline disappeared during update');
+            baseline = saved;
         } else {
             const persisted = await Baseline.findOneAndUpdate(filter, update, { new: true, upsert: true }).exec();
             if (!persisted) throw new Error('Baseline upsert did not return a document');
@@ -387,11 +388,14 @@ const accept = async (
         }
     };
 
+    await linkDomSnapshot();
     if (visual) {
-        await linkDomSnapshot();
-        await visual.save(check);
+        await visual.patch(Check, check._id, {
+            markedById: check.markedById, markedByUsername: check.markedByUsername,
+            markedDate: check.markedDate, markedAs: check.markedAs, status: check.status,
+            updatedDate: check.updatedDate, ...(baselineId && { baselineId: check.baselineId }),
+        });
     } else {
-        await linkDomSnapshot();
         await check.save();
     }
 
@@ -410,7 +414,7 @@ const accept = async (
         ref: String(test._id),
     });
     if (visual) {
-        await visual.save(test);
+        await visual.patch(Test, test._id, { status: test.status, markedAs: test.markedAs, updatedDate: test.updatedDate });
     } else {
         await test.save();
         await check.save();
@@ -467,7 +471,7 @@ async function removeCheck(id: string, user: RequestUser): Promise<CheckDocument
         if (visual) {
             await visual.pull(Test, test._id, 'checks', check._id);
             await visual.patch(Suite, check.suite, { updatedDate: new Date() });
-            await visual.save(test);
+            await visual.patch(Test, test._id, { status: test.status, markedAs: test.markedAs, updatedDate: test.updatedDate });
         } else {
             await orm.updateItemDate('VRSSuite', check.suite);
             await test.save();
@@ -520,14 +524,9 @@ const update = (id: string, opts: Partial<CheckDocument>, user: string): Promise
     log.debug(`update check with id '${id}' with params '${JSON.stringify(opts, null, 2)}'`, logMeta);
 
     const check = visual
-        ? await getById(id)
+        ? await visual.patch(Check, id, { ...opts, updatedDate: new Date() })
         : await Check.findOneAndUpdate({ _id: id }, opts, { new: true }).exec();
     if (!check) throw new Error(`cannot find check with id: ${id}`);
-
-    if (visual) {
-        check.set({ ...opts, updatedDate: new Date() });
-        await visual.save(check);
-    }
 
     const test = visual
         ? await visual.one(Test, { _id: check.test })
@@ -537,8 +536,7 @@ const update = (id: string, opts: Partial<CheckDocument>, user: string): Promise
     test.status = await calculateTestStatus(String(check.test));
 
     if (visual) {
-        test.updatedDate = new Date();
-        await visual.save(test);
+        await visual.patch(Test, test._id, { status: test.status, updatedDate: new Date() });
     } else {
         await orm.updateItemDate('VRSCheck', check);
         await orm.updateItemDate('VRSTest', test);
@@ -629,7 +627,10 @@ const recompare = (id: string, user: RequestUser): Promise<Record<string, unknow
         check.diffId = undefined;
     }
 
-    if (visual) await visual.save(check);
+    if (visual) await visual.patch(Check, check._id, {
+        status: check.status, result: check.result, failReasons: check.failReasons,
+        updatedDate: check.updatedDate, diffId: check.diffId,
+    });
     else await check.save();
 
     const test = visual
@@ -642,7 +643,7 @@ const recompare = (id: string, user: RequestUser): Promise<Record<string, unknow
         test.markedAs = testCalculatedAcceptedStatus;
         test.updatedDate = new Date();
         if (visual) {
-            await visual.save(test);
+            await visual.patch(Test, test._id, { status: test.status, markedAs: test.markedAs, updatedDate: test.updatedDate });
             await visual.patch(Suite, check.suite, { updatedDate: new Date() });
         } else {
             await test.save();
@@ -668,8 +669,9 @@ const recompare = (id: string, user: RequestUser): Promise<Record<string, unknow
 });
 
 const createCheckDocument = async (checkParams: CreateCheckParamsExtended, session?: ClientSession): Promise<CheckDocument> => {
-    const doc = new Check(checkParams);
-    const check = visual ? await visual.save(doc) : await doc.save({ session });
+    const check = visual
+        ? await visual.insert(Check, { ...checkParams })
+        : await new Check(checkParams).save({ session });
     const notify = () => {
         webhookService.triggerWebhooks('check.created', check).catch((e) => log.error(`Webhook error: ${e}`));
     };
@@ -683,9 +685,14 @@ const createCheckDocument = async (checkParams: CreateCheckParamsExtended, sessi
                 ? await visual.one(App, { _id: check.app })
                 : await App.findById(check.app).select('triageEnabled').exec();
             if (app?.triageEnabled) {
-                if (visual) await visual.patch(Check, check._id, { triage: { pending: true } });
-                else await Check.updateOne({ _id: check._id }, { $set: { 'triage.pending': true } }).exec();
-                check.set('triage', { pending: true });
+                if (visual) {
+                    const triage = { pending: true };
+                    await visual.patch(Check, check._id, { triage });
+                    Object.assign(check, { triage });
+                } else {
+                    await Check.updateOne({ _id: check._id }, { $set: { 'triage.pending': true } }).exec();
+                    check.set('triage', { pending: true });
+                }
                 // Kick the scheduler so analysis starts right away instead of waiting for the poll.
                 // Lazy import avoids a module-load cycle (scheduler → triage → check.service).
                 const kickScheduler = () => {

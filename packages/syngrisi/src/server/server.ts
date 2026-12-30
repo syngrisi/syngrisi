@@ -2,7 +2,6 @@
 import { join } from 'node:path';
 import { acquireLocalLock } from './lib/localLock';
 import { localDir } from './lib/localMode';
-import app from './app';
 import v8 from 'v8';
 import { config } from '@config';
 import log from '@logger';
@@ -80,6 +79,8 @@ async function start() {
         // Change-similarity scheduler self-gates on the SYNGRISI_CHANGE_SIM env flag.
         changeSigScheduler.start();
     };
+    // Build the session middleware after the selected MongoDB client is available.
+    const { default: app } = await import('./app');
     const server = localDir ? app.listen(config.port, '127.0.0.1', onListening) : app.listen(config.port, onListening);
 
     // exit events

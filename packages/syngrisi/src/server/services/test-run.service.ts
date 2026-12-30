@@ -84,7 +84,7 @@ export const startSession = async (params: ClientStartSessionType, username: str
 
         opts.suite = suite._id;
 
-        return await (visual ? visual.save(new Test(opts)) : createTest(opts));
+        return await (visual ? visual.insert(Test, opts) : createTest(opts));
     } catch (e: unknown) {
         log.error(`cannot start session '${params.name}', params: '${JSON.stringify(params)}', error: ${errMsg(e)}`, logOpts);
         throw e;

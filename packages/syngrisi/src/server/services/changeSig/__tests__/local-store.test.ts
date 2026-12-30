@@ -44,7 +44,7 @@ test('local similarity computes, ranks, and stores descriptors in SQLite', async
             const baseline = await snapshot('baseline', 220, 20, 20);
             const actual = await snapshot('actual', 20, 200, 20);
             const diff = await snapshot('diff', 255, 0, 255);
-            const app = await store.save(new App({ name: 'similarity', changeSimGate: 0.1 }));
+            const app = await store.insert(App, { name: 'similarity', changeSimGate: 0.1 });
             const params = {
                 app: app._id,
                 test: new Types.ObjectId(),
@@ -55,11 +55,11 @@ test('local similarity computes, ranks, and stores descriptors in SQLite', async
                 actualSnapshotId: actual._id,
                 diffId: diff._id,
             };
-            const query = await store.save(new Check({ ...params, name: 'query' }));
-            const sibling = await store.save(new Check({ ...params, name: 'sibling' }));
-            const otherRun = await store.save(new Check({ ...params, run: new Types.ObjectId(), name: 'other run' }));
-            await store.save(new Check({ ...params, status: ['passed'], name: 'passed' }));
-            await store.save(new Check({ ...params, diffId: undefined, name: 'no diff' }));
+            const query = await store.insert(Check, { ...params, name: 'query' });
+            const sibling = await store.insert(Check, { ...params, name: 'sibling' });
+            const otherRun = await store.insert(Check, { ...params, run: new Types.ObjectId(), name: 'other run' });
+            await store.insert(Check, { ...params, status: ['passed'], name: 'passed' });
+            await store.insert(Check, { ...params, diffId: undefined, name: 'no diff' });
 
             assert.deepEqual(await findChecksNeedingSig(0), []);
             const first = await findChecksNeedingSig(1);

@@ -308,8 +308,7 @@ export async function promoteBaselines(params: PromoteBaselinesParams): Promise<
 
         if (visual) {
             const target = await visual.ensure(Baseline, filter, { ...update.$setOnInsert, ...update.$set });
-            target.set(update.$set);
-            await visual.save(target);
+            await visual.patch(Baseline, target._id, update.$set);
             const dom = await domSnapshotService.getDomSnapshotByBaselineId(String(source._id));
             if (dom) await domSnapshotService.referenceDom(dom, String(target._id));
         } else {

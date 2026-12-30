@@ -1,5 +1,5 @@
 import { visual } from '../lib/visual';
-import { CheckDocument } from '@models';
+import { CheckDocument, Test } from '@models';
 import { buildIdentObject, ident, errMsg, ApiError, prettyCheckParams } from '@utils';
 import log from "@logger";
 import { LogOpts, RequestUser } from '@types';
@@ -139,7 +139,9 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
         test.suite = suite._id;
         test.creatorId = currentUser._id;
         test.creatorUsername = currentUser.username;
-        if (visual) await visual.save(test);
+        if (visual) await visual.patch(Test, test._id, {
+            suite: test.suite, creatorId: test.creatorId, creatorUsername: test.creatorUsername,
+        });
         else await test.save({ session });
 
         actualSnapshot = await prepareActualSnapshot(checkParam, snapshotFoundedByHashcode, logOpts, session);

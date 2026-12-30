@@ -1030,6 +1030,14 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         {
           "done": false,
           "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+        },
+        {
+          "done": true,
+          "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+        },
+        {
+          "done": true,
+          "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
         }
       ],
       "criterion": "Все поддерживаемые серверные операции проходят без Mongoose, роли и данные сохраняются, зависимость можно убрать из пакета.",
@@ -1040,19 +1048,22 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "packages/syngrisi/src/server/services/user.service.ts",
         "packages/syngrisi/src/server/lib/__tests__/visualSchemas.test.ts",
         "packages/syngrisi/src/server/lib/visualSchemas.ts",
-        "packages/syngrisi/src/server/lib/visualRecords.ts"
+        "packages/syngrisi/src/server/lib/visualRecords.ts",
+        "packages/syngrisi/src/server/lib/__tests__/visualReads.test.ts",
+        "packages/syngrisi/src/server/__tests__/session-store.test.ts",
+        "docs-src/adoption-2027/orm-migration.md"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 19,
-      "next": "Отделить ещё пять контрактов и чтение документов. Сохранить поведение плагинов и старых данных.",
-      "note": "Три из восьми визуальных сущностей получили независимую запись. Чтение роли, профили и удаление перенесены на подключение MikroORM. В 43 файлах остаются импорты Mongoose, включая типы.",
+      "next": "Отделить инициализацию индексов MongoDB и выбор базы от Mongoose. Проверить запуск на базе со старыми индексами. Остаются учётные записи, пароли, типы и фоновые задачи.",
+      "note": "Восемь моделей читаются и записываются через MikroORM, сессии используют его клиент MongoDB. На сборке 118939ea82b1 прошли 225/225 сценариев Chromium на SQLite и 227/227 на MongoDB. На Node 22 и 24 прошли по 13 групп регрессии, включая 23 проверки Quick Start.",
       "priority": 1,
-      "progress_at": 22,
+      "progress_at": 23,
       "stage": "implementation",
       "title": "Завершить переход серверных функций с Mongoose на MikroORM",
       "verdict": "partial",
-      "version": 8,
+      "version": 11,
       "wave": "2027 Q2"
     },
     {
@@ -1280,6 +1291,37 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "title": "Проверить новую запись на истории из 100 000 проверок",
       "verdict": "keep",
       "version": 4,
+      "wave": "1"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "На сборке 0f015c9b8ad6 при 100 000 записей выполнены серии по 24 записи и чтения, один и четыре клиента на каждом движке.",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Сверить идентификаторы, статусы и связи на SQLite и MongoDB"
+        }
+      ],
+      "criterion": "SQLite и MongoDB сохраняют все 24 уникальные проверки одного теста и все обратные ссылки при одном и четырёх одновременных запросах записи на фоне чтения.",
+      "evidence": [
+        "orm-pilot/scale.mjs",
+        "docs-src/adoption-2027/orm-migration.md",
+        "orm-pilot/regression.mjs"
+      ],
+      "experiments": [],
+      "group": "ORM",
+      "id": 27,
+      "next": "До командного внедрения отдельно проверить длительную запись с загрузкой разных PNG.",
+      "note": "На SQLite и MongoDB связи в обе стороны и итоговый статус совпали. Отдельная серия на 10 000 записей входит в 13 групп регрессии Node 22 и 24.",
+      "priority": 1,
+      "progress_at": 23,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Сохранить все связи при одновременной записи и чтении",
+      "verdict": "keep",
+      "version": 5,
       "wave": "1"
     }
   ],
@@ -6192,6 +6234,257 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "По 60 измерений на запрос и версию. Рост p95 в трёх запросах MongoDB не повторился в контрольной серии по 100 запросов. Все выборки совпали.",
       "verdict": "keep",
       "version": 4
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": false,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": false,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            },
+            {
+              "done": false,
+              "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+            },
+            {
+              "done": false,
+              "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 19,
+      "next": "Проверить оба движка, сессии и Quick Start на одной сборке.",
+      "note": "Для App, Run, Test, Check и Baseline подключаем общие правила записи и чтения. Обновления теста затрагивают только нужные поля.",
+      "verdict": "partial",
+      "version": 9
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "На сборке 0f015c9b8ad6 при 100 000 записей выполнены серии по 24 записи и чтения, один и четыре клиента на каждом движке."
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Сверить идентификаторы, статусы и связи на SQLite и MongoDB"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "SQLite и MongoDB сохраняют все 24 уникальные проверки одного теста и все обратные ссылки при одном и четырёх одновременных запросах записи на фоне чтения."
+        ],
+        "group": [
+          "General",
+          "ORM"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Сохранить все связи при одновременной записи и чтении"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/scale.mjs"
+      ],
+      "id": 27,
+      "next": "Повторить замер на новой сборке с прежним набором данных.",
+      "note": "Для записи повторно используем уже сохранённый PNG.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "update",
+      "changes": {
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 27,
+      "next": "Повторить проверку связей на истории из 100 000 записей.",
+      "note": "На 10 000 записей проверены серии с одним и четырьмя потоками записи и чтения. Для каждой серии выполняется по 24 запроса каждого вида.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": false,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            },
+            {
+              "done": false,
+              "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+            },
+            {
+              "done": false,
+              "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": false,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            },
+            {
+              "done": true,
+              "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+            },
+            {
+              "done": true,
+              "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/__tests__/visualReads.test.ts",
+        "packages/syngrisi/src/server/__tests__/session-store.test.ts"
+      ],
+      "id": 19,
+      "next": "Проверить Chromium на двух движках и повторить регрессию на Node 24.",
+      "note": "Для восьми моделей включены независимые правила чтения и записи. Сессии переиспользуют клиент MikroORM MongoDB. На Node 22 прошли 13 групп, включая совместимость сессий и 23 проверки Quick Start.",
+      "verdict": "partial",
+      "version": 10
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Сверить идентификаторы, статусы и связи на SQLite и MongoDB"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Сверить идентификаторы, статусы и связи на SQLite и MongoDB"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "id": 27,
+      "next": "Сверить доказательства для приёмки.",
+      "note": "100 000 записей, четыре серии, 96 чтений и 96 записей. Списки идентификаторов и все связи совпали на обоих движках.",
+      "verdict": "pending",
+      "version": 3
+    },
+    {
+      "action": "result",
+      "changes": {
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/scale.mjs"
+      ],
+      "id": 27,
+      "next": "Проверить границы сценария.",
+      "note": "Сборка 118939ea82b1, Node 22.19.0. По 24 из 24 записей на обоих движках с параллелизмом 1 и 4.",
+      "verdict": "keep",
+      "version": 4
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/regression.mjs"
+      ],
+      "id": 27,
+      "next": "До командного внедрения отдельно проверить длительную запись с загрузкой разных PNG.",
+      "note": "На SQLite и MongoDB связи в обе стороны и итоговый статус совпали. Отдельная серия на 10 000 записей входит в 13 групп регрессии Node 22 и 24.",
+      "verdict": "keep",
+      "version": 5
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "id": 19,
+      "next": "Отделить инициализацию индексов MongoDB и выбор базы от Mongoose. Проверить запуск на базе со старыми индексами. Остаются учётные записи, пароли, типы и фоновые задачи.",
+      "note": "Восемь моделей читаются и записываются через MikroORM, сессии используют его клиент MongoDB. На сборке 118939ea82b1 прошли 225/225 сценариев Chromium на SQLite и 227/227 на MongoDB. На Node 22 и 24 прошли по 13 групп регрессии, включая 23 проверки Quick Start.",
+      "verdict": "partial",
+      "version": 11
     }
   ],
   "lang": "ru",
@@ -6587,7 +6880,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "value": 10
     }
   ],
-  "revision": 161,
+  "revision": 170,
   "schema": 1,
   "timeline": [
     {
@@ -6721,6 +7014,12 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "date": "2026-12-30",
       "session": 22,
       "total": 26
+    },
+    {
+      "accepted": 15,
+      "date": "2026-12-30",
+      "session": 23,
+      "total": 27
     }
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"

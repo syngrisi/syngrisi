@@ -4,6 +4,7 @@ import compression from 'compression';
 import fileUpload from 'express-fileupload';
 import { cookieParser } from '@utils';
 import { localDir, localRoutes } from './lib/localMode';
+import { visual } from './lib/visual';
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
 import passport from 'passport';
@@ -65,6 +66,7 @@ if (config.enableHttpLogger) app.use(httpLoggerMiddleware);
 
 log.info('\t- authentication', logMeta);
 // Session and Passport setup
+const sessionDatabase = visual?.mongoDatabase();
 if (!localDir) app.use(session({
     secret: config.storeSessionKey,
     resave: false,
@@ -75,7 +77,9 @@ if (!localDir) app.use(session({
         sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000,
     },
-    store: MongoStore.create({ mongoUrl: config.connectionString }),
+    store: MongoStore.create(sessionDatabase
+        ? { client: sessionDatabase.client, dbName: sessionDatabase.databaseName }
+        : { mongoUrl: config.connectionString }),
 }));
 app.use(passport.initialize());
 if (!localDir) app.use(passport.session());
