@@ -11,6 +11,7 @@ import {
     calculateHash,
 } from '@utils/domDumpUtils';
 import log from '@logger';
+import { errMsg } from '@utils/errMsg';
 
 const insert = async (data: Partial<DomSnapshotDocument>): Promise<DomSnapshotDocument> =>
     visual ? visual.save(new DomSnapshot(data)) : DomSnapshot.create(data);
@@ -123,7 +124,7 @@ export async function getDomContentBySnapshot(snapshot: DomSnapshotDocument): Pr
         const buffer = await fs.readFile(filePath);
         return deserializeFromStorage(buffer, snapshot.compressed);
     } catch (e) {
-        log.error(`Failed to read DOM snapshot file: ${filePath}`, e);
+        log.error(`Failed to read DOM snapshot file: ${filePath}: ${errMsg(e)}`);
         return null;
     }
 }

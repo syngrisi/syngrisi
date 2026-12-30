@@ -50,7 +50,8 @@ const loadTestUser = async () => {
     const testAdmin = await User.findOne({ username: 'Test' }).exec();
     if (!testAdmin) {
         log.info('create the test Administrator', logOpts);
-        const admin = await User.create(testAdminUser);
+        if (testAdminUser.role !== 'admin') throw new Error('Expected the test administrator role');
+        const admin = await User.create({ ...testAdminUser, role: testAdminUser.role });
         log.info(`test Administrator with id: '${admin._id}' was created`, logOpts);
         return admin;
     }

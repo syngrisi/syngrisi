@@ -1,12 +1,13 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
-import plm from 'passport-local-mongoose';
+import plm, { type PassportLocalMongooseDocument, type PassportLocalMongooseModel, type PassportLocalMongooseOptions } from 'passport-local-mongoose';
+import { userRoles, type UserRole } from '../schemas/userRoles';
 import { toJSON, paginate } from './plugins';
 import { PluginExtededModel } from './plugins/utils';
 
 // ESM/CJS interop: passport-local-mongoose exports `default` containing the plugin function
-const passportLocalMongoose = (plm as any).default || plm;
+const passportLocalMongoose = (plm as typeof plm & { default?: typeof plm }).default || plm;
 
-export type UserRole = 'admin' | 'reviewer' | 'user';
+export type { UserRole };
 
 export interface UserDocument extends Document {
     username: string;
@@ -23,8 +24,7 @@ export interface UserDocument extends Document {
     meta?: Record<string, unknown>;
     provider: 'local' | 'saml' | 'oauth';
     providerId?: string;
-    isEmailTaken: (username: string) => Promise<boolean>;
-    setPassword: (password: string) => Promise<UserDocument>;
+    setPassword(password: string): Promise<this>;
 }
 
 const UserSchema = new Schema<UserDocument>({
@@ -43,7 +43,7 @@ const UserSchema = new Schema<UserDocument>({
     },
     role: {
         type: String,
-        enum: ['admin', 'reviewer', 'user'],
+        enum: userRoles,
         required: [true, 'UserSchema: The "role" field must be required'],
     },
     provider: {
@@ -91,7 +91,9 @@ UserSchema.statics.isEmailTaken = async function (username, excludeUserId) {
 
 UserSchema.plugin(toJSON);
 UserSchema.plugin(paginate);
-UserSchema.plugin(passportLocalMongoose, { hashField: 'password' });
+// The plugin installs its document methods at runtime.
+UserSchema.plugin(passportLocalMongoose as unknown as
+    (schema: typeof UserSchema, options: PassportLocalMongooseOptions) => void, { hashField: 'password' });
 
 // passport-local-mongoose remaps its hash field onto `password` (hashField:
 // 'password') by re-adding the path via `schema.add(...)`, which replaces the
@@ -102,4 +104,8 @@ UserSchema.plugin(passportLocalMongoose, { hashField: 'password' });
 
 const User: Model<UserDocument> = mongoose.model<UserDocument>('VRSUser', UserSchema);
 
-export default User as PluginExtededModel<UserDocument>;
+export default User as PluginExtededModel<UserDocument> &
+    Pick<PassportLocalMongooseModel<UserDocument & PassportLocalMongooseDocument>,
+        'authenticate' | 'serializeUser' | 'deserializeUser'> & {
+        isEmailTaken(username: string, excludeUserId?: string): Promise<boolean>;
+    };

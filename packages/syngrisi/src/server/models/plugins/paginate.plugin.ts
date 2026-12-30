@@ -2,6 +2,37 @@ import { Schema, Document, PopulateOptions } from 'mongoose';
 import type { QueryFilter as FilterQuery } from 'mongoose';
 import { PaginateOptions, QueryResult } from './utils';
 
+export function paginationOptions(filter: FilterQuery<unknown>, options: PaginateOptions) {
+  let sort: string | { _id: -1 };
+  if (options.sortBy) {
+    const sortingCriteria: string[] = [];
+    let primaryOrder = 'desc'; // Track order of the first sort criterion
+    options.sortBy.split(',')
+      .forEach((sortOption: string, index: number) => {
+        const [key, order] = sortOption.split(':');
+        if (index === 0) primaryOrder = order || 'asc';
+        sortingCriteria.push((order === 'desc' ? '-' : '') + key);
+      });
+    // Add _id as secondary sort to ensure stable ordering when primary field values are equal
+    // Use same direction as the primary sort
+    if (!sortingCriteria.some(s => s === '_id' || s === '-_id')) {
+      sortingCriteria.push((primaryOrder === 'desc' ? '-' : '') + '_id');
+    }
+    sort = sortingCriteria.join(' ');
+  } else {
+    sort = { _id: -1 };
+  }
+
+  const limit = options.limit && parseInt(options.limit.toString(), 10) >= 0 ? parseInt(options.limit.toString(), 10) : 10;
+  const page = options.page && parseInt(options.page.toString(), 10) > 0 ? parseInt(options.page.toString(), 10) : 1;
+  const skip = (page - 1) * limit;
+
+  // Prefer fast estimation for unfiltered queries on large collections; fall back to exact counts when filters are used.
+  const countStrategy = options.countStrategy
+    ?? (filter && Object.keys(filter).length === 0 ? 'estimated' : 'exact');
+  return { sort, limit, page, skip, countStrategy };
+}
+
 const paginate = (schema: Schema) => {
   /**
    * Query for documents with pagination
@@ -16,33 +47,7 @@ const paginate = (schema: Schema) => {
    * @returns {Promise<QueryResult>}
    */
   schema.statics.paginate = async function (filter: FilterQuery<unknown>, options: PaginateOptions): Promise<QueryResult> {
-    let sort: string | object;
-    if (options.sortBy) {
-      const sortingCriteria: string[] = [];
-      let primaryOrder = 'desc'; // Track order of the first sort criterion
-      options.sortBy.split(',')
-        .forEach((sortOption: string, index: number) => {
-          const [key, order] = sortOption.split(':');
-          if (index === 0) primaryOrder = order || 'asc';
-          sortingCriteria.push((order === 'desc' ? '-' : '') + key);
-        });
-      // Add _id as secondary sort to ensure stable ordering when primary field values are equal
-      // Use same direction as the primary sort
-      if (!sortingCriteria.some(s => s === '_id' || s === '-_id')) {
-        sortingCriteria.push((primaryOrder === 'desc' ? '-' : '') + '_id');
-      }
-      sort = sortingCriteria.join(' ');
-    } else {
-      sort = { _id: -1 };
-    }
-
-    const limit = options.limit && parseInt(options.limit.toString(), 10) >= 0 ? parseInt(options.limit.toString(), 10) : 10;
-    const page = options.page && parseInt(options.page.toString(), 10) > 0 ? parseInt(options.page.toString(), 10) : 1;
-    const skip = (page - 1) * limit;
-
-    // Prefer fast estimation for unfiltered queries on large collections; fall back to exact counts when filters are used.
-    const countStrategy = options.countStrategy
-      ?? (filter && Object.keys(filter).length === 0 ? 'estimated' : 'exact');
+    const { sort, limit, page, skip, countStrategy } = paginationOptions(filter, options);
     const countPromise = countStrategy === 'estimated'
       ? this.estimatedDocumentCount().exec()
       : this.countDocuments(filter).exec();

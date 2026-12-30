@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-// @ts-ignore
 import resemble from '@syngrisi/node-resemble.js';
 
 async function streamToBuffer(stream: any): Promise<Buffer> {
@@ -25,7 +24,7 @@ async function streamToBuffer(stream: any): Promise<Buffer> {
 export default function compareImages(image1: any, image2: any, options: any): Promise<any> {
     return new Promise((resolve, reject) => {
         try {
-            const ignoreTransform: any = {
+            const ignoreTransform: Record<string, 'exact' | 'ignoreColors' | 'ignoreAntialiasing' | 'ignoreNothing'> = {
                 antialiasing: 'ignoreAntialiasing',
                 colors: 'ignoreColors',
                 // 'nothing' is the default and now means true pixel-to-pixel (zero tolerance).
@@ -33,7 +32,7 @@ export default function compareImages(image1: any, image2: any, options: any): P
                 // 'tolerant' keeps the previous "Standard" behaviour (±16 per channel).
                 tolerant: 'ignoreNothing',
             };
-            const ignoreMethod = ignoreTransform[options.ignore] ? ignoreTransform[options.ignore] : 'exact';
+            const ignoreMethod = Object.hasOwn(ignoreTransform, options.ignore) ? ignoreTransform[options.ignore] : 'exact';
 
             const outputOpts = options.output;
             resemble.outputSettings(outputOpts);

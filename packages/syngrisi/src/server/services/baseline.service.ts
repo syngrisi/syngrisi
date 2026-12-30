@@ -10,12 +10,14 @@ import { IdentType } from '@utils/buildIdentObject';
 import { BaselineDocument } from '../models/Baseline.model';
 import { CreateCheckParamsExtended } from '../../types/Check';
 import { ObjectId } from 'bson';
+import type { QueryFilter } from 'mongoose';
+import type { CheckDocument } from '@models';
 import { domSnapshotService } from './dom-snapshot.service';
 import * as snapshotService from './snapshot.service';
 import { visual, visualWrite } from '../lib/visual';
 
 async function findAcceptedBaselineByIdent(ident: IdentType) {
-    const identFieldsAccepted = Object.assign(buildIdentObject(ident), { markedAs: 'accepted' });
+    const identFieldsAccepted: QueryFilter<BaselineDocument> = { ...buildIdentObject(ident), markedAs: 'accepted' };
     if (visual) return visual.one(Baseline, { ...identFieldsAccepted }, { createdDate: -1 });
     return Baseline.findOne(identFieldsAccepted, {}, { sort: { createdDate: -1 } });
 }
@@ -49,14 +51,13 @@ export async function getLastSuccessCheck(identifier: RequiredIdentOptionsType) 
         const checks = await visual.many(Check, identifier, { updatedDate: -1 });
         return checks.find((check) => check.status.includes('new') || check.status.includes('passed'));
     }
-    const condition = [{
-        ...identifier,
-        status: 'new',
-    }, {
-        ...identifier,
-        status: 'passed',
-    }];
-    return (await Check.find({ $or: condition }).sort({ updatedDate: -1 }).limit(1))[0];
+    const condition: QueryFilter<CheckDocument> = {
+        $or: [
+            { ...identifier, status: 'new' },
+            { ...identifier, status: 'passed' },
+        ],
+    };
+    return (await Check.find(condition).sort({ updatedDate: -1 }).limit(1))[0];
 }
 
 export async function getNotPendingChecksByIdent(identifier: RequiredIdentOptionsType) {
@@ -263,10 +264,10 @@ export async function promoteBaselines(params: PromoteBaselinesParams): Promise<
         msgType: 'PROMOTE',
     };
 
-    const criteria = { app: appId, branch: fromBranch, markedAs: 'accepted' };
+    const criteria = { app: appId, branch: fromBranch, markedAs: 'accepted' } satisfies QueryFilter<BaselineDocument>;
     const sourceBaselines = visual
         ? await visual.many(Baseline, criteria, { createdDate: 1, _id: 1 })
-        : await Baseline.find(criteria as any).exec();
+        : await Baseline.find(criteria).exec();
     log.info(`promoting ${sourceBaselines.length} accepted baseline(s) for app: '${appId}' from branch: '${fromBranch}' to branch: '${toBranch}'`, logOpts);
 
     let promoted = 0;
@@ -312,7 +313,7 @@ export async function promoteBaselines(params: PromoteBaselinesParams): Promise<
             const dom = await domSnapshotService.getDomSnapshotByBaselineId(String(source._id));
             if (dom) await domSnapshotService.referenceDom(dom, String(target._id));
         } else {
-            await Baseline.findOneAndUpdate(filter as any, update, { new: true, upsert: true }).exec();
+            await Baseline.findOneAndUpdate(filter, update, { new: true, upsert: true }).exec();
         }
         promoted += 1;
     }
@@ -346,7 +347,7 @@ export async function promoteRun(params: PromoteRunParams): Promise<PromoteBasel
 
     const branches: string[] = visual
         ? [...new Set((await visual.many(Check, { run: runId }, {}, ['branch'])).flatMap(c => c.branch ? [c.branch] : []))]
-        : await Check.distinct('branch', { run: runId } as any);
+        : await Check.distinct('branch', { run: runId });
 
     let promoted = 0;
     for (const fromBranch of branches) {

@@ -5,6 +5,7 @@ import { usersService } from '@services';
 import log from "../lib/logger";
 import { ExtRequest } from '@types';
 import { Response } from "express";
+import type { UserCreateReq } from '../schemas/User.schema';
 import { errMsg } from '../utils/errMsg';
 
 const current = catchAsync(async (req: ExtRequest, res: Response) => {
@@ -55,7 +56,7 @@ const create = catchAsync(async (req: ExtRequest, res: Response) => {
             'apiKey',
             'expiration',
             'meta',
-        ]);
+        ]) as UserCreateReq;
         const user = await usersService.createUser(userData);
         res.status(HttpStatus.CREATED).send(user);
     } catch (e: unknown) {
@@ -70,12 +71,12 @@ const create = catchAsync(async (req: ExtRequest, res: Response) => {
 });
 
 const update = catchAsync(async (req: ExtRequest, res: Response) => {
-    const user = await usersService.updateUserById(req.params.userId, req.body);
+    const user = await usersService.updateUserById(req.params.userId as string, req.body);
     res.send(user);
 });
 
 const remove = catchAsync(async (req: ExtRequest, res: Response) => {
-    await usersService.deleteUserById(req.params.userId);
+    await usersService.deleteUserById(req.params.userId as string);
     res.status(HttpStatus.NO_CONTENT).send();
 });
 

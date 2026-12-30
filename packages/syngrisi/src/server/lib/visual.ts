@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { BSONRegExp } from 'bson';
 import { localDir } from './localMode';
 import { isAbsolute, join } from 'node:path';
 import mongoose, { type Model } from 'mongoose';
@@ -6,11 +7,12 @@ import type { EntityManager, MikroORM } from '@mikro-orm/core';
 import type { MongoEntityManager } from '@mikro-orm/mongodb';
 import type { SqlEntityManager } from '@mikro-orm/sql';
 import type { PaginateOptions } from '../models/plugins/utils';
+import { visualProperties, visualSchemas } from './visualSchemas';
 import { env } from '../envConfig';
 
 // Mongoose remains the source of validation, defaults, BSON casts and API transforms
 // while the two experimental drivers take over persistence for the visual cycle.
-const names = ['VRSApp', 'VRSSuite', 'VRSRun', 'VRSTest', 'VRSSnapshot', 'VRSCheck', 'VRSBaseline', 'VRSDomSnapshot'];
+const names = visualSchemas.map(schema => schema.name);
 type Fields = Record<string, unknown>;
 type Sort = Record<string, 1 | -1>;
 type Effect = () => unknown;
@@ -24,21 +26,13 @@ export async function openVisual(uri: string) {
     const file = localDir ? join(localDir, 'visual.sqlite') : env.SYNGRISI_VISUAL_SQLITE_FILE;
     if (!mongo && !isAbsolute(file)) throw Error('Expected an absolute SYNGRISI_VISUAL_SQLITE_FILE');
     const { EntitySchema, MikroORM } = await import('@mikro-orm/core');
-    const entities = names.map(name => {
-        const model = mongoose.model(name);
-        const properties: Record<string, { type: string; fieldName: string; primary?: boolean; nullable?: boolean }> = {};
-        model.schema.eachPath((key, path) => {
-            const type = ({ ObjectId: mongo ? 'ObjectId' : 'string', String: 'string',
-                Number: 'double', Boolean: 'boolean', Date: 'Date' } as Record<string, string>)[path.instance] ?? 'json';
-            properties[key] = { type, fieldName: key, ...(key === '_id' ? { primary: true } : { nullable: true }) };
-        });
-        const uniques = model.schema.indexes().filter(([, opts]) => opts.unique)
-            .map(([fields]) => ({ properties: Object.keys(fields) }));
-        const indexes = model.schema.indexes()
-            .filter(([fields, opts]) => !opts.unique && Object.keys(fields).every(key => key in properties))
-            .map(([fields, opts]) => ({ properties: Object.keys(fields), name: opts.name }));
-        return new EntitySchema({ name, collection: model.collection.name, properties, uniques, indexes });
-    });
+    const entities = visualSchemas.map(schema => new EntitySchema({
+        name: schema.name,
+        collection: schema.collection,
+        properties: visualProperties(schema, mongo),
+        uniques: schema.indexes.filter(index => index.unique).map(({ properties }) => ({ properties })),
+        indexes: schema.indexes.filter(index => !index.unique),
+    }));
     let orm: MikroORM;
     if (mongo) {
         const { MongoDriver } = await import('@mikro-orm/mongodb');
@@ -54,14 +48,12 @@ export async function openVisual(uri: string) {
             const db = (orm.em as MongoEntityManager).getConnection().getDb();
             const hello = await db.command({ hello: 1 });
             transactions = Boolean(hello.setName || hello.msg === 'isdbgrid');
-            for (const name of names) {
-                const model = mongoose.model(name);
-                await model.init();
-                for (const [keys, options] of model.schema.indexes()) {
-                    if (!options.unique && !options.name) continue;
-                    const collection = db.collection(model.collection.name);
-                    if (Object.values(keys).some(order => order !== 1)) throw Error('Unsupported index');
-                    await collection.createIndex(keys as Record<string, 1>, { unique: Boolean(options.unique), name: options.name });
+            for (const schema of visualSchemas) {
+                await mongoose.model(schema.name).init();
+                for (const { properties, unique, name } of schema.indexes) {
+                    if (!unique && !name) continue;
+                    const keys = Object.fromEntries(properties.map(field => [field, 1 as const]));
+                    await db.collection(schema.collection).createIndex(keys, { unique: Boolean(unique), name });
                 }
             }
         } else {
@@ -71,7 +63,7 @@ export async function openVisual(uri: string) {
             if (!tables.length) await orm.schema.create();
             else {
                 const existing = new Set(tables.map(table => table.name));
-                const required = names.filter(n => n !== 'VRSDomSnapshot').map(n => mongoose.model(n).collection.name);
+                const required = visualSchemas.filter(s => s.name !== 'VRSDomSnapshot').map(s => s.collection);
                 if (required.some(table => !existing.has(table)) ||
                     existing.size !== required.length + Number(existing.has('vrsdomsnapshots'))) {
                     throw Error('Expected a dedicated visual SQLite file');
@@ -112,6 +104,23 @@ class VisualStore {
     // Team records stay in MongoDB even when the visual data lives in SQLite.
     mongoDatabase() {
         return this.mongo ? (this.manager() as MongoEntityManager).getConnection().getDb() : null;
+    }
+
+    // One SQLite statement leases only the requested rows, without loading descriptor vectors.
+    async claimSqliteSignatures(limit: number, version: string, staleBefore: Date): Promise<string[]> {
+        if (this.mongo) throw new Error('Expected SQLite visual storage');
+        const rows = await (this.manager() as SqlEntityManager).execute<{ _id: string }[]>(`
+            UPDATE vrschecks
+            SET changeSig = json_set(coalesce(changeSig, '{}'), '$.claimedAt', ?)
+            WHERE _id IN (
+                SELECT _id FROM vrschecks
+                WHERE diffId IS NOT NULL
+                  AND json_extract(changeSig, '$.version') IS NOT ?
+                  AND coalesce(json_extract(changeSig, '$.claimedAt'), '') < ?
+                  AND EXISTS (SELECT 1 FROM json_each(status) WHERE value = 'failed')
+                LIMIT ?
+            ) RETURNING _id`, [new Date().toISOString(), version, staleBefore.toISOString(), limit]);
+        return rows.map(row => row._id);
     }
 
     async write<T>(fn: () => Promise<T>): Promise<T> {
@@ -158,10 +167,12 @@ class VisualStore {
                     // Quick filters send plain search strings with optional anchors.
                     // Keep the pattern bound as data, including literal SQL wildcards.
                     const pattern = op.$regex;
-                    const start = pattern.startsWith('^');
-                    const end = pattern.endsWith('$') && !pattern.endsWith('\\$');
-                    const body = pattern.slice(start ? 1 : 0, end ? -1 : undefined);
-                    const literal = /\\([.*+?^$\{\}()|[\]\\])/g;
+                    // Decode only the literal forms emitted by generateItemFilter and escapeRegExp.
+                    const negative = pattern.startsWith('^((?!') && pattern.endsWith(').)*$');
+                    const start = !negative && pattern.startsWith('^');
+                    const end = !negative && pattern.endsWith('$') && !pattern.endsWith('\\$');
+                    const body = negative ? pattern.slice(5, -5) : pattern.slice(start ? 1 : 0, end ? -1 : undefined);
+                    const literal = /\\([-[\]{}()*+?.,\\^$|#\s])/g;
                     if (model.schema.path(key)?.instance !== 'String' || !/^\w+$/.test(key) ||
                         /[.*+?(){}[\]\\|^$]/.test(body.replace(literal, '')) ||
                         (op.$options && !['i', 'im', 'mi', 'm'].includes(String(op.$options)))) {
@@ -173,7 +184,7 @@ class VisualStore {
                     const needle = insensitive ? text.toLowerCase() : text;
                     const expression = start && end ? column + ' = ?'
                         : end ? 'substr(' + column + ', -length(?)) = ?'
-                            : 'instr(' + column + ', ?) ' + (start ? '= 1' : '> 0');
+                            : 'instr(' + column + ', ?) ' + (negative ? '= 0' : start ? '= 1' : '> 0');
                     extra.push({ [raw('(' + expression + ')', end && !start ? [needle, needle] : [needle])]: 1 });
                 } else if (key === 'status' && model.modelName === 'VRSCheck') {
                     const values = op.$in ?? op.$nin ?? [op.$ne ?? op.$eq ?? value];
@@ -191,7 +202,11 @@ class VisualStore {
             }
             return extra.length ? { $and: [...(Object.keys(result).length ? [result] : []), ...extra] } : result;
         };
-        return convert(JSON.parse(JSON.stringify(where)));
+        // A project selector adds $oid, so EJSON also materializes sibling regex filters.
+        // Preserve their operators when converting BSON values to SQLite primitives.
+        return convert(JSON.parse(JSON.stringify(where, (_, value) => value instanceof BSONRegExp
+            ? { $regex: value.pattern, $options: value.options }
+            : value)));
     }
 
     private async read<T>(model: Model<T>, filter: Fields, sort: Sort, limit?: number, offset = 0, fields?: string[]) {

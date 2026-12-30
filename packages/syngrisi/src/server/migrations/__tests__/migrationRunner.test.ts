@@ -15,7 +15,7 @@ before(async () => {
 });
 
 afterEach(async () => {
-    await mongoose.connection.db.dropDatabase();
+    await mongoose.connection.dropDatabase();
     await mongoose.connection.collection('migrations').deleteMany({});
 });
 
@@ -56,7 +56,7 @@ test('baseline migration removes duplicates and keeps the newest record', async 
         viewport: '1280x720',
         os: 'darwin',
         snapshootId: new Types.ObjectId(),
-        markedAs: 'accepted',
+        markedAs: 'accepted' as const,
         markedById: new Types.ObjectId(),
         markedByUsername: 'tester',
         lastMarkedDate: new Date('2023-01-01'),

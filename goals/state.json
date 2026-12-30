@@ -764,19 +764,21 @@
         "orm-pilot/workflows.mjs",
         "packages/syngrisi/src/server/lib/visual.ts",
         "orm-pilot/housekeeping-smoke.mjs",
-        "packages/syngrisi/src/server/services/user.service.ts"
+        "packages/syngrisi/src/server/services/user.service.ts",
+        "packages/syngrisi/src/server/lib/__tests__/visualSchemas.test.ts",
+        "packages/syngrisi/src/server/lib/visualSchemas.ts"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 19,
-      "next": "Заменить общие схемы и валидацию Mongoose, затем перенести запись пользователей и проверить права.",
-      "note": "В полном дереве зависимостей три версии BSON. Для операций с документами DOM сохранён ObjectId Mongoose, для чтения карточки пользователя взят тип драйвера MikroORM. Остался 41 файл с прямым импортом, включая типы.",
+      "next": "Отделить валидацию и преобразование документов от Mongoose, проверить совместимость входа и ролей.",
+      "note": "После строгой типизации 43 серверных файла импортируют mongoose. Из двух новых импортов оба используются только для типов QueryFilter и ClientSession. Восемь схем MikroORM уже описаны независимо.",
       "priority": 1,
-      "progress_at": 20,
+      "progress_at": 21,
       "stage": "implementation",
       "title": "Завершить переход серверных функций с Mongoose на MikroORM",
       "verdict": "partial",
-      "version": 5,
+      "version": 7,
       "wave": "2027 Q2"
     },
     {
@@ -852,6 +854,64 @@
       "verdict": "keep",
       "version": 4,
       "wave": "2027 Q2"
+    },
+    {
+      "backlog": [],
+      "baseline": "126 ошибок сервера до изменений",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "yarn typecheck и yarn typecheck:ui"
+        }
+      ],
+      "criterion": "Сервер и UI проходят typecheck без исключения файлов",
+      "evidence": [
+        "packages/syngrisi/package.json",
+        "packages/syngrisi/src/server/utils/__tests__/validateRequest.test.ts"
+      ],
+      "experiments": [],
+      "group": "ORM",
+      "id": 22,
+      "next": "Сохранять проверки на каждом следующем этапе",
+      "note": "0 ошибок TypeScript на сервере и в UI. tsup собрал сервер, ESLint прошёл для 40 изменённых TS-файлов.",
+      "priority": 2,
+      "progress_at": 21,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Собрать сервер и интерфейс без ошибок TypeScript",
+      "verdict": "keep",
+      "version": 3,
+      "wave": "1"
+    },
+    {
+      "backlog": [],
+      "baseline": "31 сценарий на драйвер",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "bddgen и Playwright на изолированных данных"
+        }
+      ],
+      "criterion": "Совместимые сценарии проходят в Chromium на SQLite и MongoDB",
+      "evidence": [
+        "docs-src/adoption-2027/orm-migration.md",
+        "orm-pilot/browser-features.txt"
+      ],
+      "experiments": [],
+      "group": "ORM",
+      "id": 23,
+      "next": "Повторять набор при изменениях хранилища.",
+      "note": "Одна сборка 167751ed6f23. SQLite 222/222 и MongoDB 224/224 без пропусков и повторов. Два дополнительных теста MongoDB проверяют обслуживание.",
+      "priority": 2,
+      "progress_at": 21,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Расширить браузерную проверку обоих драйверов",
+      "verdict": "keep",
+      "version": 4,
+      "wave": "1"
     }
   ],
   "history": [
@@ -5187,6 +5247,240 @@
       "note": "В полном дереве зависимостей три версии BSON. Для операций с документами DOM сохранён ObjectId Mongoose, для чтения карточки пользователя взят тип драйвера MikroORM. Остался 41 файл с прямым импортом, включая типы.",
       "verdict": "partial",
       "version": 5
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "126 ошибок сервера до изменений"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "yarn typecheck и yarn typecheck:ui"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Сервер и UI проходят typecheck без исключения файлов"
+        ],
+        "group": [
+          "General",
+          "ORM"
+        ],
+        "title": [
+          null,
+          "Собрать сервер и интерфейс без ошибок TypeScript"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 22,
+      "next": "Исправить типы и прогнать сборку",
+      "note": "Проверка типов при переносе моделей",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "31 сценарий на драйвер"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "bddgen и Playwright на изолированных данных"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Совместимые сценарии проходят в Chromium на SQLite и MongoDB"
+        ],
+        "group": [
+          "General",
+          "ORM"
+        ],
+        "title": [
+          null,
+          "Расширить браузерную проверку обоих драйверов"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 23,
+      "next": "Отделить ограничения стенда от ошибок приложения",
+      "note": "Отобрано 218 сценариев для проверки совместимости",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "yarn typecheck и yarn typecheck:ui"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "yarn typecheck и yarn typecheck:ui"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/package.json"
+      ],
+      "id": 22,
+      "next": "Проверить сборку и ESLint затронутых файлов",
+      "note": "Сервер и интерфейс прошли typecheck. Обновлены типы MongoDB, Passport, обработка Zod 4.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {
+        "stage": [
+          "planned",
+          "implementation"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "id": 23,
+      "next": "Сверить результаты и сохранить причины расхождений",
+      "note": "Запущено 220 сценариев на движок. Отдельно идут поиск похожих изменений и обслуживание MongoDB.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/utils/__tests__/validateRequest.test.ts"
+      ],
+      "id": 22,
+      "next": "Сохранять проверки на каждом следующем этапе",
+      "note": "0 ошибок TypeScript на сервере и в UI. tsup собрал сервер, ESLint прошёл для 40 изменённых TS-файлов.",
+      "verdict": "keep",
+      "version": 3
+    },
+    {
+      "action": "result",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/__tests__/visualSchemas.test.ts"
+      ],
+      "id": 19,
+      "next": "Отделить проверку и преобразование документов от Mongoose и проверить совместимость входа.",
+      "note": "Восемь схем описаны независимо от моделей. Список пользователей и смена роли работают через подключение MikroORM на MongoDB. Валидация документов и вход зависят от Mongoose. Добавлен один импорт типа для запросов эталонов.",
+      "verdict": "partial",
+      "version": 6
+    },
+    {
+      "action": "result",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/visualSchemas.ts"
+      ],
+      "id": 19,
+      "next": "Отделить валидацию и преобразование документов от Mongoose, проверить совместимость входа и ролей.",
+      "note": "После строгой типизации 43 серверных файла импортируют mongoose. Из двух новых импортов оба используются только для типов QueryFilter и ClientSession. Восемь схем MikroORM уже описаны независимо.",
+      "verdict": "partial",
+      "version": 7
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "bddgen и Playwright на изолированных данных"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "bddgen и Playwright на изолированных данных"
+            }
+          ]
+        ],
+        "stage": [
+          "implementation",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/browser-features.txt"
+      ],
+      "id": 23,
+      "next": "Сверить итоговые логи обоих движков",
+      "note": "Исправлены поиск похожих изменений, экранирование фильтров и чтение условий с выбранным проектом.",
+      "verdict": "pending",
+      "version": 3
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "id": 23,
+      "next": "Повторять набор при изменениях хранилища.",
+      "note": "Одна сборка 167751ed6f23. SQLite 222/222 и MongoDB 224/224 без пропусков и повторов. Два дополнительных теста MongoDB проверяют обслуживание.",
+      "verdict": "keep",
+      "version": 4
     }
   ],
   "lang": "ru",
@@ -5500,6 +5794,46 @@
       "target": 0,
       "unit": "файлов",
       "value": 41
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "down",
+      "id": 22,
+      "name": "Ошибки TypeScript",
+      "scope": "Сервер и UI Syngrisi, yarn typecheck и typecheck:ui",
+      "target": 0,
+      "unit": "ошибок",
+      "value": 0
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "down",
+      "id": 19,
+      "name": "Файлы с прямым импортом mongoose",
+      "scope": "src/server, TypeScript без *.test.ts, включая импорты типов",
+      "target": 0,
+      "unit": "файлов",
+      "value": 42
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "down",
+      "id": 19,
+      "name": "Файлы с прямым импортом mongoose",
+      "scope": "src/server, TypeScript без *.test.ts, включая импорты типов",
+      "target": 0,
+      "unit": "файлов",
+      "value": 43
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 23,
+      "name": "Пройденные сценарии Chromium",
+      "scope": "Совместимая выборка SQLite и MongoDB, включая две проверки обслуживания MongoDB",
+      "target": 446,
+      "unit": "сценариев",
+      "value": 446
     }
   ],
   "receipts": {
@@ -5544,6 +5878,24 @@
       "id": 6,
       "request": "18b5e065e8b59accf01de121b704281772f27227f8fe0cc47e38648ff1e79bef",
       "revision": 18
+    },
+    "broad-browser-start": {
+      "date": "2026-12-30",
+      "id": 23,
+      "request": "db08dcd127929f9e25651c6d2146b20e62ba4d55cce1006dd379806d39f96826",
+      "revision": 142
+    },
+    "broad-e2e-verified-final": {
+      "date": "2026-12-30",
+      "id": 23,
+      "request": "20e526c76b8640259bdd100c75127a2d3f4fafbacccf816336c56e22f4d6f793",
+      "revision": 147
+    },
+    "broad-e2e-verified-stage": {
+      "date": "2026-12-30",
+      "id": 23,
+      "request": "4ccaa7af3fbaf70b082675c64cb3c5cbc283ac44214ea24e1039068f419ac2c6",
+      "revision": 146
     },
     "browser-story-v1": {
       "date": "2026-12-30",
@@ -5791,6 +6143,12 @@
       "request": "bb07d5f98cedf549502a2835fd409c0fd70467238014573469f63edd7bc9d769",
       "revision": 90
     },
+    "orm-browser-broad": {
+      "date": "2026-12-30",
+      "id": 23,
+      "request": "89b8eb3a7382db442a6a70983e3862d2affc41be8fd64b6f2d723a4753a11775",
+      "revision": 140
+    },
     "orm-browser21-impl": {
       "date": "2026-12-30",
       "id": 21,
@@ -5935,11 +6293,23 @@
       "request": "23ed5232f6bdc75a895bf55a78cedf8de72146191f2e984fe427c02a691cac4b",
       "revision": 122
     },
+    "orm-server-types": {
+      "date": "2026-12-30",
+      "id": 22,
+      "request": "f9beeb0c13979dea7d28f5687be586374c572e1d11c1a99016b83f420c123fe3",
+      "revision": 139
+    },
     "orm-start-service-30": {
       "date": "2026-12-30",
       "id": 13,
       "request": "30cca0ac44f551049af08c9a24adc1b12749042234fdce0700b0f9aa671b60db",
       "revision": 99
+    },
+    "orm-ts-broad-session": {
+      "date": "2026-12-30",
+      "id": null,
+      "request": "2815863abf6a1a42901caf222fa7efd81860d8ae9f567ad6e7df4cc23c49b059",
+      "revision": 138
     },
     "orm-verified-30": {
       "date": "2026-12-30",
@@ -6283,6 +6653,18 @@
       "request": "bb887e97966679f757b1976fce4ee6aba685acb0af7c22de1c6b45e5a67d176b",
       "revision": 21
     },
+    "types-check-complete": {
+      "date": "2026-12-30",
+      "id": 22,
+      "request": "a9ea8fa5a1767231bfc793547a75ca918b99e0481c15aa4a45376017106227ca",
+      "revision": 141
+    },
+    "types-check-verified": {
+      "date": "2026-12-30",
+      "id": 22,
+      "request": "f4103bcaacbdcd783a6fce3a7628ceb62b410ba1f1809bf46f4c672ea001003a",
+      "revision": 143
+    },
     "umbrella-progress-global": {
       "date": "2026-12-30",
       "id": 13,
@@ -6324,11 +6706,23 @@
       "id": 6,
       "request": "b9a34ba8dbabe4370635f54e0d16925e2bb7b606dfafe0d10fdbb753a3aa5442",
       "revision": 52
+    },
+    "visual-metadata-8": {
+      "date": "2026-12-30",
+      "id": 19,
+      "request": "bb1be0e226207654a040dd1baa5e9495127259a6c918c8b4acbf287484730ddb",
+      "revision": 144
+    },
+    "visual-metadata-types-final": {
+      "date": "2026-12-30",
+      "id": 19,
+      "request": "e4bae456574b91972019a8fdfdc39237bd5366518a9b9aeb980c1563b3b23802",
+      "revision": 145
     }
   },
-  "revision": 137,
+  "revision": 147,
   "schema": 1,
-  "seal": "0612b368c3c217d3b5b28742aa7b0a03ecb777461b0b55b0484e1754be12206d",
+  "seal": "e13151b48acc1b85efeb404d85b26364e18d6d4c2c201d68dcaf0f96ef85477f",
   "sessions": [
     "adoption-20261230",
     "improve-charts-20261230",
@@ -6349,7 +6743,8 @@
     "orm-next-20261230",
     "orm-cycle-30",
     "global-cycle-20261230",
-    "orm-scale-recovery-30"
+    "orm-scale-recovery-30",
+    "orm-ts-broad-session"
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"
 }

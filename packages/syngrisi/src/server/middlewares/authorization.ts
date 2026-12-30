@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { HttpStatus } from '@utils';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { Response, NextFunction } from 'express';
+import { Response, NextFunction, RequestHandler } from 'express';
 import { ApiError } from '@utils';
 import { catchAsync } from '@utils';
 import log from '@lib/logger';
@@ -12,7 +12,7 @@ import { appSettings } from "@settings";
 // import AppSettings from '@models/AppSettings';
 
 
-export const authorization = (type: string) => {
+export const authorization = (type: string): RequestHandler => {
 
     const types: { [key: string]: (req: any, res: any, next: NextFunction) => any } = {
         admin: catchAsync(async (req: ExtRequest, res: Response, next: NextFunction) => {
@@ -66,10 +66,9 @@ export const authorization = (type: string) => {
         }),
     };
     if (types[type]) return types[type];
-    return catchAsync(
-        () => {
-            log.error(JSON.stringify(new ApiError(HttpStatus.FORBIDDEN, 'Wrong type of authorization')));
-            throw new ApiError(HttpStatus.FORBIDDEN, 'Authorization Error - wrong type of authorization');
-        }
-    );
+    return () => {
+        const error = new ApiError(HttpStatus.FORBIDDEN, 'Authorization Error - wrong type of authorization');
+        log.error(JSON.stringify(error));
+        throw error;
+    };
 };

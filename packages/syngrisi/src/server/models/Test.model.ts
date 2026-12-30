@@ -1,10 +1,11 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import mongoose, { Schema, Document, Model, Types } from 'mongoose';
 import type { QueryFilter as FilterQuery } from 'mongoose';
 import { toJSON, paginate } from './plugins';
-import { PluginExtededModel, PaginateOptions, QueryResult } from './plugins/utils';
+import { PluginExtededModel, PaginateOptions } from './plugins/utils';
 import { deserializeIfJSON } from '@utils';
 
 export interface TestDocument extends Document {
+    readonly id: string;
     name: string;
     description?: string;
     status?: string;
@@ -16,15 +17,15 @@ export interface TestDocument extends Document {
     calculatedViewport?: string;
     // calculatedStatus?: string;
     os: string;
-    app: Schema.Types.ObjectId;
+    app: Types.ObjectId;
     blinking?: number;
     updatedDate: Date;
     startDate: Date;
-    checks?: Schema.Types.ObjectId[];
-    suite?: Schema.Types.ObjectId;
-    run: Schema.Types.ObjectId;
+    checks?: Types.ObjectId[];
+    suite?: Types.ObjectId;
+    run: Types.ObjectId;
     markedAs?: 'Bug' | 'Accepted' | 'Unaccepted' | 'Partially';
-    creatorId?: Schema.Types.ObjectId;
+    creatorId?: Types.ObjectId;
     creatorUsername?: string;
     meta?: Record<string, unknown>;
     worstTriageVerdict?: string; // most severe AI verdict among this test's checks (for group/filter)
@@ -34,7 +35,7 @@ const TestSchema: Schema<TestDocument> = new Schema(
     {
         name: {
             type: String,
-            required: 'TestSchema: the test name is empty',
+            required: [true, 'TestSchema: the test name is empty'],
         },
         description: {
             type: String,
@@ -120,7 +121,7 @@ TestSchema.plugin(paginate);
 TestSchema.statics.paginateDistinct = async function (
     filter: FilterQuery<unknown>,
     options: PaginateOptions
-): Promise<QueryResult> {
+) {
     let sort: Record<string, 1 | -1> = { _id: -1 };
 
     if (options.sortBy) {
@@ -161,9 +162,10 @@ TestSchema.statics.paginateDistinct = async function (
         .map((x: Record<string, unknown>) => {
             const fieldValue = options.field ? x[options.field] : undefined;
             if (Array.isArray(fieldValue) && fieldValue.length > 0) {
-                return fieldValue[0] as Document;
+                const firstValue: unknown = fieldValue[0];
+                return firstValue;
             }
-            return { name: x._id } as Document;
+            return { name: x._id };
         });
 
     const totalPages = Math.ceil(documentsCount / limit);

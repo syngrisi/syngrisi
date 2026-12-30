@@ -100,7 +100,7 @@ export class MetadataLoaderService {
         }
 
         const entityID = entityDescriptor['@_entityID'];
-        if (!entityID) {
+        if (typeof entityID !== 'string' || !entityID) {
             throw new Error('Invalid SAML metadata: entityID attribute not found');
         }
 

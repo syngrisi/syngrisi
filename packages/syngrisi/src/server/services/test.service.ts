@@ -159,7 +159,7 @@ const accept = (
         : await CheckModel.find(filter).exec();
 
     for (const check of checks) {
-        await acceptCheck(check._id, String(check.actualSnapshotId), user);
+        await acceptCheck(String(check._id), String(check.actualSnapshotId), user);
     }
     return { message: 'success' };
 });

@@ -34,7 +34,7 @@ export const handleOrphanBaselinesTask = async (
     const totalBaselines = await BaselineModel.countDocuments();
     output.write(`>> total baselines: ${totalBaselines}`);
 
-    const baselines = await BaselineModel.find({}, { snapshootId: 1, name: 1 }).lean<BaselineLean>().exec();
+    const baselines = await BaselineModel.find({}, { snapshootId: 1, name: 1 }).lean<BaselineLean[]>().exec();
     const snapshotIds = baselines
         .map((b) => b.snapshootId)
         .filter((id): id is Types.ObjectId => Boolean(id));

@@ -1,11 +1,11 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import mongoose, { Schema, Document, Model, Types } from 'mongoose';
 import { toJSON, paginate } from './plugins';
 import { PluginExtededModel } from './plugins/utils';
 
 export interface BaselineDocument extends Document {
-    snapshootId: Schema.Types.ObjectId;
+    snapshootId: Types.ObjectId;
     name: string;
-    app: Schema.Types.ObjectId;
+    app: Types.ObjectId;
     branch?: string;
     browserName?: string;
     browserVersion?: string;
@@ -16,7 +16,7 @@ export interface BaselineDocument extends Document {
     lastMarkedDate?: Date;
     createdDate?: Date;
     updatedDate?: Date;
-    markedById?: Schema.Types.ObjectId;
+    markedById?: Types.ObjectId;
     markedByUsername?: string;
     ignoreRegions?: string;
     boundRegions?: string;

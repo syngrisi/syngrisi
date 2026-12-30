@@ -16,6 +16,4 @@ export default defineConfig({
   platform: 'node',
   // Node's built-in SQLite module requires the node: prefix.
   removeNodeProtocol: false,
-  // pino / pino-http are used by src/server/lib/httpLogger.ts; keep them external.
-  external: ['pino', 'pino-http'],
 });

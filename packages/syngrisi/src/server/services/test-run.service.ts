@@ -9,6 +9,7 @@ import { TestDocument } from '@models/Test.model';
 import { CheckDocument } from '@models/Check.model';
 import { webhookService } from './webhook.service';
 import { githubStatusService } from './github-status.service';
+import type { ClientSession } from 'mongoose';
 import { visual, visualWrite } from '../lib/visual';
 
 const updateTest = async (id: string, update: UpdateTestType) => {
@@ -175,7 +176,7 @@ export const endSession = async (testId: string, username: string) => {
     return result;
 };
 
-export const updateTestAfterCheck = async (test: TestDocument, check: CheckDocument, logOpts: LogOpts, session?: any) => {
+export const updateTestAfterCheck = async (test: TestDocument, check: CheckDocument, logOpts: LogOpts, session?: ClientSession) => {
     log.debug(`update test with check id: '${check.id}'`, logOpts);
     if (visual) {
         const markedAs = await calculateAcceptedStatus(check.test);
@@ -190,9 +191,9 @@ export const updateTestAfterCheck = async (test: TestDocument, check: CheckDocum
     }
 
     if (test.checks) {
-        test.checks.push(check.id);
+        test.checks.push(check._id);
     } else {
-        test.checks = [check.id];
+        test.checks = [check._id];
     }
     test.markedAs = await calculateAcceptedStatus(check.test);
     test.updatedDate = new Date();

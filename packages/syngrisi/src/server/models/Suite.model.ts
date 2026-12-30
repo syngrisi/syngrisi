@@ -1,11 +1,12 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import mongoose, { Schema, Document, Model, Types } from 'mongoose';
 import { toJSON, paginate } from './plugins';
 import { PluginExtededModel } from './plugins/utils';
 
 export interface SuiteDocument extends Document {
+    readonly id: string;
     name: string;
     tags?: string[];
-    app: Schema.Types.ObjectId;
+    app: Types.ObjectId;
     description?: string;
     updatedDate?: Date;
     createdDate?: Date;

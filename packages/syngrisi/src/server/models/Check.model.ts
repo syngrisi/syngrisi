@@ -1,17 +1,18 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import mongoose, { Schema, Document, Model, Types } from 'mongoose';
 import { toJSON, paginate } from './plugins';
 import { PluginExtededModel } from './plugins/utils';
 
 export interface CheckDocument extends Document {
+    readonly id: string;
     name: string;
-    test: Schema.Types.ObjectId;
-    suite: Schema.Types.ObjectId;
-    app: Schema.Types.ObjectId;
+    test: Types.ObjectId;
+    suite: Types.ObjectId;
+    app: Types.ObjectId;
     branch?: string;
-    realBaselineId?: Schema.Types.ObjectId;
-    baselineId?: Schema.Types.ObjectId;
-    actualSnapshotId?: Schema.Types.ObjectId;
-    diffId?: Schema.Types.ObjectId;
+    realBaselineId?: Types.ObjectId;
+    baselineId?: Types.ObjectId;
+    actualSnapshotId?: Types.ObjectId;
+    diffId?: Types.ObjectId;
     createdDate: Date;
     updatedDate?: Date;
     // status: ['new', 'pending', 'approved', 'running', 'passed', 'failed', 'aborted'];
@@ -23,13 +24,13 @@ export interface CheckDocument extends Document {
     os?: string;
     domDump?: string;
     result?: string;
-    run?: Schema.Types.ObjectId;
+    run?: Types.ObjectId;
     markedAs?: 'bug' | 'accepted';
     markedDate?: Date;
-    markedById?: Schema.Types.ObjectId;
+    markedById?: Types.ObjectId;
     markedByUsername?: string;
     markedBugComment?: string;
-    creatorId?: Schema.Types.ObjectId;
+    creatorId?: Types.ObjectId;
     creatorUsername?: string;
     failReasons?: string[];
     vOffset?: string;

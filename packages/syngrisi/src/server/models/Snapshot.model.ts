@@ -3,6 +3,7 @@ import { toJSON, paginate } from './plugins';
 import { PluginExtededModel } from './plugins/utils';
 
 export interface SnapshotDocument extends Document {
+    readonly id: string;
     name: string;
     path?: string;
     filename?: string;

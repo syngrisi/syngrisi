@@ -4,8 +4,8 @@
  * Implements SSO authentication via SAML 2.0 protocol.
  */
 
-import { Strategy as SamlStrategy } from '@node-saml/passport-saml';
-import type { PassportStatic } from 'passport';
+import { Strategy as SamlStrategy, type PassportSamlConfig, type Profile } from '@node-saml/passport-saml';
+import type { PassportStatic, Strategy } from 'passport';
 import log from '@logger';
 import { env } from '../../envConfig';
 import { ssoUserService } from './sso-user.service';
@@ -36,26 +36,22 @@ export function resolveSamlSigning(allowUnsigned: boolean): {
 /**
  * Normalize SAML assertion profile to common format
  */
-function normalizeSAMLProfile(profile: any): NormalizedProfile {
-    // SAML profiles can have various attribute names
-    const email = profile.nameID
-        || profile.email
-        || profile['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress']
-        || profile['urn:oid:0.9.2342.19200300.100.1.3'];
-
-    const firstName = profile.firstName
-        || profile.givenName
-        || profile['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname']
-        || profile['urn:oid:2.5.4.42'];
-
-    const lastName = profile.lastName
-        || profile.surname
-        || profile['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname']
-        || profile['urn:oid:2.5.4.4'];
-
-    const id = profile.nameID
-        || profile.uid
-        || profile['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'];
+function normalizeSAMLProfile(profile: Profile): NormalizedProfile {
+    const attribute = (...names: string[]) => {
+        for (const name of names) {
+            const value = profile[name];
+            if (typeof value === 'string' && value) return value;
+        }
+        return undefined;
+    };
+    const email = attribute('nameID', 'email',
+        'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress', 'urn:oid:0.9.2342.19200300.100.1.3');
+    const firstName = attribute('firstName', 'givenName',
+        'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname', 'urn:oid:2.5.4.42');
+    const lastName = attribute('lastName', 'surname',
+        'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname', 'urn:oid:2.5.4.4');
+    const id = attribute('nameID', 'uid', 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier');
+    if (!id) throw new Error('Missing SAML user identifier');
 
     return {
         id,
@@ -65,7 +61,7 @@ function normalizeSAMLProfile(profile: any): NormalizedProfile {
             givenName: firstName || 'SSO',
             familyName: lastName || 'User',
         },
-        displayName: profile.displayName || `${firstName || 'SSO'} ${lastName || 'User'}`,
+        displayName: attribute('displayName') || `${firstName || 'SSO'} ${lastName || 'User'}`,
         provider: 'saml',
         _json: profile,
     };
@@ -184,7 +180,7 @@ class SAMLProvider implements SSOProvider {
             : `${issuer}${callbackPath}`;
 
         const signing = resolveSamlSigning(env.SSO_SAML_ALLOW_UNSIGNED);
-        const samlConfig: any = {
+        const samlConfig: PassportSamlConfig = {
             entryPoint,
             issuer,
             idpCert: cert, // v5: renamed from 'cert' to 'idpCert'
@@ -215,9 +211,9 @@ class SAMLProvider implements SSOProvider {
 
         log.debug('SAML config', { ...logMeta, callbackUrl, hasIdpIssuer: !!idpIssuer });
 
-        passport.use(SAML_STRATEGY_NAME, new SamlStrategy(
+        const strategy = new SamlStrategy(
             samlConfig,
-            async (req: any, profile: any, done: any) => {
+            async (_req, profile, done) => {
                 try {
                     log.debug('SAML assertion received', {
                         ...logMeta,
@@ -225,16 +221,21 @@ class SAMLProvider implements SSOProvider {
                         issuer: profile?.issuer,
                     });
 
+                    if (!profile) throw new Error('Missing SAML profile');
                     const normalizedProfile = normalizeSAMLProfile(profile);
 
                     // Process user through user service
                     await ssoUserService.processUserCallback(normalizedProfile, 'saml', done);
                 } catch (error) {
                     log.error('Error in SAML callback', { ...logMeta, error });
-                    done(error);
+                    done(error instanceof Error ? error : new Error(String(error)));
                 }
             },
-        ));
+            // The application only supports local logout.
+            (_req, _profile, done) => done(new Error('SAML single logout is not supported')),
+        );
+        // passport-saml declares Express 4 request types while the server uses Express 5.
+        passport.use(SAML_STRATEGY_NAME, strategy as unknown as Strategy);
 
         log.info('SAML strategy initialized', logMeta);
     }
@@ -247,8 +248,12 @@ class SAMLProvider implements SSOProvider {
     generateMetadata(passport: PassportStatic): string | null {
         try {
             // Access internal passport strategy registry
-            const passportAny = passport as any;
-            const strategy = passportAny._strategy?.(SAML_STRATEGY_NAME) || passportAny._strategies?.[SAML_STRATEGY_NAME];
+            type MetadataStrategy = { generateServiceProviderMetadata(): string };
+            const registry = passport as PassportStatic & {
+                _strategy?(name: string): MetadataStrategy | undefined;
+                _strategies?: Record<string, MetadataStrategy>;
+            };
+            const strategy = registry._strategy?.(SAML_STRATEGY_NAME) || registry._strategies?.[SAML_STRATEGY_NAME];
             if (strategy && typeof strategy.generateServiceProviderMetadata === 'function') {
                 return strategy.generateServiceProviderMetadata();
             }

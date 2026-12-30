@@ -1,4 +1,5 @@
 import { promises as fsp } from 'fs';
+import { randomUUID } from 'node:crypto';
 import path from 'path';
 import { pipeline } from 'stream';
 import { promisify } from 'util';
@@ -90,7 +91,16 @@ export async function streamToFile(sourcePath: string, targetPath: string) {
 
 export async function writeJob(job: AdminDataJob) {
     await ensureDir(job.workDir);
-    await fsp.writeFile(getJobMetaPath(job.id), JSON.stringify(job, null, 2));
+    // Polling clients must always see a complete JSON document.
+    const target = getJobMetaPath(job.id);
+    const temporary = target + '.' + randomUUID() + '.tmp';
+    try {
+        await fsp.writeFile(temporary, JSON.stringify(job, null, 2));
+        await fsp.rename(temporary, target);
+    } catch (error) {
+        await fsp.rm(temporary, { force: true }).catch(() => undefined);
+        throw error;
+    }
 }
 
 export async function appendLog(jobId: string, message: string) {

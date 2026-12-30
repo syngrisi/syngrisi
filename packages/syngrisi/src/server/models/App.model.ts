@@ -3,6 +3,7 @@ import { toJSON, paginate } from './plugins';
 import { PluginExtededModel } from './plugins/utils';
 
 export interface AppDocument extends Document {
+    readonly id: string;
     name: string;
     description?: string;
     version?: string;

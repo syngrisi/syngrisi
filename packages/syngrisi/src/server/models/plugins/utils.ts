@@ -30,7 +30,7 @@ export type QueryResult = {
 
 export interface ExtededModelMembers<T> {
   paginate(filter: FilterQuery<T>, options: PaginateOptions): Promise<PaginatedResponse<T>>;
-  paginateDistinct(filter: FilterQuery<T>, options: PaginateOptions): Promise<PaginatedResponse<T>>;
+  paginateDistinct(filter: FilterQuery<T>, options: PaginateOptions): Promise<PaginatedResponse<unknown>>;
 }
 
 export type PluginExtededModel<T> = Model<T> & ExtededModelMembers<T>;

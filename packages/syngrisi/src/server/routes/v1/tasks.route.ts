@@ -164,7 +164,7 @@ registry.registerPath({
 
 router.get(
     '/loadTestUser',
-    (async (req, res, next) => {
+    async (req, res, next) => {
         const authOverride = process.env.SYNGRISI_AUTH_OVERRIDE ?? process.env.SYNGRISI_AUTH;
         if (authOverride === 'false') {
             return next();
@@ -174,7 +174,7 @@ router.get(
             return next();
         }
         return ensureLoggedIn()(req, res, next);
-    }) as Midleware,
+    },
     validateRequest(SkipValid, 'get, /v1/tasks/loadTestUser'),
     tasksController.loadTestUser as Midleware
 );

@@ -86,6 +86,18 @@ export async function queueSmoke(api, { session, initial, same, different }) {
     assert.equal(suite.results[0].name, comparison.suite.name)
     const literalSearch = { ...sidebarFilter, name: { $regex: 'cycle\\.smoke', $options: 'im' } }
     assert.equal((await list(api, 'runs', literalSearch)).totalResults, 0)
+    // Table filters escape whitespace and punctuation, including browser names such as safari-1.
+    for (const [pattern, expected] of [
+        ['cycle\\ smoke', 1],
+        ['safari\\-1', 0],
+        ['^((?!cycle\\ smoke).)*$', 0],
+        ['^((?!safari\\-1).)*$', 1],
+    ]) {
+        const filter = { app: session.app, _id: session.run, name: { $regex: pattern, $options: 'im' } }
+        assert.equal((await list(api, 'runs', filter)).totalResults, expected, pattern)
+        const projectFilter = { $and: [{ app: { $oid: session.app } }, { name: filter.name }, { _id: session.run }] }
+        assert.equal((await list(api, 'runs', projectFilter)).totalResults, expected, 'project: ' + pattern)
+    }
 
     const selectedRun = await list(api, 'tests', { run: { $in: [session.run] } }, {
         limit: '0', populate: 'app,run,suite,checks',

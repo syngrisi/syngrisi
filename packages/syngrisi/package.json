@@ -167,6 +167,7 @@
         "pngjs": "^7.0.0"
     },
     "devDependencies": {
+        "@types/compression": "^1.8.1",
         "@types/express": "^5.0.6",
         "@types/express-fileupload": "^1.5.1",
         "@types/express-session": "^1.19.0",
@@ -176,10 +177,12 @@
         "@types/passport-google-oauth20": "^2.0.17",
         "@types/passport-local": "^1.0.38",
         "@types/passport-oauth2": "^1.8.0",
+        "@types/pngjs": "^6.0.5",
         "@types/react": "^19.2.17",
         "@types/react-dom": "^19.2.3",
         "@types/react-window": "^2.0.0",
         "@types/swagger-ui-express": "^4.1.8",
+        "@types/tar-stream": "^3.1.5",
         "@typescript-eslint/eslint-plugin": "^8.61.1",
         "@typescript-eslint/parser": "^8.61.1",
         "@vitejs/plugin-react": "^6.0.2",

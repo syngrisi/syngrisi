@@ -1,7 +1,7 @@
-import { Schema } from "mongoose";
+import type { Types } from "mongoose";
 
 export interface RequestUser {
-  _id: Schema.Types.ObjectId
+  _id: Types.ObjectId
   changePassword: (currentPassword: string, newPassword: string) => void;
   apiKey: string;
   username: string;

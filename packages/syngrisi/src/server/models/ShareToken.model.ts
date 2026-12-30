@@ -1,16 +1,16 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import mongoose, { Schema, Document, Model, Types } from 'mongoose';
 import { toJSON, paginate } from './plugins';
 import { PluginExtededModel } from './plugins/utils';
 
 export interface ShareTokenDocument extends Document {
-    checkId: Schema.Types.ObjectId;
+    checkId: Types.ObjectId;
     token: string;
-    createdById: Schema.Types.ObjectId;
+    createdById: Types.ObjectId;
     createdByUsername: string;
     createdDate: Date;
     isRevoked: boolean;
     revokedDate?: Date;
-    revokedById?: Schema.Types.ObjectId;
+    revokedById?: Types.ObjectId;
     revokedByUsername?: string;
 }
 

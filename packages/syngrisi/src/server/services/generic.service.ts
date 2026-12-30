@@ -12,7 +12,7 @@ const get = async (modelName: string, filter: FilterQuery<mongoose.Document>, op
     return (itemModel as unknown as ExtededModelMembers<mongoose.Document>).paginate(filter, options);
 };
 
-const put = async (modelName: string, id: string, options: { [key: string]: unknown }, user: RequestUser) => {
+const put = async (modelName: string, id: string, options: { [key: string]: unknown }, user?: RequestUser) => {
     const itemModel = mongoose.model<mongoose.Document>(modelName);
     const store = visual;
     if (store?.supports(modelName)) {

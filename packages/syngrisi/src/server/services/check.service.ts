@@ -9,7 +9,7 @@ import {
 } from '@models';
 
 import { ObjectId } from 'bson';
-import type { Schema } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import { PaginateOptions } from '@models/plugins/utils';
 import { calculateAcceptedStatus, buildIdentObject } from '@utils';
 import * as snapshotService from './snapshot.service';
@@ -40,36 +40,15 @@ async function calculateTestStatus(testId: string): Promise<string> {
 }
 
 
-export interface baselineParamsType extends Document {
-    snapshootId?: string;
-    name: string;
-    app: string;
-    branch: string;
-    browserName: string;
-    browserVersion?: string;
-    browserFullVersion?: string;
-    viewport: string;
-    os: string;
-    markedAs?: 'bug' | 'accepted';
-    lastMarkedDate?: Date;
-    createdDate?: Date;
-    updatedDate?: Date;
-    markedById?: Schema.Types.ObjectId;
-    markedByUsername?: string;
-    ignoreRegions?: string;
-    boundRegions?: string;
-    matchType?: 'antialiasing' | 'nothing' | 'colors' | 'tolerant';
-    toleranceThreshold?: number;
-    meta?: object;
-    actualSnapshotId: Schema.Types.ObjectId;
-    markedDate: Date;
-}
+type BaselineParams = Pick<CheckDocument,
+    'name' | 'app' | 'branch' | 'browserName' | 'browserVersion' | 'browserFullVersion' | 'viewport' | 'os'
+    | 'markedAs' | 'markedById' | 'markedByUsername' | 'markedDate' | 'actualSnapshotId'
+>;
 
-
-const validateBaselineParam = (params: baselineParamsType): void => {
-    const mandatoryParams = ['markedAs', 'markedById', 'markedByUsername', 'markedDate'];
+const validateBaselineParam = (params: BaselineParams): void => {
+    const mandatoryParams: (keyof BaselineParams)[] = ['markedAs', 'markedById', 'markedByUsername', 'markedDate'];
     for (const param of mandatoryParams) {
-        if (!params[param as keyof baselineParamsType]) {
+        if (!params[param]) {
             const errMsg = `invalid baseline parameters, '${param}' is empty, params: ${JSON.stringify(params)}`;
             log.error(errMsg);
             throw new Error(errMsg);
@@ -77,7 +56,7 @@ const validateBaselineParam = (params: baselineParamsType): void => {
     }
 };
 
-async function createNewBaseline(params: baselineParamsType): Promise<BaselineDocument> {
+async function createNewBaseline(params: BaselineParams): Promise<BaselineDocument> {
     const logOpts = {
         scope: 'createNewBaseline',
         msgType: 'CREATE',
@@ -85,13 +64,16 @@ async function createNewBaseline(params: baselineParamsType): Promise<BaselineDo
 
 
     validateBaselineParam(params);
+    const snapshotId = params.actualSnapshotId;
+    if (!snapshotId) throw new Error('Cannot create a baseline without a snapshot');
 
-    const identFields = buildIdentObject(params);
+    const { name, viewport, browserName, os, app, branch } = params;
+    const identFields = buildIdentObject({ name, viewport, browserName, os, app: app?.toString(), branch });
 
     const lastBaseline = visual
         ? await visual.one(Baseline, { ...identFields }, { createdDate: -1 })
         : await Baseline.findOne(identFields).sort({ createdDate: -1 }).exec();
-    const filter = { ...identFields, snapshootId: params.actualSnapshotId };
+    const filter = { ...identFields, snapshootId: snapshotId };
 
     const baselineParams: Record<string, unknown> = { ...identFields };
     // Record the capture version without changing the baseline identity.
@@ -107,7 +89,7 @@ async function createNewBaseline(params: baselineParamsType): Promise<BaselineDo
     const update = {
         $setOnInsert: {
             ...baselineParams,
-            snapshootId: params.actualSnapshotId,
+            snapshootId: snapshotId,
             createdDate: new Date(),
         },
         $set: {
@@ -126,14 +108,15 @@ async function createNewBaseline(params: baselineParamsType): Promise<BaselineDo
             baseline = await visual.save(baseline);
         } else {
             const persisted = await Baseline.findOneAndUpdate(filter, update, { new: true, upsert: true }).exec();
-            baseline = persisted as BaselineDocument;
+            if (!persisted) throw new Error('Baseline upsert did not return a document');
+            baseline = persisted;
         }
 
         log.debug(`baseline upserted for snapshot id: ${params.actualSnapshotId}`, logOpts);
         log.silly({ baseline });
         return baseline;
-    } catch (err: any) {
-        if (!visual && err?.code === 11000) {
+    } catch (err) {
+        if (!visual && typeof err === 'object' && err !== null && 'code' in err && err.code === 11000) {
             log.warn(`baseline duplicate key detected for filter ${JSON.stringify(filter)}, retrying fetch`, logOpts);
             const existing = await Baseline.findOne(filter).exec();
             if (existing) {
@@ -142,7 +125,7 @@ async function createNewBaseline(params: baselineParamsType): Promise<BaselineDo
                 existing.markedByUsername = params.markedByUsername;
                 existing.lastMarkedDate = params.markedDate;
                 existing.createdDate = new Date();
-                existing.snapshootId = params.actualSnapshotId;
+                existing.snapshootId = snapshotId;
                 return existing.save();
             }
         }
@@ -388,11 +371,11 @@ const accept = async (
     check.updatedDate = new Date();
 
     if (baselineId) {
-        check.baselineId = new ObjectId(baselineId);
+        check.baselineId = new Types.ObjectId(baselineId);
     }
 
     log.debug(`update check with options: '${JSON.stringify(check.toObject())}'`, logOpts);
-    const baseline = await createNewBaseline(check.toObject());
+    const baseline = await createNewBaseline(check);
 
     const linkDomSnapshot = async () => {
         try {
@@ -424,7 +407,7 @@ const accept = async (
     log.debug(`update test with status: '${testCalculatedStatus}', marked: '${testCalculatedAcceptedStatus}'`, logOpts, {
         msgType: 'UPDATE',
         itemType: 'test',
-        ref: test._id,
+        ref: String(test._id),
     });
     if (visual) {
         await visual.save(test);
@@ -624,7 +607,7 @@ const recompare = (id: string, user: RequestUser): Promise<Record<string, unknow
         failReasons: [],
         actualSnapshotId: check.actualSnapshotId.toString(),
         hashCode: '',
-        toleranceThreshold: (check as any).toleranceThreshold,
+        toleranceThreshold: check.toleranceThreshold,
     };
 
     const compareResult = await compareCheck(
@@ -641,7 +624,7 @@ const recompare = (id: string, user: RequestUser): Promise<Record<string, unknow
     check.updatedDate = new Date();
 
     if (compareResult.diffId) {
-        check.diffId = new ObjectId(compareResult.diffId);
+        check.diffId = new Types.ObjectId(compareResult.diffId);
     } else {
         check.diffId = undefined;
     }
@@ -684,8 +667,9 @@ const recompare = (id: string, user: RequestUser): Promise<Record<string, unknow
     return enrichedCheck;
 });
 
-const createCheckDocument = async (checkParams: any, session?: any): Promise<CheckDocument> => {
-    const check = visual ? await visual.save(new Check(checkParams)) : (await Check.create([checkParams], { session }))[0];
+const createCheckDocument = async (checkParams: CreateCheckParamsExtended, session?: ClientSession): Promise<CheckDocument> => {
+    const doc = new Check(checkParams);
+    const check = visual ? await visual.save(doc) : await doc.save({ session });
     const notify = () => {
         webhookService.triggerWebhooks('check.created', check).catch((e) => log.error(`Webhook error: ${e}`));
     };
@@ -694,15 +678,14 @@ const createCheckDocument = async (checkParams: any, session?: any): Promise<Che
     // Mark failed-with-diff checks in triage-enabled projects as awaiting analysis, so the UI can
     // show an "in progress" indicator until the scheduler/manual run classifies them.
     try {
-        const status: string[] = Array.isArray(check.status) ? check.status as any : [check.status as any];
-        if (!localDir && status.includes('failed') && check.diffId) {
+        if (!localDir && check.status.includes('failed') && check.diffId) {
             const app = visual
                 ? await visual.one(App, { _id: check.app })
                 : await App.findById(check.app).select('triageEnabled').exec();
             if (app?.triageEnabled) {
                 if (visual) await visual.patch(Check, check._id, { triage: { pending: true } });
                 else await Check.updateOne({ _id: check._id }, { $set: { 'triage.pending': true } }).exec();
-                (check as any).triage = { pending: true };
+                check.set('triage', { pending: true });
                 // Kick the scheduler so analysis starts right away instead of waiting for the poll.
                 // Lazy import avoids a module-load cycle (scheduler → triage → check.service).
                 const kickScheduler = () => {

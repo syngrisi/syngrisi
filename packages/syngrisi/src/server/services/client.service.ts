@@ -80,8 +80,8 @@ const cleanupOrphanFiles = async (
         try {
             await fsp.unlink(imagePath);
             log.debug(`deleted orphan file: ${imagePath}`, logOpts);
-        } catch (err: any) {
-            if (err.code !== 'ENOENT') log.error(`failed to delete orphan file: ${imagePath}, error: ${errMsg(err)}`, logOpts);
+        } catch (err) {
+            if ((err as NodeJS.ErrnoException).code !== 'ENOENT') log.error(`failed to delete orphan file: ${imagePath}, error: ${errMsg(err)}`, logOpts);
         }
     }
 
@@ -90,8 +90,8 @@ const cleanupOrphanFiles = async (
         try {
             await fsp.unlink(imagePath);
             log.debug(`deleted orphan diff file: ${imagePath}`, logOpts);
-        } catch (err: any) {
-            if (err.code !== 'ENOENT') log.error(`failed to delete orphan diff file: ${imagePath}, error: ${errMsg(err)}`, logOpts);
+        } catch (err) {
+            if ((err as NodeJS.ErrnoException).code !== 'ENOENT') log.error(`failed to delete orphan diff file: ${imagePath}, error: ${errMsg(err)}`, logOpts);
         }
     }
 };
@@ -136,7 +136,7 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
 
         // update test with suite and creator
         // moved from controller to be part of transaction
-        test.suite = suite.id;
+        test.suite = suite._id;
         test.creatorId = currentUser._id;
         test.creatorUsername = currentUser.username;
         if (visual) await visual.save(test);
@@ -196,11 +196,10 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
         const checkObject = savedCheck.toObject();
 
         // Convert status from array to string for SDK compatibility
-        if (checkObject.status && Array.isArray(checkObject.status)) {
-            checkObject.status = checkObject.status[0] as any;
-        }
+        const status = Array.isArray(checkObject.status) ? checkObject.status[0] : checkObject.status;
 
-        type CheckResult = (typeof checkObject) & {
+        type CheckResult = Omit<typeof checkObject, 'status'> & {
+            status: typeof status,
             currentSnapshot: SnapshotDocument,
             expectedSnapshot: SnapshotDocument,
             diffSnapshot: SnapshotDocument,
@@ -210,6 +209,7 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
 
         const result: CheckResult = {
             ...checkObject,
+            status,
             currentSnapshot: actualSnapshot,
             expectedSnapshot: currentBaselineSnapshot,
             diffSnapshot: compareResult.diffSnapshot,

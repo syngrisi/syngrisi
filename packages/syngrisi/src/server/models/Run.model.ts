@@ -1,11 +1,11 @@
 
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import mongoose, { Schema, Document, Model, Types } from 'mongoose';
 import { toJSON, paginate } from './plugins';
 import { PluginExtededModel } from './plugins/utils';
 
 export interface RunDocument extends Document {
     name: string;
-    app: Schema.Types.ObjectId;
+    app: Types.ObjectId;
     ident: string;
     description?: string;
     updatedDate?: Date;
