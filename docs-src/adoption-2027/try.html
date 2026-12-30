@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; connect-src 'none'">
+<title>Syngrisi · Проверка перед релизом</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#162740;font:16px/1.5 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:32px 20px}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font-size:14px;color:#52657d}strong{color:#124b45;font-size:21px}h1{font-size:clamp(29px,5vw,48px);letter-spacing:-.045em;line-height:1.1;margin:36px 0 10px}
+p{margin:8px 0 18px;color:#455a74}section{background:white;padding:clamp(14px,3vw,26px);border:1px solid #d8e1ee;border-radius:20px;margin-top:20px}
+button,summary{font:inherit;font-weight:600;cursor:pointer}button{border:1px solid #cbd6e4;color:#234061;background:white;min-height:44px;border-radius:10px;padding:9px 15px}
+button:hover{border-color:#116959}button[aria-pressed=true],#reveal{background:#106451;color:white;border-color:#106451}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0}
+article{padding:16px;background:#f3f6fa;border-radius:14px}small{font-size:13px;font-weight:650;color:#506079}
+.order{min-width:min(100%,120px);max-width:100%;margin:14px auto 0;background:white;padding:18px;border-radius:10px;box-shadow:0 3px 12px #1729440a}
+.price{font-size:26px;font-weight:700;margin-bottom:14px}.pay{background:#3446cb;color:white;text-align:center;padding:10px;border-radius:8px;font-weight:600}
+.missing{background:white;color:transparent}.show .missing{color:#a62739;background:#ffeef1;outline:2px dashed #c24250}
+#answer{font-weight:600;color:#963342;margin:0}nav{justify-content:flex-start;gap:6px}nav button{font-size:14px;padding:6px 10px}
+summary{color:#106451;padding:6px 0}label,input{display:block;max-width:100%}input{margin:6px 0 14px}canvas{max-width:100%;height:auto}#report{overflow-wrap:anywhere}
+@media(max-width:640px){main{padding:18px 12px}h1{margin-top:20px}.grid{gap:6px}article{padding:8px}.order{padding:9px;margin-top:8px}.price{font-size:19px}.pay{font-size:13px;padding:9px 0}.order small{font-size:11px}}
+</style>
+<main>
+<header><strong>Syngrisi</strong> Локальный прототип · Демо на примере магазина</header>
+<h1>Три красных теста. Что сломалось?</h1>
+<p>Сравни экран оплаты до и после релиза. Проверь, где повторяется изменение.</p>
+<section>
+<div class="row"><b>Оформление заказа</b>
+<nav aria-label="Примеры экранов"><button aria-pressed="true">Телефон</button><button aria-pressed="false">Планшет</button><button aria-pressed="false">Ноутбук</button></nav></div>
+<div class="grid" id="samples">
+<article><small>До релиза</small><div class="order"><small>К оплате</small><div class="price">2 490 ₽</div><div class="pay">Оплатить</div></div></article>
+<article><small>После релиза</small><div class="order"><small>К оплате</small><div class="price">2 490 ₽</div><div class="pay missing" aria-hidden="true">Нет кнопки</div></div></article>
+</div>
+<div class="row"><button id="reveal">Показать изменение</button><span id="seen">Просмотрено 1 из 3</span></div>
+<p id="answer" role="status"></p>
+</section>
+<section>
+<details><summary>Сравнить свои два снимка</summary>
+<p>Выбери два PNG или JPEG одного размера до 4 мегапикселей. Файлы остаются в этой вкладке. Здесь работает простое сравнение пикселей, без настроек Syngrisi.</p>
+<div class="grid"><label>Эталон<input type="file" accept="image/png,image/jpeg"></label><label>Новый снимок<input type="file" accept="image/png,image/jpeg"></label></div>
+<div role="status" id="report"></div><canvas hidden aria-label="Изменённые пиксели выделены розовым на новом снимке"></canvas>
+<button id="clear">Убрать снимки</button>
+</details>
+</section>
+<p>В примере показаны три условных макета. В проекте Syngrisi помогает находить похожие изменения и сохранять эталоны для следующих проверок.</p>
+</main>
+<script>
+const get = selector => document.querySelector(selector)
+const visited = new Set([0])
+const screens = document.querySelectorAll('nav button')
+function explain() {
+    get('#answer').textContent = !get('#samples').classList.contains('show') ? '' :
+        visited.size === 3 ? 'На всех трёх экранах исчезла кнопка оплаты. Передай разработчику один пример и список экранов.' :
+        'Исчезла кнопка оплаты. Проверь остальные экраны.'
+}
+screens.forEach((button, index) => button.onclick = () => {
+    screens.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
+    document.querySelectorAll('.order').forEach(item => item.style.width = ['65%', '82%', '100%'][index])
+    visited.add(index)
+    get('#seen').textContent = 'Просмотрено ' + visited.size + ' из 3'
+    explain()
+})
+screens[0].click()
+get('#reveal').onclick = event => {
+    const show = get('#samples').classList.toggle('show')
+    get('.missing').setAttribute('aria-hidden', String(!show))
+    event.currentTarget.textContent = show ? 'Скрыть подсветку' : 'Показать изменение'
+    explain()
+}
+const inputs = [...document.querySelectorAll('input')]
+const canvas = get('canvas')
+const context = canvas.getContext('2d', {willReadFrequently:true})
+let revision = 0
+function reset() {
+    revision++
+    canvas.hidden = true
+    canvas.width = canvas.height = 0
+    get('#report').textContent = ''
+}
+async function compare() {
+    reset()
+    const current = revision
+    const files = inputs.map(input => input.files[0])
+    if (!files.every(Boolean)) return
+    try {
+        const frames = []
+        for (const file of files) {
+            if (!['image/jpeg','image/png'].includes(file.type) || file.size > 16000000)
+                throw Error('Нужны PNG или JPEG до 16 МБ каждый.')
+            const image = await createImageBitmap(file)
+            try {
+                if (current !== revision) return
+                if (image.width * image.height > 4000000) throw Error('Уменьши снимки до 4 мегапикселей.')
+                if (frames.length && (canvas.width !== image.width || canvas.height !== image.height))
+                    throw Error('Размеры снимков отличаются. Выбери пару одного размера.')
+                canvas.width = image.width
+                canvas.height = image.height
+                context.drawImage(image, 0, 0)
+                frames.push(context.getImageData(0, 0, canvas.width, canvas.height))
+            } finally { image.close() }
+        }
+        const [a,b] = frames.map(frame => frame.data)
+        let changed = 0
+        for (let i = 0; i < b.length; i += 4) {
+            if (a[i] === b[i] && a[i+1] === b[i+1] && a[i+2] === b[i+2] && a[i+3] === b[i+3]) {
+                b[i+3] = Math.round(b[i+3] * .45)
+                continue
+            }
+            changed++
+            b[i] = 240
+            b[i+1] = 20
+            b[i+2] = 94
+            b[i+3] = 255
+        }
+        context.putImageData(frames[1],0,0)
+        canvas.hidden = false
+        get('#report').textContent = changed ? 'Розовым выделены отличия. Изменено пикселей — ' + changed.toLocaleString('ru') + ' из ' + (b.length/4).toLocaleString('ru') + '.' : 'Снимки совпадают.'
+    } catch (error) {
+        if (current === revision) get('#report').textContent = error instanceof DOMException ? 'Не удалось прочитать снимок.' : error.message
+    }
+}
+inputs.forEach(input => input.onchange = compare)
+get('#clear').onclick = () => { inputs.forEach(input => input.value = ''); reset() }
+</script>
+</html>
