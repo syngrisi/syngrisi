@@ -61,67 +61,65 @@
 
 ### Docker Mode
 
+The Compose database has no published host port.
+
 1. `SYNGRISI_DOCKER_IMAGES_PATH`
-   - Description: Path to the internal Docker folder for Syngrisi images, including screenshots and diffs.
-   - Default Value: `./.snapshots-images`
+   - Description: Host folder bind-mounted for Syngrisi images, including screenshots and diffs.
+   - Default Value: `./baselines`
 
 2. `SYNGRISI_DOCKER_PORT`
    - Description: Docker external Syngrisi App Server Port (host port)
    - Default Value: `5000`
 
-3. `SYNGRISI_DOCKER_DB_PORT`
-   - Description: Docker external Syngrisi Database Server Port (host port)
-   - Default Value: `27017`
-
-4. `SYNGRISI_DOCKER_DB_AUTH_ARG`
+3. `SYNGRISI_DOCKER_DB_AUTH_ARG`
    - Description: To enable mongo database authentication set it to `--auth` be sure that you create user for `SyngrisiDb` database and add appropriate values to connection string
    - Default Value: `--noauth`
 
-5. `SYNGRISI_DOCKER_BACKUPS_PATH`
+4. `SYNGRISI_DOCKER_BACKUPS_PATH`
    - Description: Host Backup Folder path
    - Default Value: `./backups/`
 
-6. `SYNGRISI_DOCKER_DB_PATH`
+5. `SYNGRISI_DOCKER_DB_PATH`
    - Description: Host Path to Syngrisi Database files
    - Default Value: `./data/db_data`
 
-7. `SYNGRISI_DB_URI`
+6. `SYNGRISI_DB_URI`
    - Description: [Connection URI](https://www.mongodb.com/docs/manual/reference/connection-string/) for Mongo DB service
-   - Default Value: `mongodb://127.0.0.1:27017/SyngrisiDb`
+   - Default Value: `mongodb://syngrisi-db/SyngrisiDb`
 
-8. `SYNGRISI_IMAGES_PATH`
+7. `SYNGRISI_IMAGES_PATH`
    - Description: Path to the folder for Syngrisi images, including screenshots and diffs.
-   - Default Value: `./.snapshots-images/`
+   - Default Value: `./baselines/`
 
-9. `SYNGRISI_AUTH`
-   - Description: Enables authentication
-   - Default Value: ``
+8. `SYNGRISI_AUTH`
+   - Description: Enables application authentication
+   - Default Value: `true`
 
-10. `MONGODB_ROOT_USERNAME`
+9. `MONGODB_ROOT_USERNAME`
     - Description: Username for the Database Root user, that will be created at first Applications start
     - Default Value: -
 
-11. `MONGODB_ROOT_PASSWORD`
+10. `MONGODB_ROOT_PASSWORD`
     - Description: Password for the Database Root user, that will be created at first Applications start
     - Default Value: -
 
-12. `SYNGRISI_TEST_MODE`
+11. `SYNGRISI_TEST_MODE`
     - Description: Enables test admin user if equal `1`, used only for tests purposes
     - Default Value: `false`
 
-13. `SYNGRISI_DISABLE_FIRST_RUN`
+12. `SYNGRISI_DISABLE_FIRST_RUN`
     - Description: Disable first run procedure, disabled if equal `1`, used only for tests purposes
     - Default Value: `false`
 
-14. `SYNGRISI_SESSION_STORE_KEY`
+13. `SYNGRISI_SESSION_STORE_KEY`
     - Description: A Secret for session storage
     - Default Value: random generated
 
-15. `SYNGRISI_HTTP_LOG`
+14. `SYNGRISI_HTTP_LOG`
     - Description: Enable HTTP logs, if `true` logging all HTTP request to `./logs/http.log` file
     - Default Value: `false`
 
-16. `SYNGRISI_NPM_TAG`
+15. `SYNGRISI_NPM_TAG`
     - Description: npm tag or version used during Docker build to install `@syngrisi/syngrisi` (e.g. `latest`, `2.3.0`)
     - Default Value: `latest`
 

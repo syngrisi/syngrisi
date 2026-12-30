@@ -47,8 +47,6 @@ services:
       - CHOWN
     image: mongo:${MONGODB_VERSION:-8.0}
     container_name: syngrisi-db-server
-    ports:
-      - "${SYNGRISI_DOCKER_DB_PORT:-27017}:27017"
     command: [ "--bind_ip_all", "${SYNGRISI_DOCKER_DB_AUTH_ARG:---noauth}" ]
     restart: always
     volumes:

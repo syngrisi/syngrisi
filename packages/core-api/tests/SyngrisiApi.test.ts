@@ -26,6 +26,29 @@ describe('SyngrisiApi', () => {
     })
 })
 
+describe('SyngrisiApi base URLs', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    it.each([
+        ['http://localhost:3000', 'http://localhost:3000'],
+        ['http://localhost:3000/syngrisi', 'http://localhost:3000/syngrisi'],
+        ['http://localhost:3000/syngrisi/', 'http://localhost:3000/syngrisi'],
+    ])('builds endpoint URLs from %s', async (url, expectedBase) => {
+        const fetchMock = vi.fn().mockImplementation(() =>
+            Promise.resolve(new Response(JSON.stringify({ _id: 'test-id' }))))
+        vi.stubGlobal('fetch', fetchMock)
+        const api = new SyngrisiApi({ url })
+
+        await api.stopSession('test-id')
+        await api.acceptCheck('check-id', 'baseline-id')
+
+        expect(fetchMock.mock.calls.map(([requestUrl]) => requestUrl)).toEqual([
+            `${expectedBase}/v1/client/stopSession/test-id`,
+            `${expectedBase}/v1/checks/check-id/accept`,
+        ])
+    })
+})
+
 describe('requestWithRetry transient-failure retries (idempotent methods)', () => {
     beforeEach(() => vi.useFakeTimers())
     afterEach(() => {
