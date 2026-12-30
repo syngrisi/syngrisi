@@ -765,6 +765,10 @@
         {
           "done": true,
           "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+        },
+        {
+          "done": true,
+          "text": "Отделить выбор базы и инициализацию индексов MongoDB от Mongoose, проверить старые индексы"
         }
       ],
       "criterion": "Все поддерживаемые серверные операции проходят без Mongoose, роли и данные сохраняются, зависимость можно убрать из пакета.",
@@ -778,19 +782,22 @@
         "packages/syngrisi/src/server/lib/visualRecords.ts",
         "packages/syngrisi/src/server/lib/__tests__/visualReads.test.ts",
         "packages/syngrisi/src/server/__tests__/session-store.test.ts",
-        "docs-src/adoption-2027/orm-migration.md"
+        "docs-src/adoption-2027/orm-migration.md",
+        "packages/syngrisi/src/server/lib/mongoStorage.ts",
+        "packages/syngrisi/src/server/lib/__tests__/mongoStorage.test.ts",
+        "orm-pilot/server-smoke.mjs"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 19,
-      "next": "Отделить инициализацию индексов MongoDB и выбор базы от Mongoose. Проверить запуск на базе со старыми индексами. Остаются учётные записи, пароли, типы и фоновые задачи.",
-      "note": "Восемь моделей читаются и записываются через MikroORM, сессии используют его клиент MongoDB. На сборке 118939ea82b1 прошли 225/225 сценариев Chromium на SQLite и 227/227 на MongoDB. На Node 22 и 24 прошли по 13 групп регрессии, включая 23 проверки Quick Start.",
+      "next": "Перенести создание учётных записей, проверку и смену паролей и переименование пользователей без passport-local-mongoose. Остаются невизуальные модели, фоновые задачи и типы.",
+      "note": "Имя базы из URI и все индексы MongoDB (включая вложенные triage.verdict и миграции) отделены от Mongoose и совместимы со старыми именами индексов. Прошли 13/13 групп регрессии orm-pilot (238 серверных тестов, 8 запусков server-smoke, 23 проверки Quick Start) и housekeeping-cli-smoke.",
       "priority": 1,
-      "progress_at": 23,
+      "progress_at": 24,
       "stage": "implementation",
       "title": "Завершить переход серверных функций с Mongoose на MikroORM",
       "verdict": "partial",
-      "version": 11,
+      "version": 12,
       "wave": "2027 Q2"
     },
     {
@@ -6202,6 +6209,72 @@
       "note": "Восемь моделей читаются и записываются через MikroORM, сессии используют его клиент MongoDB. На сборке 118939ea82b1 прошли 225/225 сценариев Chromium на SQLite и 227/227 на MongoDB. На Node 22 и 24 прошли по 13 групп регрессии, включая 23 проверки Quick Start.",
       "verdict": "partial",
       "version": 11
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": false,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            },
+            {
+              "done": true,
+              "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+            },
+            {
+              "done": true,
+              "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": false,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            },
+            {
+              "done": true,
+              "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+            },
+            {
+              "done": true,
+              "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+            },
+            {
+              "done": true,
+              "text": "Отделить выбор базы и инициализацию индексов MongoDB от Mongoose, проверить старые индексы"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/mongoStorage.ts",
+        "packages/syngrisi/src/server/lib/__tests__/mongoStorage.test.ts",
+        "orm-pilot/server-smoke.mjs"
+      ],
+      "id": 19,
+      "next": "Перенести создание учётных записей, проверку и смену паролей и переименование пользователей без passport-local-mongoose. Остаются невизуальные модели, фоновые задачи и типы.",
+      "note": "Имя базы из URI и все индексы MongoDB (включая вложенные triage.verdict и миграции) отделены от Mongoose и совместимы со старыми именами индексов. Прошли 13/13 групп регрессии orm-pilot (238 серверных тестов, 8 запусков server-smoke, 23 проверки Quick Start) и housekeeping-cli-smoke.",
+      "verdict": "partial",
+      "version": 12
     }
   ],
   "lang": "ru",
@@ -7414,6 +7487,12 @@
       "request": "ca4a4e9b23e4d8ff5177065457412544da1b2fbf25106656a03ea6fb13915530",
       "revision": 24
     },
+    "session-2026-12-30-mongo-indexes": {
+      "date": "2026-12-30",
+      "id": null,
+      "request": "b49c12cffa71bdef767a1cf527366b167d20c9f871b5c17ed292b2f1afbea255",
+      "revision": 171
+    },
     "session-perf-result": {
       "date": "2026-12-30",
       "id": 4,
@@ -7437,6 +7516,12 @@
       "id": null,
       "request": "152f3df4cddd33727cb785d3cb8d55d71e3a06b69b320b620b37c44b599a82cf",
       "revision": 26
+    },
+    "stage19-mongo-indexes": {
+      "date": "2026-12-30",
+      "id": 19,
+      "request": "f7ac0a2cc3e24116737fef00c2e568ecb5f7738b1841f45b834e3f83765ddbc6",
+      "revision": 172
     },
     "standalone-20261230": {
       "date": "2026-12-30",
@@ -7619,9 +7704,9 @@
       "revision": 152
     }
   },
-  "revision": 170,
+  "revision": 172,
   "schema": 1,
-  "seal": "4612d6e1451020fe712b064bfd6336b1788a591f809086e169a721b1543614e2",
+  "seal": "a9fe7adecff8df62e1e448277e87b72d7675b25a90ff23cc7fb5da606368c0f4",
   "sessions": [
     "adoption-20261230",
     "improve-charts-20261230",
@@ -7645,7 +7730,8 @@
     "orm-scale-recovery-30",
     "orm-ts-broad-session",
     "orm-independent-roles-24",
-    "sy-orm-af00aaa989274f63"
+    "sy-orm-af00aaa989274f63",
+    "session-2026-12-30-mongo-indexes"
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"
 }

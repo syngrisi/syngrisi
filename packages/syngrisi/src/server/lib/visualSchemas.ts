@@ -1,3 +1,5 @@
+import type { MongoIndexSpec } from './mongoStorage';
+
 // These are the persisted field names, including legacy spellings and version keys.
 // Object IDs stay BSON in MongoDB and use their hex representation in SQLite.
 type FieldType = 'ObjectId' | 'string' | 'double' | 'Date' | 'boolean' | 'json';
@@ -5,7 +7,8 @@ type VisualSchema = {
     name: string;
     collection: string;
     fields: Partial<Record<FieldType, string[]>>;
-    indexes: { properties: string[]; name?: string; unique?: boolean }[];
+    indexes: MongoIndexSpec[];
+    mongoIndexes?: MongoIndexSpec[];
 };
 
 export const visualSchemas: VisualSchema[] = [
@@ -88,6 +91,10 @@ export const visualSchemas: VisualSchema[] = [
             json: ['status', 'failReasons', 'meta', 'triage', 'changeSig'],
             double: ['toleranceThreshold'],
         },
+        mongoIndexes: [
+            { properties: ['run', 'triage.verdict'] },
+            { properties: ['app', 'triage.verdict'] },
+        ],
         indexes: [
             { properties: ['run', 'status'] },
             { properties: ['baselineId'], name: 'check_baselineId_idx' },

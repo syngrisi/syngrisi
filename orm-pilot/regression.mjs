@@ -33,6 +33,7 @@ try {
         '--test-concurrency=1', 'src/server/**/*.test.ts'], {
         SYNGRISI_USER_DETAILS_TEST_MONGO_URI: mongo.getUri(),
         SYNGRISI_SESSION_TEST_MONGO_URI: mongo.getUri(),
+        SYNGRISI_MONGO_STORAGE_TEST_URI: mongo.getUri(),
         SYNGRISI_DB_URI: mongo.getUri('SyngrisiRegressionTest'), SYNGRISI_TEST_MODE: 'true',
     })
 } finally {

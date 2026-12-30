@@ -26,14 +26,15 @@ test('both drivers retain the legacy visual collections, fields and indexes', ()
                 }, schema.name + '.' + name);
             }
         }
-        // Nested triage indexes are managed by the legacy collection, outside flat SQL columns.
-        const indexes = source.indexes()
-            .filter(([keys]) => Object.keys(keys).every(key => source.paths[key]))
-            .map(([keys, options]) => {
-                assert.ok(Object.values(keys).every(direction => direction === 1));
-                return { properties: Object.keys(keys), ...(options.name && { name: options.name }),
-                    ...(options.unique && { unique: true }) };
-            });
-        assert.deepEqual(schema.indexes, indexes, schema.name);
+        const allIndexes = source.indexes().map(([keys, options]) => {
+            assert.ok(Object.values(keys).every(direction => direction === 1));
+            return { properties: Object.keys(keys), ...(options.name && { name: options.name }),
+                ...(options.unique && { unique: true }) };
+        });
+        const flatIndexes = allIndexes.filter(({ properties }) => properties.every(key => source.paths[key]));
+        const nestedIndexes = allIndexes.filter(({ properties }) => properties.some(key => !source.paths[key]));
+        assert.deepEqual(schema.indexes, flatIndexes, schema.name);
+        assert.deepEqual(schema.mongoIndexes ?? [], nestedIndexes, schema.name + ' mongoIndexes');
+        assert.deepEqual([...(schema.mongoIndexes ?? []), ...schema.indexes], allIndexes, schema.name + ' full Mongo indexes');
     }
 });

@@ -1038,6 +1038,10 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         {
           "done": true,
           "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+        },
+        {
+          "done": true,
+          "text": "Отделить выбор базы и инициализацию индексов MongoDB от Mongoose, проверить старые индексы"
         }
       ],
       "criterion": "Все поддерживаемые серверные операции проходят без Mongoose, роли и данные сохраняются, зависимость можно убрать из пакета.",
@@ -1051,19 +1055,22 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "packages/syngrisi/src/server/lib/visualRecords.ts",
         "packages/syngrisi/src/server/lib/__tests__/visualReads.test.ts",
         "packages/syngrisi/src/server/__tests__/session-store.test.ts",
-        "docs-src/adoption-2027/orm-migration.md"
+        "docs-src/adoption-2027/orm-migration.md",
+        "packages/syngrisi/src/server/lib/mongoStorage.ts",
+        "packages/syngrisi/src/server/lib/__tests__/mongoStorage.test.ts",
+        "orm-pilot/server-smoke.mjs"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 19,
-      "next": "Отделить инициализацию индексов MongoDB и выбор базы от Mongoose. Проверить запуск на базе со старыми индексами. Остаются учётные записи, пароли, типы и фоновые задачи.",
-      "note": "Восемь моделей читаются и записываются через MikroORM, сессии используют его клиент MongoDB. На сборке 118939ea82b1 прошли 225/225 сценариев Chromium на SQLite и 227/227 на MongoDB. На Node 22 и 24 прошли по 13 групп регрессии, включая 23 проверки Quick Start.",
+      "next": "Перенести создание учётных записей, проверку и смену паролей и переименование пользователей без passport-local-mongoose. Остаются невизуальные модели, фоновые задачи и типы.",
+      "note": "Имя базы из URI и все индексы MongoDB (включая вложенные triage.verdict и миграции) отделены от Mongoose и совместимы со старыми именами индексов. Прошли 13/13 групп регрессии orm-pilot (238 серверных тестов, 8 запусков server-smoke, 23 проверки Quick Start) и housekeeping-cli-smoke.",
       "priority": 1,
-      "progress_at": 23,
+      "progress_at": 24,
       "stage": "implementation",
       "title": "Завершить переход серверных функций с Mongoose на MikroORM",
       "verdict": "partial",
-      "version": 11,
+      "version": 12,
       "wave": "2027 Q2"
     },
     {
@@ -6485,6 +6492,72 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "Восемь моделей читаются и записываются через MikroORM, сессии используют его клиент MongoDB. На сборке 118939ea82b1 прошли 225/225 сценариев Chromium на SQLite и 227/227 на MongoDB. На Node 22 и 24 прошли по 13 групп регрессии, включая 23 проверки Quick Start.",
       "verdict": "partial",
       "version": 11
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": false,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            },
+            {
+              "done": true,
+              "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+            },
+            {
+              "done": true,
+              "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": false,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            },
+            {
+              "done": true,
+              "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+            },
+            {
+              "done": true,
+              "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+            },
+            {
+              "done": true,
+              "text": "Отделить выбор базы и инициализацию индексов MongoDB от Mongoose, проверить старые индексы"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/mongoStorage.ts",
+        "packages/syngrisi/src/server/lib/__tests__/mongoStorage.test.ts",
+        "orm-pilot/server-smoke.mjs"
+      ],
+      "id": 19,
+      "next": "Перенести создание учётных записей, проверку и смену паролей и переименование пользователей без passport-local-mongoose. Остаются невизуальные модели, фоновые задачи и типы.",
+      "note": "Имя базы из URI и все индексы MongoDB (включая вложенные triage.verdict и миграции) отделены от Mongoose и совместимы со старыми именами индексов. Прошли 13/13 групп регрессии orm-pilot (238 серверных тестов, 8 запусков server-smoke, 23 проверки Quick Start) и housekeeping-cli-smoke.",
+      "verdict": "partial",
+      "version": 12
     }
   ],
   "lang": "ru",
@@ -6880,7 +6953,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "value": 10
     }
   ],
-  "revision": 170,
+  "revision": 172,
   "schema": 1,
   "timeline": [
     {
@@ -7019,6 +7092,12 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "accepted": 15,
       "date": "2026-12-30",
       "session": 23,
+      "total": 27
+    },
+    {
+      "accepted": 15,
+      "date": "2026-12-30",
+      "session": 24,
       "total": 27
     }
   ],

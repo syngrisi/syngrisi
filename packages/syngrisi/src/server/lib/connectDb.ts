@@ -3,6 +3,7 @@ import { config } from '@config';
 import log from '@logger';
 import { errMsg } from '../utils/errMsg';
 import { env } from '../envConfig';
+import { visualSchemas } from './visualSchemas';
 
 mongoose.Promise = global.Promise;
 mongoose.set('strictQuery', false);
@@ -12,7 +13,26 @@ const RETRY_DELAY_MS = 1000;
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+// Keep Mongoose from auto-creating collections or indexes owned by MikroORM drivers.
+const disableManagedModelAutoInit = () => {
+    const managedModels: string[] = [];
+    if (env.SYNGRISI_SETTINGS_DRIVER !== 'mongoose') {
+        managedModels.push('VRSAppSettings');
+    }
+    if (env.SYNGRISI_VISUAL_DRIVER !== 'mongoose') {
+        managedModels.push(...visualSchemas.map(schema => schema.name));
+    }
+    for (const modelName of managedModels) {
+        const schema = mongoose.models[modelName]?.schema;
+        if (schema) {
+            schema.set('autoCreate', false);
+            schema.set('autoIndex', false);
+        }
+    }
+};
+
 const connectDB = async () => {
+    disableManagedModelAutoInit();
     let lastError: unknown;
     const mongoOptions = {
         maxPoolSize: env.SYNGRISI_MONGO_MAX_POOL_SIZE,

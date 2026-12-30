@@ -37,7 +37,6 @@ async function start() {
     const settings = await openSettings({
         driver: localDir ? 'mikro-sqlite' : env.SYNGRISI_SETTINGS_DRIVER,
         mongoUri: config.connectionString,
-        dbName: mongoose.connection.name,
         sqliteFile: localDir ? join(localDir, 'settings.sqlite') : env.SYNGRISI_SETTINGS_SQLITE_FILE,
         testMode: Boolean(localDir) || env.SYNGRISI_TEST_MODE,
     });

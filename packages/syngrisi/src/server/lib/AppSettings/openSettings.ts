@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { isAbsolute } from 'node:path';
+import { ensureMongoIndexes, mongoDatabaseName } from '../mongoStorage';
 import type { SettingsStore } from './AppSettings';
 import { mikroRepository, settingFields, Setting } from './mikroRepository';
 
 type Options = {
     driver: string;
     mongoUri: string;
-    dbName: string;
+    dbName?: string;
     sqliteFile: string;
     testMode: boolean;
 };
@@ -28,20 +29,14 @@ export async function openSettings(options: Options): Promise<{ store: SettingsS
     })];
     if (mongo) {
         const { MongoDriver, ObjectId } = await import('@mikro-orm/mongodb');
+        const dbName = options.dbName || mongoDatabaseName(options.mongoUri);
         const orm = await MikroORM.init({
-            entities, driver: MongoDriver, clientUrl: options.mongoUri, dbName: options.dbName, ensureIndexes: false,
+            entities, driver: MongoDriver, clientUrl: options.mongoUri, dbName, ensureIndexes: false,
         });
         try {
             const db = orm.em.getConnection().getDb();
             const collection = orm.em.getCollection('Setting');
-            if (!await db.listCollections({ name: collection.collectionName }, { nameOnly: true }).hasNext()) {
-                await collection.createIndex({ name: 1 }, { unique: true });
-            }
-            const indexes = await collection.indexes();
-            if (!indexes.some(i => i.unique && !i.partialFilterExpression && !i.sparse &&
-                i.key.name === 1 && Object.keys(i.key).length === 1)) {
-                throw Error('Missing unique index on vrsappsettings.name');
-            }
+            await ensureMongoIndexes(db, collection.collectionName, [{ properties: ['name'], unique: true }]);
             return { store: mikroRepository(orm, true, () => new ObjectId()), close: () => orm.close(true) };
         } catch (error) {
             await orm.close(true);

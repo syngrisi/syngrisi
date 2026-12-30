@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { MongoClient } from 'mongodb'
 import { MongoMemoryServer } from 'mongodb-memory-server-core'
 
 const entry = resolve(process.argv[2] ?? '../packages/syngrisi/dist/server/server.js')
@@ -22,7 +23,7 @@ writeFileSync(preload, `
 
 const db = await MongoMemoryServer.create({ instance: { ip: '127.0.0.1' } })
 let reference
-async function exercise(driver, expected, change, dbName = 'OrmPilotTest') {
+async function exercise(driver, expected, change, dbName = 'OrmPilotTest', extraEnv = {}) {
     const server = fork(entry, [], {
         cwd: root, silent: true, execArgv: ['--require', preload],
         env: {
@@ -31,6 +32,7 @@ async function exercise(driver, expected, change, dbName = 'OrmPilotTest') {
             SYNGRISI_AUTH: 'false', SYNGRISI_TEST_MODE: 'true', SYNGRISI_AI_TRIAGE_ENABLED: 'false',
             SYNGRISI_SETTINGS_SQLITE_FILE: join(root, 'settings.sqlite'),
             ...(driver && { SYNGRISI_SETTINGS_DRIVER: driver }),
+            ...extraEnv,
         },
     })
     let output = ''
@@ -85,6 +87,31 @@ try {
     assert.equal(await exercise('mikro-mongo', 'false', 'true'), id)
     assert.equal(await exercise('mongoose', 'true'), id)
     await exercise('mikro-mongo', 'true', undefined, 'OrmFreshTest')
+    const legacyDbName = 'OrmLegacyIndexesTest'
+    const client = new MongoClient(db.getUri(legacyDbName))
+    try {
+        await client.connect()
+        const legacyDb = client.db(legacyDbName)
+        await legacyDb.collection('vrsappsettings').createIndex({ name: 1 }, { unique: true, name: 'legacy_settings_name_unique' })
+        await legacyDb.collection('vrsapps').createIndex({ name: 1 }, { unique: true, name: 'legacy_app_name_unique' })
+        await legacyDb.collection('vrssnapshots').createIndex({ filename: 1 }, { name: 'filename_1' })
+        await legacyDb.collection('vrschecks').createIndex({ baselineId: 1 }, { name: 'baselineId_1' })
+        await legacyDb.collection('vrschecks').createIndex({ actualSnapshotId: 1 }, { name: 'actualSnapshotId_1' })
+        await legacyDb.collection('vrschecks').createIndex({ diffId: 1 }, { name: 'diffId_1' })
+        await legacyDb.collection('vrsbaselines').createIndex({ snapshootId: 1 }, { name: 'snapshootId_1' })
+        await legacyDb.collection('vrsbaselines').createIndex(
+            { name: 1, app: 1, branch: 1, browserName: 1, viewport: 1, os: 1, snapshootId: 1 },
+            { unique: true, name: 'legacy_baseline_ident_unique' },
+        )
+        await exercise('mikro-mongo', 'true', undefined, legacyDbName, { SYNGRISI_VISUAL_DRIVER: 'mikro-mongo' })
+        const snapshotIndexes = await legacyDb.collection('vrssnapshots').indexes()
+        assert.ok(snapshotIndexes.some(idx => idx.name === 'filename_1'))
+        assert.ok(!snapshotIndexes.some(idx => idx.name === 'snapshot_filename_idx'))
+        const checkIndexes = await legacyDb.collection('vrschecks').indexes()
+        assert.ok(checkIndexes.some(idx => idx.key.run === 1 && idx.key['triage.verdict'] === 1))
+    } finally {
+        await client.close()
+    }
     const sqliteId = await exercise('mikro-sqlite', 'true', 'false')
     assert.equal(await exercise('mikro-sqlite', 'false'), sqliteId)
     assert.equal(await exercise('mikro-mongo', 'true'), id)

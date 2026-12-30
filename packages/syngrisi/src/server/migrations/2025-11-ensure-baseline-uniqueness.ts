@@ -1,5 +1,6 @@
 import Baseline from '../models/Baseline.model';
 import log from '../lib/logger';
+import { ensureMongoIndexes } from '../lib/mongoStorage';
 import type { Migration } from '../lib/migrations/types';
 
 const identFields = ['name', 'app', 'branch', 'browserName', 'viewport', 'os', 'snapshootId'] as const;
@@ -11,7 +12,6 @@ const pickIdent = (doc: Record<string, unknown>) => {
 };
 
 async function deduplicateBaselines(): Promise<void> {
-    await Baseline.init();
     const duplicates = await Baseline.aggregate<Record<string, unknown>>([
         {
             $group: {
@@ -51,19 +51,16 @@ async function deduplicateBaselines(): Promise<void> {
 
 export const ensureBaselineUniqueness: Migration = {
     name: '2025-11-ensure-baseline-uniqueness',
-    up: async () => {
+    up: async ({ connection }) => {
         await deduplicateBaselines();
-        await Baseline.collection.createIndex(
+        const db = connection?.db ?? Baseline.db.db;
+        if (!db) throw new Error('Expected an active MongoDB database for baseline uniqueness migration');
+        await ensureMongoIndexes(db, 'vrsbaselines', [
             {
-                name: 1,
-                app: 1,
-                branch: 1,
-                browserName: 1,
-                viewport: 1,
-                os: 1,
-                snapshootId: 1,
+                properties: [...identFields],
+                unique: true,
+                name: 'baseline_ident_snapshot_idx',
             },
-            { unique: true, name: 'baseline_ident_snapshot_idx' }
-        );
+        ]);
     },
 };

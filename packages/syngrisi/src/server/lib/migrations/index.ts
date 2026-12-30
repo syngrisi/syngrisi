@@ -29,7 +29,7 @@ export const runMigrations = async (
 
     // Skip migrations for fresh test databases (optimization for E2E tests)
     // Fresh DBs don't need migrations and checking them adds overhead
-    const isTestDb = mongoose.connection.name?.includes('Test');
+    const isTestDb = mongoose.connection.db?.databaseName?.includes('Test');
     if (isTestDb && process.env.SYNGRISI_TEST_MODE === 'true') {
         // Quick check: if no collections exist, skip migrations entirely
         const collections = await mongoose.connection.db?.listCollections().toArray();

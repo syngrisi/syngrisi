@@ -1,11 +1,12 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { localDir } from './localMode';
 import { isAbsolute, join } from 'node:path';
-import mongoose, { type HydratedDocument, type Model } from 'mongoose';
+import type { HydratedDocument, Model } from 'mongoose';
 import type { EntityManager, MikroORM } from '@mikro-orm/core';
 import { type MongoEntityManager } from '@mikro-orm/mongodb';
 import type { SqlEntityManager } from '@mikro-orm/sql';
 import type { PaginateOptions } from '../models/plugins/utils';
+import { ensureMongoIndexes, mongoDatabaseName } from './mongoStorage';
 import { visualRecord } from './visualRecords';
 import { visualReadDocument } from './visualReadDocument';
 import { sqliteReadFilter, visualReadFilter } from './visualReadFilter';
@@ -22,6 +23,7 @@ type Scope = { em: EntityManager; effects: Effect[]; rollback: Effect[] };
 export let visual: VisualStore | null = null;
 
 export async function openVisual(uri: string) {
+    if (visual) await visual.close();
     if (!localDir && env.SYNGRISI_VISUAL_DRIVER === 'mongoose') return;
     if (!localDir && !env.SYNGRISI_TEST_MODE) throw Error('Visual ORM drivers require test mode');
     const mongo = env.SYNGRISI_VISUAL_DRIVER === 'mikro-mongo';
@@ -39,7 +41,7 @@ export async function openVisual(uri: string) {
     if (mongo) {
         const { MongoDriver } = await import('@mikro-orm/mongodb');
         orm = await MikroORM.init({ entities, driver: MongoDriver, clientUrl: uri,
-            dbName: mongoose.connection.name, ensureIndexes: false });
+            dbName: mongoDatabaseName(uri), ensureIndexes: false });
     } else {
         const { SqliteDriver, NodeSqliteDialect } = await import('@mikro-orm/sql');
         orm = await MikroORM.init({ entities, driver: SqliteDriver, dbName: file, driverOptions: new NodeSqliteDialect(file) });
@@ -51,12 +53,10 @@ export async function openVisual(uri: string) {
             const hello = await db.command({ hello: 1 });
             transactions = Boolean(hello.setName || hello.msg === 'isdbgrid');
             for (const schema of visualSchemas) {
-                await mongoose.model(schema.name).init();
-                for (const { properties, unique, name } of schema.indexes) {
-                    if (!unique && !name) continue;
-                    const keys = Object.fromEntries(properties.map(field => [field, 1 as const]));
-                    await db.collection(schema.collection).createIndex(keys, { unique: Boolean(unique), name });
-                }
+                await ensureMongoIndexes(db, schema.collection, [
+                    ...(schema.mongoIndexes ?? []),
+                    ...schema.indexes,
+                ]);
             }
         } else {
             const sql = (orm.em as SqlEntityManager).getConnection();
@@ -99,7 +99,10 @@ export function visualWrite<T>(fn: () => Promise<T>): Promise<T> {
 class VisualStore {
     private readonly scope = new AsyncLocalStorage<Scope>();
     constructor(private orm: MikroORM, private mongo: boolean, private transactions: boolean) {}
-    close() { return this.orm.close(true); }
+    async close() {
+        if (visual === this) visual = null;
+        await this.orm.close(true);
+    }
     supports(name: string) { return names.includes(name); }
     private manager() { return this.scope.getStore()?.em ?? this.orm.em.fork(); }
 
