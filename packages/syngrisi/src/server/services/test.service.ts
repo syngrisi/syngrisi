@@ -38,7 +38,7 @@ export const resolveTestIdsByBaselineSnapshot = async (
     if (!objectId) return [];
     const filter = { baselineId: objectId };
     if (visual && !deps.CheckModel) {
-        const checks = await visual.many(Check, filter);
+        const checks = await visual.many(Check, filter, {}, ['test']);
         const testIds = new Set(checks.filter((check) => check.test != null).map((check) => String(check.test)));
         return Array.from(testIds, (id) => new Types.ObjectId(id));
     }
@@ -69,6 +69,44 @@ const queryTests = async (
 };
 
 const queryTestsDistinct = async (filter: FilterQuery<TestDocument>, options: PaginateOptions) => {
+    if (visual) {
+        const field = options.field || '';
+        const hasField = Boolean(Test.schema.path(field));
+        const rows = await visual.many(Test, filter || {}, {}, [hasField ? field : '_id']);
+        const values = new Map<string, unknown>();
+        for (const row of rows) {
+            const value = hasField ? row.get(field) : null;
+            values.set(JSON.stringify(value ?? null), value ?? null);
+        }
+
+        const direction = (options.sortBy || '_id:desc').split(',')
+            .find((sort) => sort.startsWith('_id:')) === '_id:asc' ? 1 : -1;
+        const sortKey = (value: unknown) => {
+            if (!Array.isArray(value)) return JSON.stringify(value);
+            // MongoDB sorts arrays by the smallest or largest member.
+            const keys = value.map((member) => JSON.stringify(member)).sort();
+            return (direction === 1 ? keys[0] : keys.at(-1)) ?? '';
+        };
+        const groups = [...values.values()].sort((left, right) => {
+            if (left === null) return -direction;
+            if (right === null) return direction;
+            const a = sortKey(left);
+            const b = sortKey(right);
+            return direction * (a < b ? -1 : a > b ? 1 : 0);
+        });
+        const requestedLimit = parseInt(String(options.limit), 10);
+        const limit = requestedLimit === 0 ? Number.MAX_SAFE_INTEGER : requestedLimit > 0 ? requestedLimit : 10;
+        const page = Math.max(1, parseInt(String(options.page), 10) || 1);
+        const skip = (page - 1) * limit;
+        return {
+            results: groups.slice(skip, skip + limit).filter(Boolean).map((name) => ({ name })),
+            page,
+            limit,
+            totalPages: Math.ceil(groups.length / limit),
+            totalResults: groups.length,
+            timestamp: Date.now(),
+        };
+    }
     const tests = await Test.paginateDistinct({filter: filter ? JSON.stringify(filter) : null}, options);
     return tests;
 };

@@ -45,6 +45,9 @@ import { executeAuthHook } from '../../plugins';
 import { ensureGuestUserExists } from '@lib/startup/createBasicUsers';
 import { adminDataJobService } from '@services/admin-data-job.service';
 
+// A stable identity keeps local approvals attributable after reopening the file.
+const localGuest = () => User.hydrate({ ...transientGuestUser, _id: '000000000000000000000001' });
+
 const transientGuestUser = {
     username: 'Guest',
     role: 'user',
@@ -102,7 +105,7 @@ const handleBasicAuth = async (req: ExtRequest, retryCount = 0): Promise<AuthOut
         return { type: 'success', status: 200 };
     }
     if (!authEnabled) {
-        const guest = await User.findOne({ username: 'Guest' });
+        const guest = env.SYNGRISI_LOCAL_DIR ? localGuest() : await User.findOne({ username: 'Guest' });
 
         // Retry logic for Guest user lookup during startup (MongoDB indexing race condition)
         if (!guest) {
@@ -206,7 +209,7 @@ const handleAPIAuth = async (rawApiKey: unknown, retryCount = 0): Promise<AuthOu
     };
     const AppSettings = appSettings;
     if (!(await AppSettings.isAuthEnabled())) {
-        const guest = await User.findOne({ username: 'Guest' });
+        const guest = env.SYNGRISI_LOCAL_DIR ? localGuest() : await User.findOne({ username: 'Guest' });
 
         if (!guest) {
             if (await adminDataJobService.hasActiveDatabaseRestoreJob()) {

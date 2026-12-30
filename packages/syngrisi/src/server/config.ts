@@ -1,3 +1,5 @@
+import { localDir } from './lib/localMode';
+import path from 'node:path';
 import fs from 'fs';
 import dotenv from 'dotenv';
 import { version, gitHead } from '@root/package.json';
@@ -22,7 +24,7 @@ const getCommitHash = (): string => {
     }
 };
 const customDevicesPath = './server/data/custom_devices.json';
-const logsFolder = './logs';
+const logsFolder = localDir ? path.join(localDir, 'logs') : './logs';
 dotenv.config();
 
 // N-2 compatibility: SDKs from 2 minor versions back are supported
@@ -44,10 +46,10 @@ export const config = {
         }
         return devices;
     },
-    defaultImagesPath: env.SYNGRISI_IMAGES_PATH,
+    defaultImagesPath: localDir ? path.join(localDir, 'images') + path.sep : env.SYNGRISI_IMAGES_PATH,
     domSnapshotsPath: env.SYNGRISI_DOM_SNAPSHOTS_PATH || env.SYNGRISI_IMAGES_PATH,
     connectionString: env.SYNGRISI_DB_URI || 'mongodb://127.0.0.1:27017/SyngrisiDb',
-    host: env.SYNGRISI_HOSTNAME,
+    host: localDir ? '127.0.0.1' : env.SYNGRISI_HOSTNAME,
     port: env.SYNGRISI_APP_PORT || 3000,
     backupsFolder: './backups',
     enableHttpLogger: env.SYNGRISI_HTTP_LOG,
@@ -62,7 +64,7 @@ export const config = {
     adminDataUploadMaxSize: env.SYNGRISI_ADMIN_DATA_UPLOAD_MAX_SIZE_MB * 1024 * 1024,
     testMode: env.SYNGRISI_TEST_MODE,
     jsonLimit: '50mb',
-    tmpDir: env.SYNGRISI_TMP_DIR,
+    tmpDir: localDir ? path.join(localDir, 'tmp') : env.SYNGRISI_TMP_DIR,
     helmet: {
         crossOriginEmbedderPolicy: false,
         crossOriginResourcePolicy: false,
@@ -106,11 +108,11 @@ if (!fs.existsSync(config.defaultImagesPath)) {
     fs.mkdirSync(config.defaultImagesPath, { recursive: true });
 }
 
-if (config.domSnapshotsPath !== config.defaultImagesPath && !fs.existsSync(config.domSnapshotsPath)) {
+if (!localDir && config.domSnapshotsPath !== config.defaultImagesPath && !fs.existsSync(config.domSnapshotsPath)) {
     fs.mkdirSync(config.domSnapshotsPath, { recursive: true });
 }
 
-if (!fs.existsSync(config.adminDataJobsPath)) {
+if (!localDir && !fs.existsSync(config.adminDataJobsPath)) {
     fs.mkdirSync(config.adminDataJobsPath, { recursive: true });
 }
 

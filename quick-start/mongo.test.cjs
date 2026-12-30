@@ -4,45 +4,63 @@ const { createHash, randomUUID } = require('node:crypto')
 const { once } = require('node:events')
 const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
-const { join } = require('node:path')
+const { isAbsolute, join } = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
 const { test } = require('node:test')
-const { MongoMemoryServer } = require('mongodb-memory-server-core')
 const { chromium } = require('playwright')
 const { PlaywrightDriver } = require('@syngrisi/playwright-sdk')
 const { startSdkAdapter } = require('./sdk.cjs')
 
-async function startMongoServer(root, cleanup) {
-    const dbPath = join(root, 'mongo')
-    const imagePath = join(root, 'images')
-    mkdirSync(dbPath)
-    mkdirSync(imagePath)
-    const db = await MongoMemoryServer.create({ instance: { ip: '127.0.0.1', dbPath } })
-    cleanup.unshift(() => db.stop())
+const storage = process.env.SY_TEST_STORAGE ?? 'mongoose'
+const serverEntry = process.env.SY_TEST_SERVER_ENTRY
 
-    // The server CLI accepts a port but no bind address. Keep this fixture on loopback.
-    const preload = join(root, 'loopback.cjs')
-    writeFileSync(preload, `
-        const { Server } = require('node:net')
-        const listen = Server.prototype.listen
-        Server.prototype.listen = function (port, ...args) {
-            if (String(port) !== process.env.SYNGRISI_APP_PORT) return listen.call(this, port, ...args)
-            this.once('listening', () => process.send(this.address().port))
-            return listen.call(this, 0, '127.0.0.1', ...args)
-        }
-    `)
+async function startServer(root, cleanup) {
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('SYNGRISI_')))
-    const server = fork(require.resolve('@syngrisi/syngrisi'), [], {
-        cwd: root,
-        env: {
-            ...env,
+    env.SYNGRISI_APP_PORT = '3000'
+    if (storage === 'local') {
+        env.SYNGRISI_LOCAL_DIR = join(root, 'local-server')
+    } else {
+        const { MongoMemoryServer } = require('mongodb-memory-server-core')
+        const dbPath = join(root, 'mongo')
+        const imagePath = join(root, 'images')
+        mkdirSync(dbPath)
+        mkdirSync(imagePath)
+        const db = await MongoMemoryServer.create({ instance: { ip: '127.0.0.1', dbPath } })
+        cleanup.unshift(() => db.stop())
+        Object.assign(env, {
             SYNGRISI_DB_URI: db.getUri('quick-start'),
             SYNGRISI_AUTH: 'false',
             SYNGRISI_IMAGES_PATH: imagePath + '/',
-            SYNGRISI_APP_PORT: '3000',
             SYNGRISI_DISABLE_FIRST_RUN: 'true',
             SYNGRISI_AI_TRIAGE_ENABLED: 'false',
-        },
+        })
+        if (storage === 'mikro-mongo') {
+            env.SYNGRISI_TEST_MODE = 'true'
+            env.SYNGRISI_VISUAL_DRIVER = storage
+        }
+    }
+
+    // Allocate a free port on loopback while checking that local mode already binds there.
+    const preload = join(root, 'loopback.cjs')
+    writeFileSync(preload, `
+        const { Server, Socket } = require('node:net')
+        const local = Boolean(process.env.SYNGRISI_LOCAL_DIR)
+        if (local) {
+            Socket.prototype.connect = function () {
+                throw Error('Local mode attempted an outbound connection')
+            }
+        }
+        const listen = Server.prototype.listen
+        Server.prototype.listen = function (port, ...args) {
+            if (String(port) !== process.env.SYNGRISI_APP_PORT) return listen.call(this, port, ...args)
+            if (local && args[0] !== '127.0.0.1') throw Error('Local mode must bind to loopback')
+            this.once('listening', () => process.send(this.address().port))
+            return local ? listen.call(this, 0, ...args) : listen.call(this, 0, '127.0.0.1', ...args)
+        }
+    `)
+    const server = fork(serverEntry ?? require.resolve('@syngrisi/syngrisi'), [], {
+        cwd: root,
+        env,
         execArgv: ['--require', preload],
         silent: true,
     })
@@ -88,7 +106,9 @@ async function withCheck(page, connection, options, useResult = result => result
     }
 }
 
-test('Ten Quick Start Git baselines can be replayed and accepted on a clean MongoDB server', { timeout: 120_000 }, async t => {
+test(`Ten Quick Start Git baselines can be replayed and accepted on a clean ${storage} server`, { timeout: 120_000 }, async t => {
+    assert.ok(['local', 'mikro-mongo', 'mongoose'].includes(storage), `Unsupported SY_TEST_STORAGE: ${storage}`)
+    if (serverEntry !== undefined) assert.ok(isAbsolute(serverEntry), 'SY_TEST_SERVER_ENTRY must be an absolute path')
     const root = mkdtempSync(join(tmpdir(), 'syngrisi-handoff-'))
     const cleanup = [() => rmSync(root, { recursive: true, force: true })]
     t.after(async () => {
@@ -158,15 +178,15 @@ test('Ten Quick Start Git baselines can be replayed and accepted on a clean Mong
 
     const local = await startSdkAdapter({ root: clone })
     cleanup.unshift(() => local.close())
-    const mongo = await startMongoServer(root, cleanup)
+    const server = await startServer(root, cleanup)
     const migrate = (...args) => {
         const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('SYNGRISI_')))
-        const output = execFileSync(process.execPath, [join(__dirname, 'syngrisi'), 'migrate', '--url', mongo.url, ...args],
+        const output = execFileSync(process.execPath, [join(__dirname, 'syngrisi'), 'migrate', '--url', server.url, ...args],
             { cwd: clone, env, encoding: 'utf8', stdio: 'pipe' })
         return JSON.parse(output).rows
     }
     const countChecks = async () => {
-        const response = await fetch(new URL('v1/checks?limit=1', mongo.url))
+        const response = await fetch(new URL('v1/checks?limit=1', server.url))
         assert.equal(response.status, 200)
         return (await response.json()).totalResults
     }
@@ -205,11 +225,11 @@ test('Ten Quick Start Git baselines can be replayed and accepted on a clean Mong
     assert.equal(new Set(imported.values()).size, samples.length)
     for (const sample of samples) {
         assert.deepEqual((await withCheck(page, local, sample)).status, ['passed'], sample.name)
-        const result = await withCheck(page, mongo, sample)
+        const result = await withCheck(page, server, sample)
         assert.deepEqual([result.status].flat(), ['passed'], sample.name)
         assert.equal(result.baselineId, imported.get(sample.name), sample.name)
     }
-    t.diagnostic(`${samples.length}/${samples.length} baselines passed after a Git clone, local restart and MongoDB replay`)
+    t.diagnostic(`${samples.length}/${samples.length} baselines passed after a Git clone, Quick Start restart and ${storage} replay`)
 
     const [options] = samples
     const variants = [
@@ -222,10 +242,10 @@ test('Ten Quick Start Git baselines can be replayed and accepted on a clean Mong
         }).map(([field, value]) => [field, { ...options, identity: { ...options.identity, [field]: value } }, 'new']),
     ]
     for (const [label, input, status] of variants) {
-        for (const [target, connection] of [['Quick Start', local], ['MongoDB', mongo]]) {
+        for (const [target, connection] of [['Quick Start', local], [storage, server]]) {
             const result = await withCheck(page, connection, input)
             assert.deepEqual([result.status].flat(), [status], `${target}: ${label}`)
-            if (target === 'MongoDB' && status !== 'new') assert.equal(result.baselineId, imported.get(input.name), label)
+            if (connection === server && status !== 'new') assert.equal(result.baselineId, imported.get(input.name), label)
         }
         t.diagnostic(`${label}: ${status} on both targets`)
     }

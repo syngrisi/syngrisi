@@ -226,7 +226,9 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
 
         log.error(`${session ? 'transaction aborted' : 'operation failed'}, cleaning up files... error: ${errMsg(e)}`, logOpts);
 
-        await cleanupOrphanFiles(actualSnapshot, diffSnapshot, logOpts);
+        // The visual store owns rollback for newly written files. Standalone Mongo
+        // may already have committed their metadata and still needs the PNGs.
+        if (!visual) await cleanupOrphanFiles(actualSnapshot, diffSnapshot, logOpts);
 
         // Throw error instead of creating failed check - maintain data consistency
         throw new ApiError(

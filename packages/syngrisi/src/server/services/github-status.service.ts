@@ -1,3 +1,4 @@
+import { localDir } from '../lib/localMode';
 import { Test } from '@models';
 import { RunDocument } from '@models/Run.model';
 import { env } from '@env';
@@ -46,7 +47,7 @@ const aggregateRunState = (statuses: (string | undefined)[]): { state: GithubSta
  * Errors are logged, never thrown - mirrors webhook.service's error posture.
  */
 const notifyRunStatus = async (run: RunDocument): Promise<void> => {
-    if (!isConfigured() || !run.commit) {
+    if (localDir || !isConfigured() || !run.commit) {
         return;
     }
 

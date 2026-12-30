@@ -1,8 +1,11 @@
+import { queueSmoke } from './queue-smoke.mjs'
+import { cleanupSmoke } from './cleanup-smoke.mjs'
+import { reviewFailedCheck } from './browser-smoke.mjs'
 import assert from 'node:assert/strict'
-import { fork } from 'node:child_process'
+import { fork, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, renameSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -11,7 +14,7 @@ import { MongoClient } from 'mongodb'
 import { MongoMemoryServer, MongoMemoryReplSet } from 'mongodb-memory-server-core'
 
 const entry = resolve(process.argv[2] ?? fileURLToPath(new URL('../packages/syngrisi/dist/server/server.js', import.meta.url)))
-const drivers = ['mongoose', 'mikro-mongo', 'mikro-sqlite']
+const drivers = ['mongoose', 'mikro-mongo', 'mikro-sqlite', 'local']
 const requestedDriver = process.argv[3]
 assert.ok(!requestedDriver || drivers.includes(requestedDriver), 'Unknown visual driver: ' + requestedDriver)
 
@@ -36,7 +39,7 @@ function form(fields) {
     return body
 }
 
-async function cycle(api, rollbackFile) {
+async function cycle(api, rollbackFile, origin) {
     const start = () => api('client/startSession', 200, {
         method: 'POST',
         body: form({
@@ -67,6 +70,7 @@ async function cycle(api, rollbackFile) {
     const initial = await check(black, true)
     assert.equal(initial.status, 'new')
     assert.match(initial.actualSnapshotId, /^[a-f0-9]{24}$/)
+    await queueSmoke(api, { session, initial })
     if (rollbackFile) {
         const { DatabaseSync } = await import('node:sqlite')
         const sqlite = new DatabaseSync(rollbackFile)
@@ -151,6 +155,18 @@ async function cycle(api, rollbackFile) {
         return { status: row.status, failReasons: row.failReasons, accepted: row.isCurrentlyAccepted }
     })
 
+    const context = { session, initial, same, different }
+    await queueSmoke(api, context)
+    if (process.env.VISUAL_SMOKE_BROWSER === '1') {
+        await reviewFailedCheck({ origin, checkName, checkId: different._id, actualSnapshotId: different.actualSnapshotId })
+        const saved = await list('baselines', { name: checkName, branch, markedAs: 'accepted' }, 2)
+        assert.ok(saved.some(row => row.snapshootId === different.actualSnapshotId))
+        const [approved] = await list('checks', { _id: different._id }, 1)
+        assert.equal(approved.markedAs, 'accepted')
+        assert.equal(approved.baselineId, different.actualSnapshotId)
+        console.log('Browser review and PNG pixels OK')
+    }
+
     // Repeated approval must keep one baseline per identity and snapshot.
     for (let attempt = 0; attempt < 2; attempt++) {
         const approved = await api('checks/' + different._id + '/accept', 200, {
@@ -176,7 +192,7 @@ async function cycle(api, rollbackFile) {
     assert.equal(rechecked.status, 'passed')
     assert.equal(rechecked.baselineId, different.actualSnapshotId)
     await api('client/stopSession/' + next._id, 200, { method: 'POST', body: form({}) })
-    return { keys: [session, initial, accepted, same, different, stopped, test, baseline, ...checks]
+    return { context, keys: [session, initial, accepted, same, different, stopped, test, baseline, ...checks]
         .map(item => Object.keys(item).sort()), statuses, mismatch, stopResponse: stopped.status, test: test.status, baseline: baseline.markedAs }
 }
 
@@ -192,6 +208,7 @@ async function verifySqlite(file, uri) {
         sqlite.close()
     }
 
+    if (!uri) return
     const mongo = new MongoClient(uri)
     try {
         await mongo.connect()
@@ -203,15 +220,19 @@ async function verifySqlite(file, uri) {
     }
 }
 
-async function exercise(driver, root, preload, uri, reopen = false) {
+async function exercise(driver, root, preload, uri, reopen = null) {
+    const local = driver === 'local'
     const sqliteFile = join(root, 'visual.sqlite')
+    const sqlite = local || driver === 'mikro-sqlite'
     const child = fork(entry, [], {
         cwd: root, silent: true, execArgv: ['--require', preload],
         env: {
-            PATH: process.env.PATH, SYNGRISI_DB_URI: uri,
-            SYNGRISI_APP_PORT: '3000', SYNGRISI_IMAGES_PATH: join(root, 'images') + '/',
-            SYNGRISI_AUTH: 'false', SYNGRISI_TEST_MODE: 'true', SYNGRISI_AI_TRIAGE_ENABLED: 'false',
-            SYNGRISI_VISUAL_DRIVER: driver, SYNGRISI_VISUAL_SQLITE_FILE: sqliteFile,
+            PATH: process.env.PATH, SYNGRISI_APP_PORT: '3000',
+            ...(local ? { SYNGRISI_LOCAL_DIR: root } : {
+                SYNGRISI_DB_URI: uri, SYNGRISI_IMAGES_PATH: join(root, 'images') + '/',
+                SYNGRISI_AUTH: 'false', SYNGRISI_TEST_MODE: 'true', SYNGRISI_AI_TRIAGE_ENABLED: 'false',
+                SYNGRISI_VISUAL_DRIVER: driver, SYNGRISI_VISUAL_SQLITE_FILE: sqliteFile,
+            }),
         },
     })
     let output = ''
@@ -233,16 +254,50 @@ async function exercise(driver, root, preload, uri, reopen = false) {
             assert.equal(response.status, status, path + ' HTTP ' + response.status + ': ' + body)
             return status >= 400 ? body : JSON.parse(body)
         }
+        if (local) {
+            await api('admin/data', 501)
+            await api('settings/public', 200)
+            await api('users/current', 200)
+            await api('webhooks', 501)
+            await api('checks?share=unsupported', 501)
+            await api('app/info', 403, { headers: { Origin: 'https://example.invalid' } })
+        }
         if (reopen) {
             const baselines = await api('baselines?sortBy=createdDate:desc', 200)
             assert.equal(baselines.totalResults, 2)
             const checks = await api('checks?sortBy=_id:desc', 200)
             assert.equal(checks.totalResults, 4)
             assert.equal(checks.results[0].baselineId, baselines.results[0].snapshootId)
+            assert.equal(baselines.results[0].snapshootId, reopen.different.actualSnapshotId)
+            const reopenedTest = await api('tests?' + new URLSearchParams({
+                filter: JSON.stringify({ _id: reopen.session._id }), populate: 'checks',
+            }), 200)
+            assert.deepEqual(reopenedTest.results[0].checks.map(row => row._id),
+                [reopen.initial._id, reopen.same._id, reopen.different._id])
+            for (const [check, png] of [[reopen.initial, black], [reopen.different, white]]) {
+                const response = await fetch('http://127.0.0.1:' + port + '/snapshoots/' + check.currentSnapshot.filename,
+                    { signal: AbortSignal.timeout(5000) })
+                assert.equal(response.status, 200)
+                assert.deepEqual(Buffer.from(await response.arrayBuffer()), png)
+            }
+            if (reopen.readOnly) return
+            await cleanupSmoke(api, { ...reopen, driver, imagesPath: join(root, 'images'), sqliteFile: sqlite ? sqliteFile : undefined })
+            if (local) {
+                // Independent SDK clients can start the same run concurrently.
+                const sessions = await Promise.all(Array.from({ length: 4 }, (_, index) =>
+                    api('client/startSession', 200, { method: 'POST', body: form({
+                        name: 'Parallel ' + index, app, suite, branch, viewport, browser, browserVersion,
+                        browserFullVersion, os, run: 'Parallel', runident: 'local-parallel',
+                    }) })))
+                assert.equal(new Set(sessions.map(item => item.run)).size, 1)
+                assert.equal(new Set(sessions.map(item => item._id)).size, 4)
+                const filter = new URLSearchParams({ filter: JSON.stringify({ run: sessions[0].run }) })
+                assert.equal((await api('tests?' + filter, 200)).totalResults, 4)
+            }
             return
         }
-        const result = await cycle(api, driver === 'mikro-sqlite' ? sqliteFile : null)
-        if (driver === 'mikro-sqlite') await verifySqlite(sqliteFile, uri)
+        const result = await cycle(api, sqlite ? sqliteFile : null, 'http://127.0.0.1:' + port)
+        if (sqlite) await verifySqlite(sqliteFile, uri)
         return result
     } catch (error) {
         throw new Error(driver + ' visual cycle failed\n' + output, { cause: error })
@@ -258,23 +313,61 @@ const preload = join(root, 'loopback.cjs')
 let db
 try {
     writeFileSync(preload, `
-        const { Server } = require('node:net')
+        const { Server, Socket } = require('node:net')
+        if (process.env.SYNGRISI_LOCAL_DIR) {
+            Socket.prototype.connect = function () {
+                throw Error('Local mode attempted an outbound connection')
+            }
+        }
         const listen = Server.prototype.listen
         Server.prototype.listen = function (port, ...args) {
             if (String(port) !== process.env.SYNGRISI_APP_PORT) return listen.call(this, port, ...args)
+            if (process.env.SYNGRISI_LOCAL_DIR && args.shift() !== '127.0.0.1') throw Error('Expected loopback')
             this.once('listening', () => process.send(this.address().port))
             return listen.call(this, 0, '127.0.0.1', ...args)
         }
     `)
-    db = process.env.VISUAL_SMOKE_REPLICA === '1'
+    if (requestedDriver !== 'local') db = process.env.VISUAL_SMOKE_REPLICA === '1'
         ? await MongoMemoryReplSet.create({ replSet: { count: 1, ip: '127.0.0.1' } })
         : await MongoMemoryServer.create({ instance: { ip: '127.0.0.1' } })
     let reference
     for (const driver of requestedDriver ? [requestedDriver] : drivers) {
         const dir = join(root, driver)
         mkdirSync(dir)
-        const result = await exercise(driver, dir, preload, db.getUri('VisualCycleTest_' + driver))
-        await exercise(driver, dir, preload, db.getUri('VisualCycleTest_' + driver), true)
+        if (driver === 'local') {
+            for (const [key, value, message] of [
+                ['SYNGRISI_AUTH', 'true', 'single-user guest access'],
+                ['SYNGRISI_DB_URI', 'mongodb://127.0.0.1:1/Unused', 'cannot be combined'],
+                ['SYNGRISI_VISUAL_DRIVER', 'mongoose', 'cannot be combined'],
+            ]) {
+                const invalid = spawnSync(process.execPath, ['--require', preload, entry], {
+                    cwd: dir, timeout: 10000, encoding: 'utf8',
+                    env: { PATH: process.env.PATH, SYNGRISI_LOCAL_DIR: dir, [key]: value },
+                })
+                assert.equal(invalid.status, 1, 'Expected startup refusal for ' + key)
+                assert.ok((invalid.stdout + invalid.stderr).includes(message), key + ' refused for unexpected reason')
+            }
+        }
+        const uri = driver === 'local' ? undefined : db.getUri('VisualCycleTest_' + driver)
+        const { context, ...result } = await exercise(driver, dir, preload, uri)
+        if (driver === 'mikro-mongo') {
+            await exercise('mongoose', dir, preload, uri, { ...context, readOnly: true })
+            console.log('Mongoose readback of MikroORM references and PNG bytes OK')
+        }
+        if (driver === 'local') {
+            // The server is stopped. Move the source out of reach so stale paths cannot pass.
+            const restored = join(root, 'restored')
+            cpSync(dir, restored, { recursive: true })
+            const original = join(root, 'offline')
+            renameSync(dir, original)
+            try {
+                await exercise(driver, restored, preload, uri, { ...context, readOnly: true })
+            } finally {
+                renameSync(original, dir)
+            }
+            console.log('Offline directory restore with original folder unavailable OK')
+        }
+        await exercise(driver, dir, preload, uri, context)
         reference ??= result
         assert.deepEqual(result, reference, driver + ' diverged from the Mongoose visual cycle')
         console.log(driver, 'visual cycle OK', result.statuses.map(row => row.status[0]).join(', '))

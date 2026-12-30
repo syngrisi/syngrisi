@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { join } from 'node:path';
+import { localDir } from './lib/localMode';
 import app from './app';
 import v8 from 'v8';
 import { config } from '@config';
@@ -21,31 +23,37 @@ import { adminDataJobService } from './services';
 
 const logMeta = { scope: 'entrypoint' };
 
-log.info('Connect to database', logMeta);
-
-connectDB().then(async () => {
+async function start() {
+    if (localDir) {
+        mongoose.set('bufferCommands', false);
+    } else {
+        log.info('Connect to database', logMeta);
+        await connectDB();
+    }
     log.debug('run init jobs', logMeta);
     const settings = await openSettings({
-        driver: env.SYNGRISI_SETTINGS_DRIVER,
+        driver: localDir ? 'mikro-sqlite' : env.SYNGRISI_SETTINGS_DRIVER,
         mongoUri: config.connectionString,
         dbName: mongoose.connection.name,
-        sqliteFile: env.SYNGRISI_SETTINGS_SQLITE_FILE,
-        testMode: env.SYNGRISI_TEST_MODE,
+        sqliteFile: localDir ? join(localDir, 'settings.sqlite') : env.SYNGRISI_SETTINGS_SQLITE_FILE,
+        testMode: Boolean(localDir) || env.SYNGRISI_TEST_MODE,
     });
     await appSettings.init(settings.store);
-    await runMigrations();
+    if (!localDir) await runMigrations();
     await openVisual(config.connectionString);
     createTempDir();
-    await createBasicUsers();
+    if (!localDir) await createBasicUsers();
     await createInitialSettings();
-    if (config.testMode) await createTestsUsers();
-    await adminDataJobService.initialize();
+    if (localDir) {
+        if (await appSettings.isAuthEnabled()) throw Error('Local SQLite mode requires guest access');
+    } else {
+        if (config.testMode) await createTestsUsers();
+        await adminDataJobService.initialize();
+        log.info('Initializing plugin system', logMeta);
+        await initPlugins();
+    }
 
-    // Initialize plugin system
-    log.info('Initializing plugin system', logMeta);
-    await initPlugins();
-
-    const server = app.listen(config.port, () => {
+    const onListening = () => {
         log.info(
             colors.green(`Syngrisi version: ${colors.blue((config.version))} started at http://${config.host}:${config.port}`),
             logMeta
@@ -53,6 +61,7 @@ connectDB().then(async () => {
         log.info(
             colors.whiteBright('Press <Ctrl+C> to exit'), logMeta
         );
+        if (localDir) return;
         // Skip schedulers in test mode unless explicitly enabled
         if (!config.testMode || env.SYNGRISI_ENABLE_SCHEDULERS_IN_TEST_MODE) {
             autoCleanupSchedulers.checks.start();
@@ -65,13 +74,13 @@ connectDB().then(async () => {
         triageScheduler.start();
         // Change-similarity scheduler self-gates on the SYNGRISI_CHANGE_SIM env flag.
         changeSigScheduler.start();
-    });
-
+    };
+    const server = localDir ? app.listen(config.port, '127.0.0.1', onListening) : app.listen(config.port, onListening);
 
     // exit events
     const onCloseSignal = () => {
         log.info('sigint received, shutting down');
-        if (!config.testMode || env.SYNGRISI_ENABLE_SCHEDULERS_IN_TEST_MODE) {
+        if (!localDir && (!config.testMode || env.SYNGRISI_ENABLE_SCHEDULERS_IN_TEST_MODE)) {
             autoCleanupSchedulers.checks.stop();
             autoCleanupSchedulers.logs.stop();
             autoCleanupSchedulers.baselines.stop();
@@ -94,7 +103,9 @@ connectDB().then(async () => {
 
     process.on('SIGINT', onCloseSignal);
     process.on('SIGTERM', onCloseSignal);
-}).catch(err => {
+}
+
+start().catch(err => {
     log.error(`Server startup failed: ${errMsg(err)} `);
     process.exit(1);
 });

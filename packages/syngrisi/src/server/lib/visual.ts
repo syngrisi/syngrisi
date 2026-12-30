@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { isAbsolute } from 'node:path';
+import { localDir } from './localMode';
+import { isAbsolute, join } from 'node:path';
 import mongoose, { type Model } from 'mongoose';
 import type { EntityManager, MikroORM } from '@mikro-orm/core';
 import type { MongoEntityManager } from '@mikro-orm/mongodb';
@@ -13,14 +14,14 @@ const names = ['VRSApp', 'VRSSuite', 'VRSRun', 'VRSTest', 'VRSSnapshot', 'VRSChe
 type Fields = Record<string, unknown>;
 type Sort = Record<string, 1 | -1>;
 type Effect = () => unknown;
-type Scope = { em: EntityManager; effects: Effect[] };
+type Scope = { em: EntityManager; effects: Effect[]; rollback: Effect[] };
 export let visual: VisualStore | null = null;
 
 export async function openVisual(uri: string) {
-    if (env.SYNGRISI_VISUAL_DRIVER === 'mongoose') return;
-    if (!env.SYNGRISI_TEST_MODE) throw Error('Visual ORM drivers require test mode');
+    if (!localDir && env.SYNGRISI_VISUAL_DRIVER === 'mongoose') return;
+    if (!localDir && !env.SYNGRISI_TEST_MODE) throw Error('Visual ORM drivers require test mode');
     const mongo = env.SYNGRISI_VISUAL_DRIVER === 'mikro-mongo';
-    const file = env.SYNGRISI_VISUAL_SQLITE_FILE;
+    const file = localDir ? join(localDir, 'visual.sqlite') : env.SYNGRISI_VISUAL_SQLITE_FILE;
     if (!mongo && !isAbsolute(file)) throw Error('Expected an absolute SYNGRISI_VISUAL_SQLITE_FILE');
     const { EntitySchema, MikroORM } = await import('@mikro-orm/core');
     const entities = names.map(name => {
@@ -94,11 +95,22 @@ class VisualStore {
     async write<T>(fn: () => Promise<T>): Promise<T> {
         if (this.scope.getStore()) return fn();
         const effects: Effect[] = [];
-        const run = (em: EntityManager) => this.scope.run({ em, effects }, fn);
+        const rollback: Effect[] = [];
+        const run = (em: EntityManager) => this.scope.run({ em, effects, rollback }, fn);
         const em = this.orm.em.fork();
-        const result = this.transactions ? await em.transactional(run) : await run(em);
+        let result: T;
+        try {
+            result = this.transactions ? await em.transactional(run) : await run(em);
+        } catch (error) {
+            if (this.transactions) await Promise.allSettled(rollback.map(async cleanup => cleanup()));
+            throw error;
+        }
         for (const effect of effects) await effect();
         return result;
+    }
+
+    afterRollback(fn: Effect) {
+        this.scope.getStore()?.rollback.push(fn);
     }
 
     afterCommit(fn: Effect) {
@@ -107,17 +119,71 @@ class VisualStore {
         else return fn();
     }
 
-    private async read<T>(model: Model<T>, filter: Fields, sort: Sort, limit?: number, offset = 0) {
+    // Mongo scalar matches an array element and negative selectors include
+    // absent fields. SQLite needs explicit membership and NULL handling.
+    private async sqliteFilter<T>(model: Model<T>, where: Fields) {
+        const { raw } = await import('@mikro-orm/sql');
+        const convert = (filter: Fields): Fields => {
+            const result: Fields = {};
+            const extra: Fields[] = [];
+            for (const [key, value] of Object.entries(filter)) {
+                if ((key === '$or' || key === '$and') && Array.isArray(value)) {
+                    result[key] = value.map(convert);
+                    continue;
+                }
+                const op = (value && typeof value === 'object' ? value : {}) as Fields;
+                if (typeof op.$regex === 'string') {
+                    // Quick filters send plain search strings with optional anchors.
+                    // Keep the pattern bound as data, including literal SQL wildcards.
+                    const pattern = op.$regex;
+                    const start = pattern.startsWith('^');
+                    const end = pattern.endsWith('$') && !pattern.endsWith('\\$');
+                    const body = pattern.slice(start ? 1 : 0, end ? -1 : undefined);
+                    const literal = /\\([.*+?^$\{\}()|[\]\\])/g;
+                    if (model.schema.path(key)?.instance !== 'String' || !/^\w+$/.test(key) ||
+                        /[.*+?(){}[\]\\|^$]/.test(body.replace(literal, '')) ||
+                        (op.$options && !['i', 'im', 'mi', 'm'].includes(String(op.$options)))) {
+                        throw Error('Unsupported local search pattern');
+                    }
+                    const text = body.replace(literal, '$1');
+                    const insensitive = String(op.$options).includes('i');
+                    const column = insensitive ? 'lower("' + key + '")' : '"' + key + '"';
+                    const needle = insensitive ? text.toLowerCase() : text;
+                    const expression = start && end ? column + ' = ?'
+                        : end ? 'substr(' + column + ', -length(?)) = ?'
+                            : 'instr(' + column + ', ?) ' + (start ? '= 1' : '> 0');
+                    extra.push({ [raw('(' + expression + ')', end && !start ? [needle, needle] : [needle])]: 1 });
+                } else if (key === 'status' && model.modelName === 'VRSCheck') {
+                    const values = op.$in ?? op.$nin ?? [op.$ne ?? op.$eq ?? value];
+                    if (!Array.isArray(values) || !values.every(v => typeof v === 'string')) {
+                        throw Error('Unsupported check status filter');
+                    }
+                    const exists = raw('exists (select 1 from json_each(status) where value in (' +
+                        values.map(() => '?').join(',') + '))', values);
+                    extra.push({ [exists]: ('$ne' in op || '$nin' in op) ? 0 : 1 });
+                } else if (('$ne' in op && op.$ne !== null) || ('$nin' in op && Array.isArray(op.$nin) && !op.$nin.includes(null))) {
+                    extra.push({ $or: [{ [key]: value }, { [key]: null }] });
+                } else {
+                    result[key] = value;
+                }
+            }
+            return extra.length ? { $and: [...(Object.keys(result).length ? [result] : []), ...extra] } : result;
+        };
+        return convert(JSON.parse(JSON.stringify(where)));
+    }
+
+    private async read<T>(model: Model<T>, filter: Fields, sort: Sort, limit?: number, offset = 0, fields?: string[]) {
         const em = this.manager();
         const query = model.find();
-        const where = query.cast(model, filter);
+        const where = query.cast(model, { ...filter });
         if (this.mongo) {
             const collection = (em as MongoEntityManager).getCollection(model.modelName);
             const cursor = collection.find(where, { session: em.getTransactionContext(), sort, skip: offset, limit });
+            if (fields) cursor.project(Object.fromEntries(fields.map(field => [field, 1])));
             return (await cursor.toArray()).map(row => model.hydrate(row));
         }
-        const rows = await em.find(em.getMetadata().getByClassName(model.modelName).class, JSON.parse(JSON.stringify(where)), {
-            orderBy: sort, limit: limit || undefined, offset, disableIdentityMap: true,
+        const rows = await em.find(em.getMetadata().getByClassName(model.modelName).class, await this.sqliteFilter(model, where), {
+            orderBy: sort, fields, limit: limit || undefined, offset, disableIdentityMap: true,
         });
         // SQL columns for missing optional fields are NULL. Legacy JSON omits them.
         return rows.map(row => model.hydrate(Object.fromEntries(
@@ -129,8 +195,8 @@ class VisualStore {
         return (await this.read(model, filter, sort, 1))[0] ?? null;
     }
 
-    many<T>(model: Model<T>, filter: Fields, sort: Sort = {}) {
-        return this.read(model, filter, sort);
+    many<T>(model: Model<T>, filter: Fields, sort: Sort = {}, fields?: string[]) {
+        return this.read(model, filter, sort, undefined, 0, fields);
     }
 
     async save<T extends mongoose.Document<unknown>>(doc: T): Promise<T> {
@@ -157,10 +223,12 @@ class VisualStore {
         const em = this.manager();
         if (this.mongo) {
             const _id = model.schema.path('_id').cast(id);
+            const set = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+            const unset = Object.fromEntries(Object.entries(fields).filter(([, value]) => value === undefined).map(([key]) => [key, '']));
             await (em as MongoEntityManager).getCollection(model.modelName)
-                .updateOne({ _id }, { $set: fields }, { session: em.getTransactionContext() });
+                .updateOne({ _id }, { $set: set, $unset: unset }, { session: em.getTransactionContext() });
         } else {
-            await em.nativeUpdate(em.getMetadata().getByClassName(model.modelName).class, { _id: String(id) }, JSON.parse(JSON.stringify(fields)));
+            await em.nativeUpdate(em.getMetadata().getByClassName(model.modelName).class, { _id: String(id) }, JSON.parse(JSON.stringify(fields, (_, value) => value === undefined ? null : value)));
         }
     }
 
@@ -181,6 +249,33 @@ class VisualStore {
             if (model.modelName !== 'VRSTest' || field !== 'checks') throw Error('Unsupported list field');
             await (em as SqlEntityManager).execute(
                 "UPDATE vrstests SET checks=json_insert(COALESCE(checks,'[]'),'$[#]',?) WHERE _id=?",
+                [String(value), String(id)]);
+        }
+    }
+
+    async remove<T>(model: Model<T>, id: unknown) {
+        const em = this.manager();
+        if (this.mongo) {
+            const _id = model.schema.path('_id').cast(id);
+            const row = await (em as MongoEntityManager).getCollection(model.modelName)
+                .findOneAndDelete({ _id }, { session: em.getTransactionContext() });
+            return row ? model.hydrate(row) : null;
+        }
+        const doc = await this.one(model, { _id: id });
+        if (doc) await em.nativeDelete(em.getMetadata().getByClassName(model.modelName).class, { _id: String(id) });
+        return doc;
+    }
+
+    async pull<T>(model: Model<T>, id: unknown, field: 'checks', value: unknown) {
+        if (model.modelName !== 'VRSTest' || field !== 'checks') throw Error('Unsupported list field');
+        const em = this.manager();
+        if (this.mongo) {
+            const _id = model.schema.path('_id').cast(id);
+            await (em as MongoEntityManager).getCollection<{ checks: mongoose.Types.ObjectId[] }>(model.modelName)
+                .updateOne({ _id }, { $pull: { checks: new mongoose.Types.ObjectId(String(value)) } }, { session: em.getTransactionContext() });
+        } else {
+            await (em as SqlEntityManager).execute(
+                'UPDATE vrstests SET checks=(SELECT json_group_array(value) FROM json_each(checks) WHERE value<>?) WHERE _id=?',
                 [String(value), String(id)]);
         }
     }
@@ -221,13 +316,19 @@ class VisualStore {
         const where = model.find().cast(model, filter);
         const totalResults = this.mongo
             ? await (em as MongoEntityManager).getCollection(model.modelName).countDocuments(where, { session: em.getTransactionContext() })
-            : await em.count(em.getMetadata().getByClassName(model.modelName).class, JSON.parse(JSON.stringify(where)));
+            : await em.count(em.getMetadata().getByClassName(model.modelName).class, await this.sqliteFilter(model, where));
         for (const key of options.populate?.split(',') ?? []) {
-            const ref = model.schema.path(key)?.options.ref;
+            const path = model.schema.path(key);
+            const ref = path?.options.ref ?? path?.getEmbeddedSchemaType()?.options.ref;
             if (!this.supports(ref)) continue;
+            const ids = [...new Set(results.flatMap(doc => [doc.get(key)].flat()).filter(Boolean).map(String))];
+            if (!ids.length) continue;
+            const linked = await this.many(mongoose.model<mongoose.Document>(ref), { _id: { $in: ids } });
+            const byId = new Map(linked.map(item => [String(item._id), item]));
             for (const doc of results) {
                 const id = doc.get(key);
-                if (id) doc.set(key, await this.one(mongoose.model<mongoose.Document>(ref), { _id: id }));
+                if (Array.isArray(id)) doc.set(key, id.map(value => byId.get(String(value))).filter(Boolean));
+                else if (id) doc.set(key, byId.get(String(id)) ?? null);
             }
         }
         return { results, page, limit, totalPages: Math.ceil(totalResults / limit), totalResults, timestamp: Date.now() };

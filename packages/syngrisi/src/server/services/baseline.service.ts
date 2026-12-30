@@ -10,7 +10,8 @@ import { IdentType } from '@utils/buildIdentObject';
 import { BaselineDocument } from '../models/Baseline.model';
 import { CreateCheckParamsExtended } from '../../types/Check';
 import { Types } from 'mongoose';
-import { visual } from '../lib/visual';
+import * as snapshotService from './snapshot.service';
+import { visual, visualWrite } from '../lib/visual';
 
 async function findAcceptedBaselineByIdent(ident: IdentType) {
     const identFieldsAccepted = Object.assign(buildIdentObject(ident), { markedAs: 'accepted' });
@@ -177,10 +178,7 @@ export const buildUsageCountMap = (usageRows: BaselineUsageRow[]): BaselineUsage
     }, {} as BaselineUsageMap);
 };
 
-/**
- * Get usage counts for given baseline snapshot ids.
- */
-export const remove = async (id: string, user: { username: string }) => {
+export const remove = (id: string, user: { username: string }) => visualWrite(async () => {
     const logOpts: LogOpts = {
         scope: 'removeBaseline',
         itemType: 'baseline',
@@ -190,12 +188,15 @@ export const remove = async (id: string, user: { username: string }) => {
     };
     log.info(`remove baseline with, id: '${id}', user: '${user.username}'`, logOpts);
 
-    const baseline = await Baseline.findByIdAndDelete(id).exec();
+    const baseline = visual
+        ? await visual.remove(Baseline, id)
+        : await Baseline.findByIdAndDelete(id).exec();
     if (!baseline) {
         throw new ApiError(HttpStatus.NOT_FOUND, `cannot remove baseline with id: '${id}', not found`);
     }
+    if (visual && baseline.snapshootId) await snapshotService.remove(String(baseline.snapshootId));
     return baseline;
-};
+});
 
 export const getUsageCountsBySnapshotIds = async (snapshootIds: Array<Types.ObjectId | string | undefined | null>): Promise<BaselineUsageMap> => {
     const normalizedIds = snapshootIds
@@ -212,6 +213,16 @@ export const getUsageCountsBySnapshotIds = async (snapshootIds: Array<Types.Obje
         .filter((id): id is Types.ObjectId => Boolean(id));
 
     if (!normalizedIds.length) return {};
+
+    if (visual) {
+        const rows = await visual.many(Check, { baselineId: { $in: normalizedIds } }, {}, ['baselineId']);
+        const counts: BaselineUsageMap = {};
+        for (const check of rows) {
+            const id = String(check.baselineId);
+            counts[id] = (counts[id] ?? 0) + 1;
+        }
+        return counts;
+    }
 
     const usageRows = await Check.aggregate(
         [

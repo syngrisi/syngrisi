@@ -1,4 +1,4 @@
-import { visual } from '../lib/visual';
+import { visual, visualWrite } from '../lib/visual';
 import mongoose from 'mongoose';
 import type { QueryFilter as FilterQuery } from 'mongoose';
 import { removeEmptyProperties } from '@utils';
@@ -13,7 +13,17 @@ const get = async (modelName: string, filter: FilterQuery<mongoose.Document>, op
 };
 
 const put = async (modelName: string, id: string, options: { [key: string]: unknown }, user: RequestUser) => {
-    const itemModel = mongoose.model(modelName);
+    const itemModel = mongoose.model<mongoose.Document>(modelName);
+    const store = visual;
+    if (store?.supports(modelName)) {
+        return visualWrite(async () => {
+            const before = await store.one(itemModel, { _id: id });
+            if (!before) throw Error('Cannot find ' + modelName);
+            // The legacy endpoint returns the pre-update document.
+            await store.patch(itemModel, id, options);
+            return before;
+        });
+    }
 
     const logOpts = {
         scope: 'generic.service.put',

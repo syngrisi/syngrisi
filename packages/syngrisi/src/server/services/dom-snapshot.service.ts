@@ -1,3 +1,4 @@
+import { localDir } from '../lib/localMode';
 import fs from 'fs/promises';
 import path from 'path';
 import { Types } from 'mongoose';
@@ -29,6 +30,7 @@ interface CreateDomSnapshotParams {
  * @returns Created DomSnapshot document or null if no content
  */
 export async function createDomSnapshot(params: CreateDomSnapshotParams): Promise<DomSnapshotDocument | null> {
+    if (localDir) return null;
     const { checkId, baselineId, type, content, compressionHeader } = params;
 
     // Prepare content for storage
@@ -134,6 +136,7 @@ export async function getDomSnapshotByCheckId(
     checkId: string,
     type: 'actual' | 'baseline' = 'actual'
 ): Promise<DomSnapshotDocument | null> {
+    if (localDir) return null;
     return DomSnapshot.findOne({
         checkId: new Types.ObjectId(checkId),
         type,
@@ -147,6 +150,7 @@ export async function getDomSnapshotByCheckId(
  * @returns DomSnapshot document or null
  */
 export async function getDomSnapshotByBaselineId(baselineId: string): Promise<DomSnapshotDocument | null> {
+    if (localDir) return null;
     return DomSnapshot.findOne({
         baselineId: new Types.ObjectId(baselineId),
         type: 'baseline',
@@ -193,6 +197,7 @@ export async function linkDomSnapshotToBaseline(
  * @param checkId - Check document ID
  */
 export async function removeDomSnapshotsByCheckId(checkId: string): Promise<void> {
+    if (localDir) return;
     const snapshots = await DomSnapshot.find({ checkId: new Types.ObjectId(checkId) });
 
     for (const snapshot of snapshots) {
@@ -223,6 +228,7 @@ export async function removeDomSnapshotsByCheckId(checkId: string): Promise<void
  * @param baselineId - Baseline document ID
  */
 export async function removeDomSnapshotsByBaselineId(baselineId: string): Promise<void> {
+    if (localDir) return;
     const snapshots = await DomSnapshot.find({ baselineId: new Types.ObjectId(baselineId) });
 
     for (const snapshot of snapshots) {

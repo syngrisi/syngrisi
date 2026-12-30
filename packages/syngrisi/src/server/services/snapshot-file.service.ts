@@ -50,9 +50,24 @@ export async function createSnapshot(parameters: CreateSnapshotParameters, sessi
     const filename = `${snapshot.id}.png`;
     const imagePath = path.join(config.defaultImagesPath, filename);
     log.debug(`save screenshot for: '${name}' snapshot to: '${imagePath}'`, logOpts);
-    await fsp.writeFile(imagePath, fileData);
     snapshot.filename = filename;
-    const savedSnapshot = visual ? await visual.save(snapshot) : await snapshot.save({ session });
+    let savedSnapshot: SnapshotDocument;
+    if (visual) {
+        const cleanup = () => fsp.unlink(imagePath).catch((error) => {
+            if (error.code !== 'ENOENT') log.warn(`Cannot remove snapshot file '${imagePath}': ${String(error)}`, logOpts);
+        });
+        try {
+            await fsp.writeFile(imagePath, fileData);
+            savedSnapshot = await visual.save(snapshot);
+        } catch (error) {
+            await cleanup();
+            throw error;
+        }
+        visual.afterRollback(cleanup);
+    } else {
+        await fsp.writeFile(imagePath, fileData);
+        savedSnapshot = await snapshot.save({ session });
+    }
     log.debug(`snapshot was saved: '${JSON.stringify(savedSnapshot)}'`, { ...logOpts, ...{ ref: String(savedSnapshot._id) } });
     return savedSnapshot;
 }

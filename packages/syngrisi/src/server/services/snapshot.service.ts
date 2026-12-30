@@ -1,10 +1,11 @@
 import { promises as fsp } from 'fs';
 import { config } from '@config';
-import { Baseline, Snapshot } from '@models';
+import { Baseline, Check, Snapshot } from '@models';
 import log from "../lib/logger";
-import { SnapshotDocument } from '@models/Snapshot';
+import type { SnapshotDocument } from '@models/Snapshot.model';
 import path from 'path';
 import { LogOpts } from '@types';
+import { visual } from '../lib/visual';
 
 const logOpts = {
     scope: 'snapshot_helper',
@@ -23,36 +24,25 @@ export const removeSnapshotFile = async (
     const SnapshotModel = deps.SnapshotModel ?? Snapshot;
     const unlink = deps.unlink ?? fsp.unlink;
 
-    let relatedSnapshots: SnapshotDocument[] = [];
-    if (snapshot.filename) {
-        // Exclude the snapshot being removed; it is still in the DB at this
-        // point. length === 0 => this was the LAST reference to the file.
-        relatedSnapshots = await SnapshotModel.find({
-            filename: snapshot.filename,
-            _id: { $ne: snapshot._id },
-        });
-        log.debug(`there are '${relatedSnapshots.length}' other snapshots with filename: '${snapshot.filename}'`, logOpts);
-    }
+    if (!snapshot.filename) return;
 
-    const isLastSnapshotFile = () => {
-        if (!snapshot.filename) {
-            return true;
-        }
-        return (relatedSnapshots.length === 0);
+    const filter = {
+        filename: snapshot.filename,
+        _id: { $ne: snapshot._id },
     };
+    const shared = visual && !deps.SnapshotModel
+        ? await visual.one(Snapshot, filter)
+        : (await SnapshotModel.find(filter)).length > 0;
+    if (shared) return;
 
-    log.debug({ isLastSnapshotFile: isLastSnapshotFile() });
-
-    if (isLastSnapshotFile()) {
-        const imagePath = path.join(config.defaultImagesPath, snapshot.filename);
-        log.debug(`removing file: '${imagePath}'`, logOpts, {
-            msgType: 'REMOVE',
-            itemType: 'file',
-        });
-        await unlink(imagePath).catch((e) => {
-            if (e.code !== 'ENOENT') throw e;
-        });
-    }
+    const imagePath = path.join(config.defaultImagesPath, snapshot.filename);
+    log.debug(`removing file: '${imagePath}'`, logOpts, {
+        msgType: 'REMOVE',
+        itemType: 'file',
+    });
+    await unlink(imagePath).catch((e) => {
+        if (e.code !== 'ENOENT') throw e;
+    });
 };
 
 const remove = async (id: string) => {
@@ -67,9 +57,27 @@ const remove = async (id: string) => {
         return;
     }
 
-    const baseline = await Baseline.findOne({ snapshootId: id });
+    const baseline = visual
+        ? await visual.one(Baseline, { snapshootId: id })
+        : await Baseline.findOne({ snapshootId: id });
     if (baseline) {
         log.debug(`snapshot: '${id}' is related to a baseline, skipping deletion`, logOpts);
+        return;
+    }
+
+    if (visual) {
+        const check = await visual.one(Check, {
+            $or: [{ baselineId: id }, { actualSnapshotId: id }, { diffId: id }],
+        });
+        if (check) return;
+
+        const snapshot = await visual.remove(Snapshot, id);
+        if (snapshot?.filename) {
+            // A rolled-back removal must leave the image available.
+            visual.afterCommit(() => removeSnapshotFile(snapshot).catch((error) => {
+                log.warn(`Cannot remove snapshot file '${snapshot.filename}': ${String(error)}`, logOpts);
+            }));
+        }
         return;
     }
 

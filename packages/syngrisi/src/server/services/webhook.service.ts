@@ -1,9 +1,11 @@
+import { localDir } from '../lib/localMode';
 import { Webhook } from '@models';
 import { PaginateOptions } from '@models/plugins/utils';
 import log from '@logger';
 import { validateWebhookUrl } from '@utils';
 
 const triggerWebhooks = async (event: string, payload: any) => {
+    if (localDir) return;
     const webhooks = await Webhook.find({ events: event, enabled: { $ne: false } });
 
     for (const webhook of webhooks) {

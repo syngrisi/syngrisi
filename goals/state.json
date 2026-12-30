@@ -509,7 +509,7 @@
           "text": "Перенести настройки и сохранить поведение кеша"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
         },
         {
@@ -517,7 +517,7 @@
           "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Пройти E2E, миграцию из Git и обратное переключение"
         },
         {
@@ -536,19 +536,172 @@
         "orm-pilot/catalog.test.mjs",
         "orm-pilot/server-smoke.mjs",
         "orm-pilot/cycle-smoke.mjs",
-        "packages/syngrisi/src/server/lib/visual.ts"
+        "packages/syngrisi/src/server/lib/visual.ts",
+        "quick-start/mongo.test.cjs"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 13,
-      "next": "Перенести Review Queue и расширенные запросы, затем удаление и пересчёт. Проверить очистку PNG при сбоях и повтор на standalone.",
-      "note": "На Node.js 22 и 24 HTTP-цикл и перезапуск прошли через Mongoose, MikroORM с MongoDB и SQLite. Отдельно проверены replica set и откат принятия в SQLite. Сервер требует MongoDB для остальных функций.",
+      "next": "Определить объём командного режима и перенести управление сессиями и фоновыми заданиями. Расширить восстановление на повреждённые копии и аварийное завершение процесса.",
+      "note": "Открыли копию остановленного сервера с недоступным исходным каталогом. ID ссылок и байты PNG совпали на Node.js 22 и 24. Пройдены Review Queue, импорт Git и чтение MongoDB после переключения на Mongoose. Локальный режим поддерживает одного гостя.",
       "priority": 2,
-      "progress_at": 18,
+      "progress_at": 19,
       "stage": "implementation",
       "title": "Запустить полноценный Syngrisi на SQLite без MongoDB",
       "verdict": "pending",
-      "version": 5,
+      "version": 7,
+      "wave": "2027 Q2"
+    },
+    {
+      "backlog": [],
+      "baseline": "Даже сервер с семью таблицами SQLite подключает MongoStore и читает пользователей из MongoDB.",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Отделить локальный запуск, настройки и гостя от MongoDB"
+        },
+        {
+          "done": true,
+          "text": "Пройти HTTP-цикл с запретом MongoDB-соединений и проверить сохранность после рестарта"
+        },
+        {
+          "done": true,
+          "text": "Проверить ограничения локального режима и неизменность обычного запуска"
+        }
+      ],
+      "criterion": "С чистой папкой без mongod сервер слушает только loopback. Работают создание, сравнение, принятие и перезапуск. Недоступные функции отвечают явно.",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/localMode.ts",
+        "orm-pilot/cycle-smoke.mjs",
+        "packages/syngrisi/README.md"
+      ],
+      "experiments": [],
+      "group": "Хранение данных",
+      "id": 14,
+      "next": "При изменении локальных маршрутов повторить проверку ограничений и перезапуск.",
+      "note": "Проверено на реальном HTTP-сервере. Команда start:local открывает очередь на 127.0.0.1. Тест с запрещёнными исходящими соединениями прошёл создание, принятие и перезапуск. Конфликтующие настройки отклонены.",
+      "priority": 1,
+      "progress_at": 19,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Запускать локальный сервер без процесса MongoDB",
+      "verdict": "keep",
+      "version": 3,
+      "wave": "2027 Q2"
+    },
+    {
+      "backlog": [],
+      "baseline": "Есть HTTP-цикл без проверки очереди и браузерного принятия.",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Сверить состав очереди, фильтры и связанные объекты по HTTP"
+        },
+        {
+          "done": true,
+          "text": "Пройти очередь и просмотр различий в браузере"
+        },
+        {
+          "done": true,
+          "text": "Проверить принятие, повторный запуск и выбор нового эталона"
+        }
+      ],
+      "criterion": "Одинаковые проверки попадают в очередь. В headless-браузере открываются PNG и принимается изменение, а после перезапуска сохраняется новый эталон.",
+      "evidence": [
+        "orm-pilot/queue-smoke.mjs",
+        "orm-pilot/browser-smoke.mjs",
+        "orm-pilot/cycle-smoke.mjs"
+      ],
+      "experiments": [],
+      "group": "Хранение данных",
+      "id": 15,
+      "next": "Расширить покрытие на сложные фильтры и проверить расход памяти группировки на больших наборах.",
+      "note": "Chromium проверил три PNG и пиксели на canvas, очередь очистилась после принятия, следующий тест использовал новый эталон. Проверены фильтры и связи.",
+      "priority": 1,
+      "progress_at": 19,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Разбирать реальные различия в Review Queue на обоих движках",
+      "verdict": "keep",
+      "version": 3,
+      "wave": "2027 Q2"
+    },
+    {
+      "backlog": [],
+      "baseline": "Удаление и пересчёт используют прямые вызовы Mongoose.",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Перенести отметку ошибки и пересчёт"
+        },
+        {
+          "done": true,
+          "text": "Проверить ссылки и удаление на временных PNG"
+        },
+        {
+          "done": true,
+          "text": "Проверить откат файлов при прерванной транзакции"
+        }
+      ],
+      "criterion": "Пересчёт и отметки совпадают на обоих движках. После удаления доступны используемые PNG. Ошибка записи не оставляет лишних файлов при откате транзакции.",
+      "evidence": [
+        "orm-pilot/cleanup-smoke.mjs",
+        "packages/syngrisi/src/server/services/snapshot.service.ts",
+        "orm-pilot/cycle-smoke.mjs"
+      ],
+      "experiments": [],
+      "group": "Хранение данных",
+      "id": 16,
+      "next": "Отдельно проверить аварийное завершение процесса между записью PNG и фиксацией БД.",
+      "note": "Проверено, что пересчёт меняет результат, а удаление сохраняет PNG до снятия последней ссылки. Три принудительные ошибки SQLite не оставили частичных изменений.",
+      "priority": 1,
+      "progress_at": 19,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Безопасно пересчитывать и удалять визуальные проверки",
+      "verdict": "keep",
+      "version": 3,
+      "wave": "2027 Q2"
+    },
+    {
+      "backlog": [],
+      "baseline": "Пилот, сервер и отдельный Quick Start проверялись раздельно.",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Собрать команды запуска и сравнения режимов"
+        },
+        {
+          "done": true,
+          "text": "Проверить Quick Start и сервер в headless-браузере"
+        },
+        {
+          "done": true,
+          "text": "Повторить сравнение на Node.js 22 и 24 и зафиксировать результаты"
+        }
+      ],
+      "criterion": "Локальный сценарий воспроизводит ключевые проверки в изоляции, завершает процессы, показывает результаты по режимам и документирует пробелы.",
+      "evidence": [
+        "orm-pilot/regression.mjs",
+        "quick-start/mongo.test.cjs",
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "experiments": [],
+      "group": "Хранение данных",
+      "id": 17,
+      "next": "Повторять перед переключением драйвера. Перед выпуском прогнать полный набор BDD и штатную проверку типов.",
+      "note": "Все десять групп прошли на каждой версии Node.js. Отдельно 9 из 9 запусков BDD проверили просмотр и принятие. Изолированная проверка типов остаётся красной. Полный BDD не запускался.",
+      "priority": 1,
+      "progress_at": 19,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Воспроизводить сквозную проверку миграции одной командой",
+      "verdict": "keep",
+      "version": 3,
       "wave": "2027 Q2"
     }
   ],
@@ -3710,6 +3863,611 @@
       "note": "На Node.js 22 и 24 HTTP-цикл и перезапуск прошли через Mongoose, MikroORM с MongoDB и SQLite. Отдельно проверены replica set и откат принятия в SQLite. Сервер требует MongoDB для остальных функций.",
       "verdict": "pending",
       "version": 5
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Даже сервер с семью таблицами SQLite подключает MongoStore и читает пользователей из MongoDB."
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Отделить локальный запуск, настройки и гостя от MongoDB"
+            },
+            {
+              "done": false,
+              "text": "Пройти HTTP-цикл с запретом MongoDB-соединений и проверить сохранность после рестарта"
+            },
+            {
+              "done": false,
+              "text": "Проверить ограничения локального режима и неизменность обычного запуска"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "С чистой папкой без mongod сервер слушает только loopback. Работают создание, сравнение, принятие и перезапуск. Недоступные функции отвечают явно."
+        ],
+        "group": [
+          "General",
+          "Хранение данных"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Запускать локальный сервер без процесса MongoDB"
+        ],
+        "wave": [
+          "1",
+          "2027 Q2"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 14,
+      "next": "Отделить локальный запуск, настройки и гостя от MongoDB",
+      "note": "Часть четырёхчасового этапа перехода на MikroORM. Проверки только на временных данных.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Есть HTTP-цикл без проверки очереди и браузерного принятия."
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Сверить состав очереди, фильтры и связанные объекты по HTTP"
+            },
+            {
+              "done": false,
+              "text": "Пройти очередь и просмотр различий в браузере"
+            },
+            {
+              "done": false,
+              "text": "Проверить принятие, повторный запуск и выбор нового эталона"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Одинаковые проверки попадают в очередь. В headless-браузере открываются PNG и принимается изменение, а после перезапуска сохраняется новый эталон."
+        ],
+        "group": [
+          "General",
+          "Хранение данных"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Разбирать реальные различия в Review Queue на обоих движках"
+        ],
+        "wave": [
+          "1",
+          "2027 Q2"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 15,
+      "next": "Сверить состав очереди, фильтры и связанные объекты по HTTP",
+      "note": "Часть четырёхчасового этапа перехода на MikroORM. Проверки только на временных данных.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Удаление и пересчёт используют прямые вызовы Mongoose."
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Перенести отметку ошибки и пересчёт"
+            },
+            {
+              "done": false,
+              "text": "Проверить ссылки и удаление на временных PNG"
+            },
+            {
+              "done": false,
+              "text": "Проверить откат файлов при прерванной транзакции"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Пересчёт и отметки совпадают на обоих движках. После удаления доступны используемые PNG. Ошибка записи не оставляет лишних файлов при откате транзакции."
+        ],
+        "group": [
+          "General",
+          "Хранение данных"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Безопасно пересчитывать и удалять визуальные проверки"
+        ],
+        "wave": [
+          "1",
+          "2027 Q2"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 16,
+      "next": "Перенести отметку ошибки и пересчёт",
+      "note": "Часть четырёхчасового этапа перехода на MikroORM. Проверки только на временных данных.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Пилот, сервер и отдельный Quick Start проверялись раздельно."
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Собрать команды запуска и сравнения режимов"
+            },
+            {
+              "done": false,
+              "text": "Проверить Quick Start и сервер в headless-браузере"
+            },
+            {
+              "done": false,
+              "text": "Повторить сравнение на Node.js 22 и 24 и зафиксировать результаты"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Локальный сценарий воспроизводит ключевые проверки в изоляции, завершает процессы, показывает результаты по режимам и документирует пробелы."
+        ],
+        "group": [
+          "General",
+          "Хранение данных"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Воспроизводить сквозную проверку миграции одной командой"
+        ],
+        "wave": [
+          "1",
+          "2027 Q2"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 17,
+      "next": "Собрать команды запуска и сравнения режимов",
+      "note": "Часть четырёхчасового этапа перехода на MikroORM. Проверки только на временных данных.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Отделить локальный запуск, настройки и гостя от MongoDB"
+            },
+            {
+              "done": false,
+              "text": "Пройти HTTP-цикл с запретом MongoDB-соединений и проверить сохранность после рестарта"
+            },
+            {
+              "done": false,
+              "text": "Проверить ограничения локального режима и неизменность обычного запуска"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Отделить локальный запуск, настройки и гостя от MongoDB"
+            },
+            {
+              "done": true,
+              "text": "Пройти HTTP-цикл с запретом MongoDB-соединений и проверить сохранность после рестарта"
+            },
+            {
+              "done": true,
+              "text": "Проверить ограничения локального режима и неизменность обычного запуска"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/localMode.ts",
+        "orm-pilot/cycle-smoke.mjs"
+      ],
+      "id": 14,
+      "next": "Сохранить отдельные проверки отказа при конфликтах конфигурации.",
+      "note": "Локальный запуск создал две базы SQLite и каталог PNG. Через loopback открылись очередь и API. Тест запретил исходящие TCP-соединения. Четыре одновременных старта создали один запуск и четыре теста.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Сверить состав очереди, фильтры и связанные объекты по HTTP"
+            },
+            {
+              "done": false,
+              "text": "Пройти очередь и просмотр различий в браузере"
+            },
+            {
+              "done": false,
+              "text": "Проверить принятие, повторный запуск и выбор нового эталона"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Сверить состав очереди, фильтры и связанные объекты по HTTP"
+            },
+            {
+              "done": true,
+              "text": "Пройти очередь и просмотр различий в браузере"
+            },
+            {
+              "done": true,
+              "text": "Проверить принятие, повторный запуск и выбор нового эталона"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/queue-smoke.mjs",
+        "orm-pilot/browser-smoke.mjs",
+        "orm-pilot/cycle-smoke.mjs"
+      ],
+      "id": 15,
+      "next": "Сравнить также на существующем BDD-сценарии проекта.",
+      "note": "В Chromium очередь открывает модальное окно и три PNG. Проверены пиксели, принятие и новый эталон в следующей сессии на четырёх конфигурациях.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Перенести отметку ошибки и пересчёт"
+            },
+            {
+              "done": false,
+              "text": "Проверить ссылки и удаление на временных PNG"
+            },
+            {
+              "done": false,
+              "text": "Проверить откат файлов при прерванной транзакции"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести отметку ошибки и пересчёт"
+            },
+            {
+              "done": true,
+              "text": "Проверить ссылки и удаление на временных PNG"
+            },
+            {
+              "done": true,
+              "text": "Проверить откат файлов при прерванной транзакции"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/cleanup-smoke.mjs",
+        "packages/syngrisi/src/server/services/snapshot.service.ts"
+      ],
+      "id": 16,
+      "next": "Отдельно проверить частичные операции standalone MongoDB на больших выборках.",
+      "note": "Проверены отметка bug, пересчёт, удаление общего PNG после последней ссылки и откат при отказах SQLite на записи и удалении.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Собрать команды запуска и сравнения режимов"
+            },
+            {
+              "done": false,
+              "text": "Проверить Quick Start и сервер в headless-браузере"
+            },
+            {
+              "done": false,
+              "text": "Повторить сравнение на Node.js 22 и 24 и зафиксировать результаты"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Собрать команды запуска и сравнения режимов"
+            },
+            {
+              "done": true,
+              "text": "Проверить Quick Start и сервер в headless-браузере"
+            },
+            {
+              "done": true,
+              "text": "Повторить сравнение на Node.js 22 и 24 и зафиксировать результаты"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/regression.mjs",
+        "quick-start/mongo.test.cjs"
+      ],
+      "id": 17,
+      "next": "Повторить итоговый запуск, зафиксировать все ограничения.",
+      "note": "Первый полный прогон десяти групп прошёл на Node.js 22 и 24. Проверяем усиленные условия возврата на Mongoose и сохранения принятия в браузере.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/cycle-smoke.mjs",
+        "packages/syngrisi/src/server/lib/localMode.ts",
+        "packages/syngrisi/README.md"
+      ],
+      "id": 14,
+      "next": "При изменении локальных маршрутов повторить проверку ограничений и перезапуск.",
+      "note": "Проверено на реальном HTTP-сервере. Команда start:local открывает очередь на 127.0.0.1. Тест с запрещёнными исходящими соединениями прошёл создание, принятие и перезапуск. Конфликтующие настройки отклонены.",
+      "verdict": "keep",
+      "version": 3
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/queue-smoke.mjs",
+        "orm-pilot/browser-smoke.mjs",
+        "orm-pilot/cycle-smoke.mjs"
+      ],
+      "id": 15,
+      "next": "Расширить покрытие на сложные фильтры и проверить расход памяти группировки на больших наборах.",
+      "note": "Chromium проверил три PNG и пиксели на canvas, очередь очистилась после принятия, следующий тест использовал новый эталон. Проверены фильтры и связи.",
+      "verdict": "keep",
+      "version": 3
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/cleanup-smoke.mjs",
+        "orm-pilot/cycle-smoke.mjs",
+        "packages/syngrisi/src/server/services/snapshot.service.ts"
+      ],
+      "id": 16,
+      "next": "Отдельно проверить аварийное завершение процесса между записью PNG и фиксацией БД.",
+      "note": "Проверено, что пересчёт меняет результат, а удаление сохраняет PNG до снятия последней ссылки. Три принудительные ошибки SQLite не оставили частичных изменений.",
+      "verdict": "keep",
+      "version": 3
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Перенести настройки и сохранить поведение кеша"
+            },
+            {
+              "done": false,
+              "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
+            },
+            {
+              "done": false,
+              "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
+            },
+            {
+              "done": false,
+              "text": "Пройти E2E, миграцию из Git и обратное переключение"
+            },
+            {
+              "done": true,
+              "text": "Подключить App, Suite, Run, Test и Snapshot к серверным сервисам с сохранением валидации, значений по умолчанию и индексов"
+            },
+            {
+              "done": true,
+              "text": "Проверить через HTTP создание, принятие, смену эталона и перезапуск на трёх драйверах"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести настройки и сохранить поведение кеша"
+            },
+            {
+              "done": true,
+              "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
+            },
+            {
+              "done": false,
+              "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
+            },
+            {
+              "done": true,
+              "text": "Пройти E2E, миграцию из Git и обратное переключение"
+            },
+            {
+              "done": true,
+              "text": "Подключить App, Suite, Run, Test и Snapshot к серверным сервисам с сохранением валидации, значений по умолчанию и индексов"
+            },
+            {
+              "done": true,
+              "text": "Проверить через HTTP создание, принятие, смену эталона и перезапуск на трёх драйверах"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "quick-start/mongo.test.cjs",
+        "orm-pilot/cycle-smoke.mjs",
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "id": 13,
+      "next": "Проверить резервную копию и восстановление локального каталога, проработать фоновые задания и профиль доступа для командного режима.",
+      "note": "Автономный режим открывает Review Queue без mongod, принятие и перезапуск проходят. Проверены импорт десяти эталонов из Git и возврат на Mongoose на той же MongoDB. Общая цель открыта, командные функции и резервное копирование ещё зависят от MongoDB.",
+      "verdict": "pending",
+      "version": 6
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/regression.mjs",
+        "docs-src/adoption-2027/orm-migration.md",
+        "quick-start/mongo.test.cjs"
+      ],
+      "id": 17,
+      "next": "Повторять перед переключением драйвера. Перед выпуском прогнать полный набор BDD и штатную проверку типов.",
+      "note": "Все десять групп прошли на каждой версии Node.js. Отдельно 9 из 9 запусков BDD проверили просмотр и принятие. Изолированная проверка типов остаётся красной. Полный BDD не запускался.",
+      "verdict": "keep",
+      "version": 3
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/cycle-smoke.mjs",
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "id": 13,
+      "next": "Определить объём командного режима и перенести управление сессиями и фоновыми заданиями. Расширить восстановление на повреждённые копии и аварийное завершение процесса.",
+      "note": "Открыли копию остановленного сервера с недоступным исходным каталогом. ID ссылок и байты PNG совпали на Node.js 22 и 24. Пройдены Review Queue, импорт Git и чтение MongoDB после переключения на Mongoose. Локальный режим поддерживает одного гостя.",
+      "verdict": "pending",
+      "version": 7
     }
   ],
   "lang": "ru",
@@ -3923,6 +4681,46 @@
       "target": 3,
       "unit": "сценария",
       "value": 3
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 14,
+      "name": "Параллельные сессии",
+      "scope": "Один локальный запуск с одним идентификатором",
+      "target": 4,
+      "unit": "теста",
+      "value": 4
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 15,
+      "name": "Браузерный разбор различий",
+      "scope": "Mongoose, MikroORM MongoDB, SQLite с MongoDB и автономная SQLite",
+      "target": 4,
+      "unit": "режима",
+      "value": 4
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 16,
+      "name": "Откат операций SQLite",
+      "scope": "Принятие, пересчёт и удаление с искусственным отказом",
+      "target": 3,
+      "unit": "операции",
+      "value": 3
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 17,
+      "name": "Группы сквозной проверки",
+      "scope": "Десять групп на Node.js 22.19 и 24.19",
+      "target": 20,
+      "unit": "прогонов",
+      "value": 20
     }
   ],
   "receipts": {
@@ -3979,6 +4777,42 @@
       "id": 2,
       "request": "c83423f7613502d2f642da5242ee20414b7181844605ce5825f269bdce5874e3",
       "revision": 80
+    },
+    "cleanup-done-global": {
+      "date": "2026-12-30",
+      "id": 16,
+      "request": "ef5e282249d39450992daeec3cc112c2cc9759b4912b23d8f65dd6d913815f9f",
+      "revision": 118
+    },
+    "cleanup-verify-global": {
+      "date": "2026-12-30",
+      "id": 16,
+      "request": "31dddfde4ee6efd2d8cc8a5078ee44190cb92fc968197df58b52eafd69492ad3",
+      "revision": 114
+    },
+    "cycle-global-clean": {
+      "date": "2026-12-30",
+      "id": 16,
+      "request": "d6c0d103787624af380427d5a2955cfda9910c7e4bd1a8771e1cb75996711395",
+      "revision": 110
+    },
+    "cycle-global-local": {
+      "date": "2026-12-30",
+      "id": 14,
+      "request": "09c3727cef65a9800f13210697d04912ce7c85bf0a6a83923e94962e60fe8fe2",
+      "revision": 108
+    },
+    "cycle-global-qa": {
+      "date": "2026-12-30",
+      "id": 17,
+      "request": "c1a93b82adf1e912cb8c78bb5ddb8326f96a454748f146eff72c6f6682b93b21",
+      "revision": 111
+    },
+    "cycle-global-queue": {
+      "date": "2026-12-30",
+      "id": 15,
+      "request": "5bfa8b5d6de9968a7dbf6448d9122f6558e2d7b4a8dc2a99f56e33ddf1aed5c7",
+      "revision": 109
     },
     "defect-control": {
       "date": "2026-12-30",
@@ -4088,6 +4922,18 @@
       "request": "b66cadc3a6f56187b803b867d3ee9a2068fff259249bbf3857b39a269ad939c1",
       "revision": 84
     },
+    "global-cycle-20261230": {
+      "date": "2026-12-30",
+      "id": null,
+      "request": "11cd12a8c6543c52c0eb43f37a02ae3300e45c87eeabb22c8dffc0350e6814d1",
+      "revision": 107
+    },
+    "global-offline-restore": {
+      "date": "2026-12-30",
+      "id": 13,
+      "request": "2cabd67c33d1db1ada0f3977c6ef7f98d278b4889025945d7f3a44b15a6993cc",
+      "revision": 121
+    },
     "improve-charts-20261230": {
       "date": "2026-12-30",
       "id": null,
@@ -4142,11 +4988,23 @@
       "request": "01aaa440f1832a0d6599ec49a831da492f4c9c9d81870cb313f0c01ec76bb2a4",
       "revision": 65
     },
+    "local-done-global": {
+      "date": "2026-12-30",
+      "id": 14,
+      "request": "63849957fa666074a6e1f2ce5a08287ccf2d9ef926bdb5e4f6183bb7f000c5ae",
+      "revision": 116
+    },
     "local-explanations": {
       "date": "2026-12-30",
       "id": 2,
       "request": "583c4c6db6e5f4381e490fef4ee82ad8d1b332fef77f25426abfa7c5cab8304d",
       "revision": 75
+    },
+    "local-verify-global": {
+      "date": "2026-12-30",
+      "id": 14,
+      "request": "f19ff48006bbf10c068fedb00aa1e0bf7e78861edf5b1a16e4e34909a7b7bd66",
+      "revision": 112
     },
     "no-router-stalls-20261230": {
       "date": "2026-12-30",
@@ -4364,11 +5222,23 @@
       "request": "2e5aff8fd0e04e4d264687a5adac36384b2c741804627cc31ada25528f44f4da",
       "revision": 81
     },
+    "queue-done-global": {
+      "date": "2026-12-30",
+      "id": 15,
+      "request": "c9c9059b209b9808b47b76faf9b44d8f2b94c23de37f9b838f90b06dfa2485c5",
+      "revision": 117
+    },
     "queue-navigation-20261230": {
       "date": "2026-12-30",
       "id": 10,
       "request": "1bd662956b80855d3e2c2395b5e266c6ef34cbaf12d38c82ff450e7134b15548",
       "revision": 87
+    },
+    "queue-verify-global": {
+      "date": "2026-12-30",
+      "id": 15,
+      "request": "d37f9f06477d893ff0cc90cdbc9b39c6430a076a26dce3b145125fee8eb0fbf3",
+      "revision": 113
     },
     "quick-launch-20261230": {
       "date": "2026-12-30",
@@ -4387,6 +5257,18 @@
       "id": 9,
       "request": "f918819f2dfb711282fe3854fc0cb005e2760d1f045e61072441df5626491ccd",
       "revision": 89
+    },
+    "regression-done-global": {
+      "date": "2026-12-30",
+      "id": 17,
+      "request": "452d2686bea8167487251a6c9935e601a46350f2546fd7c25616d3b17c366005",
+      "revision": 120
+    },
+    "regression-verify-global": {
+      "date": "2026-12-30",
+      "id": 17,
+      "request": "45d83e99c143656d657220e90f08c68fe551fca35386fd916b389465c36bc494",
+      "revision": 115
     },
     "review-first": {
       "date": "2026-12-30",
@@ -4526,6 +5408,12 @@
       "request": "bb887e97966679f757b1976fce4ee6aba685acb0af7c22de1c6b45e5a67d176b",
       "revision": 21
     },
+    "umbrella-progress-global": {
+      "date": "2026-12-30",
+      "id": 13,
+      "request": "b73b07dbc35699761708ca84c485c64d4dbd341fdaee5a3b4ce91d2df959fff8",
+      "revision": 119
+    },
     "url-report-nav-20261230": {
       "date": "2026-12-30",
       "id": null,
@@ -4563,9 +5451,9 @@
       "revision": 52
     }
   },
-  "revision": 106,
+  "revision": 121,
   "schema": 1,
-  "seal": "43226a6ab3a9c2e54c643b4e3601a8b08afc83e98fd006e9b349fbe8e3dfbe9c",
+  "seal": "b1197b8c0426e68f4d3940aa245870c6ed1b202ffb6b73467e050834d0afca55",
   "sessions": [
     "adoption-20261230",
     "improve-charts-20261230",
@@ -4584,7 +5472,8 @@
     "standalone-cli-20261230",
     "orm-pilot-20261230",
     "orm-next-20261230",
-    "orm-cycle-30"
+    "orm-cycle-30",
+    "global-cycle-20261230"
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"
 }

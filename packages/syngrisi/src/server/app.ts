@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import compression from 'compression';
 import fileUpload from 'express-fileupload';
 import { cookieParser } from '@utils';
+import { localDir, localRoutes } from './lib/localMode';
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
 import passport from 'passport';
@@ -43,7 +44,8 @@ if (env.NODE_ENV === 'production') {
 log.info('\t- basic http conf', logMeta);
 
 app.use(helmet(config.helmet));
-app.use(disableCors);
+if (localDir) app.use(localRoutes);
+else app.use(disableCors);
 
 app.use(compression({ filter: compressionFilter }));
 // app.use(bodyParser.urlencoded({ extended: true }));
@@ -62,7 +64,7 @@ if (config.enableHttpLogger) app.use(httpLoggerMiddleware);
 
 log.info('\t- authentication', logMeta);
 // Session and Passport setup
-app.use(session({
+if (!localDir) app.use(session({
     secret: config.storeSessionKey,
     resave: false,
     saveUninitialized: false,
@@ -75,7 +77,7 @@ app.use(session({
     store: MongoStore.create({ mongoUrl: config.connectionString }),
 }));
 app.use(passport.initialize());
-app.use(passport.session());
+if (!localDir) app.use(passport.session());
 // passport-local-mongoose v9 returns async authenticate() - wrap it for passport-local callback API
 const asyncAuthenticate = User.authenticate();
 passport.use(new LocalStrategy({}, async (username, password, done) => {
@@ -90,7 +92,7 @@ passport.use(new LocalStrategy({}, async (username, password, done) => {
         done(err);
     }
 }));
-initSSOStrategies(passport);
+if (!localDir) initSSOStrategies(passport);
 
 passport.serializeUser(User.serializeUser() as ((user: Express.User, done: (err: unknown) => void) => void));
 passport.deserializeUser(User.deserializeUser());
