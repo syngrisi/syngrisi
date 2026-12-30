@@ -1,7 +1,7 @@
 import { visual } from '../lib/visual';
 import path from 'path';
 import { promises as fsp } from 'fs';
-import { Baseline } from '@models';
+import { Baseline, Snapshot } from '@models';
 import { SnapshotDocument } from '@models/Snapshot.model';
 import { config } from '@config';
 import { getDiff } from '@lib/comparison';
@@ -17,7 +17,7 @@ import { executeBeforeCompareHook, executeAfterCompareHook } from '../plugins';
 export interface CompareSnapshotsOptions {
     vShifting?: boolean;
     ignore?: string;
-    ignoredBoxes?: any[];
+    ignoredBoxes?: { left: number; top: number; right: number; bottom: number }[];
 }
 
 export const isWithinToleranceThreshold = (rawMismatch: number, threshold: number) => {
@@ -25,6 +25,14 @@ export const isWithinToleranceThreshold = (rawMismatch: number, threshold: numbe
     const normalizedThreshold = Math.max(0, Math.min(100, threshold));
     return rawMismatch > 0 && rawMismatch <= normalizedThreshold;
 };
+
+async function saveStabilizedSnapshot(snapshot: SnapshotDocument, offset: number) {
+    snapshot.vOffset = offset;
+    if (!visual) return snapshot.save();
+    // Comparison plugins may have edited other snapshot fields before stabilization.
+    const patch = Object.fromEntries(snapshot.directModifiedPaths().map(key => [key, snapshot.get(key)]));
+    return visual.patch(Snapshot, snapshot._id, patch);
+}
 
 export const compareSnapshots = async (baselineSnapshot: SnapshotDocument, actual: SnapshotDocument, opts: CompareSnapshotsOptions = {}) => {
     const logOpts = {
@@ -67,14 +75,10 @@ export const compareSnapshots = async (baselineSnapshot: SnapshotDocument, actua
         }
         if (diff.stabMethod && diff.vOffset) {
             if (diff.stabMethod === 'downup') {
-                actual.vOffset = -diff.vOffset;
-                if (visual) await visual.save(actual);
-                else await actual.save();
+                await saveStabilizedSnapshot(actual, -diff.vOffset);
             }
             if (diff.stabMethod === 'updown') {
-                baselineSnapshot.vOffset = -diff.vOffset;
-                if (visual) await visual.save(baselineSnapshot);
-                else await baselineSnapshot.save();
+                await saveStabilizedSnapshot(baselineSnapshot, -diff.vOffset);
             }
         }
         return diff;

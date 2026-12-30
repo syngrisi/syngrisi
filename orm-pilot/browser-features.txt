@@ -96,3 +96,6 @@ features/RCA/rca_regressions.feature
 features/INTEGRATION/sdk-parity.feature
 features/INTEGRATION/webhooks_crud.feature
 features/CHANGE_SIM/change_similarity.feature
+features/AP/users/default_users.feature
+features/AP/users/delete.feature
+features/AP/users/update.feature

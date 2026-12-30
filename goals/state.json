@@ -766,19 +766,20 @@
         "orm-pilot/housekeeping-smoke.mjs",
         "packages/syngrisi/src/server/services/user.service.ts",
         "packages/syngrisi/src/server/lib/__tests__/visualSchemas.test.ts",
-        "packages/syngrisi/src/server/lib/visualSchemas.ts"
+        "packages/syngrisi/src/server/lib/visualSchemas.ts",
+        "packages/syngrisi/src/server/lib/visualRecords.ts"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 19,
-      "next": "Отделить валидацию и преобразование документов от Mongoose, проверить совместимость входа и ролей.",
-      "note": "После строгой типизации 43 серверных файла импортируют mongoose. Из двух новых импортов оба используются только для типов QueryFilter и ClientSession. Восемь схем MikroORM уже описаны независимо.",
+      "next": "Отделить ещё пять контрактов и чтение документов. Сохранить поведение плагинов и старых данных.",
+      "note": "Три из восьми визуальных сущностей получили независимую запись. Чтение роли, профили и удаление перенесены на подключение MikroORM. В 43 файлах остаются импорты Mongoose, включая типы.",
       "priority": 1,
-      "progress_at": 21,
+      "progress_at": 22,
       "stage": "implementation",
       "title": "Завершить переход серверных функций с Mongoose на MikroORM",
       "verdict": "partial",
-      "version": 7,
+      "version": 8,
       "wave": "2027 Q2"
     },
     {
@@ -909,6 +910,94 @@
       "regression": false,
       "stage": "accepted",
       "title": "Расширить браузерную проверку обоих драйверов",
+      "verdict": "keep",
+      "version": 4,
+      "wave": "1"
+    },
+    {
+      "backlog": [],
+      "baseline": "Проверка и сериализация визуальных записей зависят от модели Mongoose",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Контрактные тесты, регрессия сервера и визуальный цикл"
+        }
+      ],
+      "criterion": "Снимки PNG, DOM и наборы проходят независимую проверку и сохраняют совместимый формат на обоих движках",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/visualRecords.ts",
+        "packages/syngrisi/src/server/lib/__tests__/visualRecords.test.ts"
+      ],
+      "experiments": [],
+      "group": "ORM",
+      "id": 24,
+      "next": "Продолжить с App, Run, Test, Check и Baseline.",
+      "note": "Snapshot, DomSnapshot и Suite записываются независимо. Ответы API ещё гидратируются через Mongoose.",
+      "priority": 2,
+      "progress_at": 22,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Проверять и сохранять снимки и наборы без валидации Mongoose",
+      "verdict": "keep",
+      "version": 4,
+      "wave": "1"
+    },
+    {
+      "backlog": [],
+      "baseline": "Смешанные обновления профиля и чтение текущего пользователя зависят от запросов Mongoose",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Матрица политик, HTTP и браузерные сценарии администрирования на временной MongoDB"
+        }
+      ],
+      "criterion": "Изменения имени и роли читаются после перезапуска, правила доступа совпадают с прежними",
+      "evidence": [
+        "orm-pilot/directory-smoke.mjs",
+        "packages/syngrisi/src/server/services/__tests__/user-details.test.ts",
+        "orm-pilot/browser-features.txt"
+      ],
+      "experiments": [],
+      "group": "ORM",
+      "id": 25,
+      "next": "Отдельно закрыть создание учётных записей и переименование.",
+      "note": "Все шесть новых проверок админки прошли. На одной сборке 225/225 SQLite и 227/227 MongoDB.",
+      "priority": 2,
+      "progress_at": 22,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Обновлять профили и читать роли через подключение MikroORM",
+      "verdict": "keep",
+      "version": 4,
+      "wave": "1"
+    },
+    {
+      "backlog": [],
+      "baseline": "Измерения старой сборки на 100 000 записей, 20 запросов на сценарий",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Повторить scale.mjs на старой и новой сборках с одинаковыми данными"
+        }
+      ],
+      "criterion": "Для двух движков измерены пять запросов и проверены полные страницы, идентификаторы и число результатов",
+      "evidence": [
+        "orm-pilot/scale.mjs",
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "experiments": [],
+      "group": "ORM",
+      "id": 26,
+      "next": "Перед командным внедрением измерить одновременную запись и чтение.",
+      "note": "По 60 измерений на запрос и версию. Рост p95 в трёх запросах MongoDB не повторился в контрольной серии по 100 запросов. Все выборки совпали.",
+      "priority": 2,
+      "progress_at": 22,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Проверить новую запись на истории из 100 000 проверок",
       "verdict": "keep",
       "version": 4,
       "wave": "1"
@@ -5481,6 +5570,346 @@
       "note": "Одна сборка 167751ed6f23. SQLite 222/222 и MongoDB 224/224 без пропусков и повторов. Два дополнительных теста MongoDB проверяют обслуживание.",
       "verdict": "keep",
       "version": 4
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Проверка и сериализация визуальных записей зависят от модели Mongoose"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Контрактные тесты, регрессия сервера и визуальный цикл"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Снимки PNG, DOM и наборы проходят независимую проверку и сохраняют совместимый формат на обоих движках"
+        ],
+        "group": [
+          "General",
+          "ORM"
+        ],
+        "title": [
+          null,
+          "Проверять и сохранять снимки и наборы без валидации Mongoose"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 24,
+      "next": "Проверить запись, значения по умолчанию и ошибки",
+      "note": "Выделены первые три модели",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Смешанные обновления профиля и чтение текущего пользователя зависят от запросов Mongoose"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Матрица политик, HTTP и браузерные сценарии администрирования на временной MongoDB"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Изменения имени и роли читаются после перезапуска, правила доступа совпадают с прежними"
+        ],
+        "group": [
+          "General",
+          "ORM"
+        ],
+        "title": [
+          null,
+          "Обновлять профили и читать роли через подключение MikroORM"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 25,
+      "next": "Сверить ответы и доступ через оба драйвера",
+      "note": "Типизированная политика прав покрыта 25 сценариями",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Измерения старой сборки на 100 000 записей, 20 запросов на сценарий"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Повторить scale.mjs на старой и новой сборках с одинаковыми данными"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Для двух движков измерены пять запросов и проверены полные страницы, идентификаторы и число результатов"
+        ],
+        "group": [
+          "General",
+          "ORM"
+        ],
+        "title": [
+          null,
+          "Проверить новую запись на истории из 100 000 проверок"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 26,
+      "next": "Сравнить p50 и p95 и исследовать замедления",
+      "note": "Базовый прогон на 167751ed завершён",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "update",
+      "changes": {
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/visualRecords.ts"
+      ],
+      "id": 24,
+      "next": "Сверить серверные и браузерные тесты.",
+      "note": "Добавлены независимые правила записи VRSSnapshot, VRSDomSnapshot и VRSSuite. Проверяются совместимость старых записей и работа на двух БД.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/directory-smoke.mjs"
+      ],
+      "id": 25,
+      "next": "Проверить повторное открытие и изменение роли через админку.",
+      "note": "Добавлены чтение актуальной роли Passport, профили, удаление и проверка доступа. Путь смены пароля остаётся прежним.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/scale.mjs"
+      ],
+      "id": 26,
+      "next": "Повторить на финальном сервере при сопоставимой нагрузке.",
+      "note": "Первый замер новой сборки завершён. Проверка корректности пяти запросов прошла на двух движках.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Контрактные тесты, регрессия сервера и визуальный цикл"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Контрактные тесты, регрессия сервера и визуальный цикл"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/__tests__/visualRecords.test.ts"
+      ],
+      "id": 24,
+      "next": "Проверить итоговый протокол.",
+      "note": "Контракт проверяет ошибки, значения по умолчанию, обновления и формат API. Обе БД прошли визуальный цикл.",
+      "verdict": "pending",
+      "version": 3
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/visualRecords.ts"
+      ],
+      "id": 24,
+      "next": "Продолжить с App, Run, Test, Check и Baseline.",
+      "note": "Snapshot, DomSnapshot и Suite записываются независимо. Ответы API ещё гидратируются через Mongoose.",
+      "verdict": "keep",
+      "version": 4
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Матрица политик, HTTP и браузерные сценарии администрирования на временной MongoDB"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Матрица политик, HTTP и браузерные сценарии администрирования на временной MongoDB"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/services/__tests__/user-details.test.ts"
+      ],
+      "id": 25,
+      "next": "Сверить результаты расширенной матрицы.",
+      "note": "25 проверок политики прав. Сохранены роли, имена и поведение админки при перезапуске.",
+      "verdict": "pending",
+      "version": 3
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/browser-features.txt"
+      ],
+      "id": 25,
+      "next": "Отдельно закрыть создание учётных записей и переименование.",
+      "note": "Все шесть новых проверок админки прошли. На одной сборке 225/225 SQLite и 227/227 MongoDB.",
+      "verdict": "keep",
+      "version": 4
+    },
+    {
+      "action": "result",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/visualRecords.ts"
+      ],
+      "id": 19,
+      "next": "Отделить ещё пять контрактов и чтение документов. Сохранить поведение плагинов и старых данных.",
+      "note": "Три из восьми визуальных сущностей получили независимую запись. Чтение роли, профили и удаление перенесены на подключение MikroORM. В 43 файлах остаются импорты Mongoose, включая типы.",
+      "verdict": "partial",
+      "version": 8
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Повторить scale.mjs на старой и новой сборках с одинаковыми данными"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Повторить scale.mjs на старой и новой сборках с одинаковыми данными"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/scale.mjs"
+      ],
+      "id": 26,
+      "next": "Проверить медленные ответы MongoDB в отдельной серии.",
+      "note": "Три серии по 20 запросов, выборки совпали. Измерен разброс p95 в MongoDB и SQLite.",
+      "verdict": "pending",
+      "version": 3
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "id": 26,
+      "next": "Перед командным внедрением измерить одновременную запись и чтение.",
+      "note": "По 60 измерений на запрос и версию. Рост p95 в трёх запросах MongoDB не повторился в контрольной серии по 100 запросов. Все выборки совпали.",
+      "verdict": "keep",
+      "version": 4
     }
   ],
   "lang": "ru",
@@ -5834,6 +6263,46 @@
       "target": 446,
       "unit": "сценариев",
       "value": 446
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 24,
+      "name": "Независимые контракты записи",
+      "scope": "Snapshot, DomSnapshot, Suite на двух драйверах MikroORM",
+      "target": 3,
+      "unit": "моделей",
+      "value": 3
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 25,
+      "name": "Сценарии админки пользователей",
+      "scope": "Данные по умолчанию, редактирование и удаление на двух конфигурациях",
+      "target": 6,
+      "unit": "сценариев",
+      "value": 6
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "down",
+      "id": 19,
+      "name": "Файлы с прямым импортом mongoose",
+      "scope": "src/server, TypeScript без *.test.ts, включая импорты типов",
+      "target": 0,
+      "unit": "файлов",
+      "value": 43
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 26,
+      "name": "Проверенные комбинации на 100 000 записей",
+      "scope": "Пять запросов в двух движках с проверкой данных",
+      "target": 10,
+      "unit": "комбинаций",
+      "value": 10
     }
   ],
   "receipts": {
@@ -6071,6 +6540,12 @@
       "request": "47a2d8b0c3fe0be9263a9c766e13fc6f17de98d74d2e1d36060e902702e53bc1",
       "revision": 22
     },
+    "independent-partial": {
+      "date": "2026-12-30",
+      "id": 19,
+      "request": "da25ae255221a389c58d78ab72950009aa2088586bc3e0df6761cda5c84ae4f3",
+      "revision": 159
+    },
     "independent-review-20261230": {
       "date": "2026-12-30",
       "id": null,
@@ -6239,6 +6714,12 @@
       "request": "97d9f3ee0d75ceb4acf8fc27178cb810b08e248edaf713c61bbaf614b679de30",
       "revision": 106
     },
+    "orm-independent-roles-24": {
+      "date": "2026-12-30",
+      "id": null,
+      "request": "e95591c4d4dea68edc4236bc51774b218a33cf2ac86171bfbae947c0f2935f45",
+      "revision": 148
+    },
     "orm-local-server-20261230": {
       "date": "2026-12-30",
       "id": 13,
@@ -6263,11 +6744,35 @@
       "request": "ab143c8202dad5a15aacea3288d6ebc63420b46889049a7909206acf061072fa",
       "revision": 128
     },
+    "orm-phase4-load": {
+      "date": "2026-12-30",
+      "id": 26,
+      "request": "c9e3bc17b412d7eebf8e98d122863ede02a16ce99f7523accf1e664dfa50f817",
+      "revision": 151
+    },
     "orm-pilot-20261230": {
       "date": "2026-12-30",
       "id": null,
       "request": "84fc2a5f970012dcbb0e1d95feabf9f2aae813b3bd530eb027d6e0ab776fba00",
       "revision": 93
+    },
+    "orm-plain-fields": {
+      "date": "2026-12-30",
+      "id": 24,
+      "request": "c787656f1e2025d96de4fc77cdd886ef9f6c2129146ed1b129f0302af21dc5e7",
+      "revision": 149
+    },
+    "orm-profile-scale-compared": {
+      "date": "2026-12-30",
+      "id": 26,
+      "request": "043d5f6ad706fe94c448290a1b522064d638e96424eb36fa4f7ebf7b42c427a0",
+      "revision": 160
+    },
+    "orm-profiles": {
+      "date": "2026-12-30",
+      "id": 25,
+      "request": "2de2f3fb7f61acbc9396d69a979a4d1276e082f3ff445d4061f1dd4ffd09f080",
+      "revision": 150
     },
     "orm-recover20-check": {
       "date": "2026-12-30",
@@ -6437,6 +6942,18 @@
       "request": "b4c21ca95edcdbfed188696f182a324e35bcf616298425218e827fab775687ee",
       "revision": 71
     },
+    "profiles-confirmed": {
+      "date": "2026-12-30",
+      "id": 25,
+      "request": "277dbbb198b9fa42123565c5b36aa151c42780ad0d29c74108552aa3442cd854",
+      "revision": 158
+    },
+    "profiles-covered": {
+      "date": "2026-12-30",
+      "id": 25,
+      "request": "511b825d7e240fc62a9aeaad11826551d6e86620d32ad82ff61803e89ae61fc1",
+      "revision": 157
+    },
     "public-backlog": {
       "date": "2026-12-30",
       "id": 8,
@@ -6532,6 +7049,18 @@
       "id": 10,
       "request": "08cb92d8ae880b77e535bcc6d68401061865bd82b39ec3c083e85af94857bff7",
       "revision": 82
+    },
+    "scale-candidate": {
+      "date": "2026-12-30",
+      "id": 26,
+      "request": "6cf2d3085ff2651ccc2d015f2ae7fcc051bcb6b32fcf1842805996931ce73391",
+      "revision": 154
+    },
+    "scale-complete-100k": {
+      "date": "2026-12-30",
+      "id": 26,
+      "request": "bb5bfca2a343eadb3f7b4ea27f6c1bfafb0af426d842d6db903b0d8f30e4cb96",
+      "revision": 161
     },
     "sdk-bench": {
       "date": "2026-12-30",
@@ -6683,6 +7212,12 @@
       "request": "80ac64b151c76f9de49be85fca8b5579cde5e1ffeb1e38d30738172a61dee18b",
       "revision": 72
     },
+    "user-profile-implemented": {
+      "date": "2026-12-30",
+      "id": 25,
+      "request": "e11726484a66a4b8cc854c2128c7bde6729bcb1e243ce07f10dddfcc9190d970",
+      "revision": 153
+    },
     "vision-light-plan": {
       "date": "2026-12-30",
       "id": 6,
@@ -6718,11 +7253,29 @@
       "id": 19,
       "request": "e4bae456574b91972019a8fdfdc39237bd5366518a9b9aeb980c1563b3b23802",
       "revision": 145
+    },
+    "visual-validation-confirmed": {
+      "date": "2026-12-30",
+      "id": 24,
+      "request": "fe6d7880d7c95613aa3aa1b096c10e15dbb2b8f5a57bbf6012fa2897430e4c63",
+      "revision": 156
+    },
+    "visual-validation-covered": {
+      "date": "2026-12-30",
+      "id": 24,
+      "request": "17b33bc74b45705151702847c86573604d4dee4193c91a290b45cccc710b2d30",
+      "revision": 155
+    },
+    "visual-validation-implemented": {
+      "date": "2026-12-30",
+      "id": 24,
+      "request": "e8dde25efa1f94a3852578bc724828dce835c5424ca9c44e9c1eceeef4733ca3",
+      "revision": 152
     }
   },
-  "revision": 147,
+  "revision": 161,
   "schema": 1,
-  "seal": "e13151b48acc1b85efeb404d85b26364e18d6d4c2c201d68dcaf0f96ef85477f",
+  "seal": "df625faf7a3e720404250b82180daee224be3f7e34f89612a2264f6e728f63ad",
   "sessions": [
     "adoption-20261230",
     "improve-charts-20261230",
@@ -6744,7 +7297,8 @@
     "orm-cycle-30",
     "global-cycle-20261230",
     "orm-scale-recovery-30",
-    "orm-ts-broad-session"
+    "orm-ts-broad-session",
+    "orm-independent-roles-24"
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"
 }

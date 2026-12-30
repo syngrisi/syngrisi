@@ -14,7 +14,7 @@ import log from '@logger';
 import { errMsg } from '@utils/errMsg';
 
 const insert = async (data: Partial<DomSnapshotDocument>): Promise<DomSnapshotDocument> =>
-    visual ? visual.save(new DomSnapshot(data)) : DomSnapshot.create(data);
+    visual ? visual.insert(DomSnapshot, data) : DomSnapshot.create(data);
 
 /**
  * Parameters for creating a DOM snapshot

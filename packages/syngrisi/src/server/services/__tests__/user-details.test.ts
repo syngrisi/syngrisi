@@ -5,7 +5,7 @@ import type { UserRole } from '../../models/User.model'
 
 const mongoUri = process.env.SYNGRISI_USER_DETAILS_TEST_MONGO_URI
 
-test('Mongo visual user directory matches the default list, details, and role update contract', async t => {
+test('Mongo visual user directory matches the default list, details, and profile update contract', async t => {
     if (!mongoUri) return t.skip('Set SYNGRISI_USER_DETAILS_TEST_MONGO_URI to a temporary loopback MongoDB')
     const uri = new URL(mongoUri)
     assert.equal(uri.protocol, 'mongodb:')
@@ -18,7 +18,7 @@ test('Mongo visual user directory matches the default list, details, and role up
     process.env.SYNGRISI_DISABLE_LOGS = 'true'
     const store = await import('../../lib/visual')
     const { default: User } = await import('../../models/User.model')
-    const { queryUsers, updateUserById } = await import('../user.service')
+    const { queryUsers, updateUserById, deleteUserById } = await import('../user.service')
     const { getById } = await import('../../controllers/users.controller')
     const { ObjectId } = User.base.Types
     t.after(async () => {
@@ -41,8 +41,12 @@ test('Mongo visual user directory matches the default list, details, and role up
         lastName: 'User',
         role,
         ...(index === 0 && { createdDate, updatedDate }),
-        provider: 'local',
-        meta: { imported: true },
+        ...(index === 0 && { provider: 'saml', providerId: 'subject', authSource: 'jwt', expiration: updatedDate }),
+        meta: index === 0 ? {} : { imported: true, empty: {}, nested: [{ empty: {} }], values: [null, 0] },
+        password: 'test-password-hash',
+        salt: 'test-salt',
+        token: 'test-token',
+        apiKey: 'test-api-key',
     }))
     await User.collection.insertMany(users)
 
@@ -92,8 +96,11 @@ test('Mongo visual user directory matches the default list, details, and role up
     await store.openVisual(uri.href)
     assert.equal(store.visual?.mongoDatabase()?.databaseName, dbName)
     const findById = t.mock.method(User, 'findById', () => assert.fail('Mongoose fallback used for a MikroORM read'))
+    const hydrate = t.mock.method(User, 'hydrate', () => assert.fail('Mongoose hydration used for a MikroORM user'))
+    const validate = t.mock.method(User.prototype, 'validate', () => assert.fail('Mongoose validation used for a MikroORM profile update'))
     assert.deepEqual(json(await readUsers()), expected)
     assert.equal(await readUser(missingId), null)
+    await assert.rejects(readUser('invalid'), { name: 'CastError', message: /_id/ })
 
     t.mock.method(User, 'paginate', () => assert.fail('Mongoose fallback used for a MikroORM list'))
     const save = t.mock.method(User.prototype, 'save', () => assert.fail('Mongoose fallback used for a MikroORM role update'))
@@ -108,12 +115,59 @@ test('Mongo visual user directory matches the default list, details, and role up
     await assert.rejects(updateUserById(roleId, { role: 'unknown' as UserRole }), { name: 'ValidationError', message: /role/ })
     await assert.rejects(updateUserById(roleId, { role: null as unknown as UserRole }), { name: 'ValidationError', message: /role/ })
     await assert.rejects(updateUserById(missingId, { role: 'user' }), { statusCode: 404 })
+    await assert.rejects(updateUserById('invalid', { firstName: 'Updated' }), { name: 'CastError', message: /_id/ })
+    await assert.rejects(updateUserById(roleId, { firstName: 'Unwritten', lastName: '' }), {
+        name: 'ValidationError', message: /lastName/,
+    })
     assert.deepEqual(json(await readUser(roleId)), changed)
 
-    findById.mock.restore()
-    save.mock.restore()
     const mixedId = String(users[1]._id)
-    const mixed = json(await updateUserById(mixedId, { firstName: 'Updated', role: 'user' }))
+    const scalar = json(await updateUserById(mixedId, { firstName: 123 as unknown as string }))
+    assert.equal(scalar.firstName, '123')
+    const mixed = json(await updateUserById(mixedId, {
+        id: mixedId, username: users[1].username, firstName: 'Updated', lastName: users[1].lastName, role: 'user',
+    }))
     assert.deepEqual(mixed, { ...expected[1], firstName: 'Updated', role: 'user', updatedDate: mixed.updatedDate })
     assert.deepEqual(json(await readUser(mixedId)), mixed)
+
+    await Promise.all([
+        updateUserById(mixedId, { firstName: 'Concurrent first' }),
+        updateUserById(mixedId, { lastName: 'Concurrent last' }),
+    ])
+    const concurrent = json(await readUser(mixedId))
+    assert.deepEqual(concurrent, {
+        ...mixed, firstName: 'Concurrent first', lastName: 'Concurrent last', updatedDate: concurrent.updatedDate,
+    })
+
+    hydrate.mock.restore()
+    const { deserializePrincipal } = await import('../principal.service')
+    const principal = (username: string) => new Promise<Express.User | null | undefined>((resolve, reject) => {
+        deserializePrincipal(username, (error, user) => error ? reject(error) : resolve(user))
+    })
+    const lookup = t.mock.method(User, 'findOne', () => assert.fail('Unexpected Mongoose principal lookup'))
+    assert.equal(await principal('missing-principal'), null)
+    const resolved = await principal(users[2].username)
+    assert.ok(resolved)
+    assert.equal(json(resolved).role, 'reviewer')
+    assert.equal(json(resolved).id, roleId)
+    await updateUserById(roleId, { role: 'user' })
+    assert.equal(json(await principal(users[2].username)).role, 'user')
+    t.mock.method(User, 'findByIdAndDelete', () => assert.fail('Unexpected Mongoose directory deletion'))
+    assert.equal(json(await deleteUserById(roleId)).id, roleId)
+    assert.equal(await deleteUserById(roleId), null)
+    assert.equal(await principal(users[2].username), null)
+    lookup.mock.restore()
+
+    save.mock.restore()
+    findById.mock.restore()
+    validate.mock.restore()
+    const setPassword = t.mock.method(User.prototype, 'setPassword')
+    const credentialUpdate = json(await updateUserById(mixedId, { firstName: 'With credential', password: 'new-secret' }))
+    assert.equal(setPassword.mock.callCount(), 1)
+    assert.deepEqual(credentialUpdate, {
+        ...concurrent, firstName: 'With credential', updatedDate: credentialUpdate.updatedDate,
+    })
+    const stored = await User.collection.findOne({ _id: users[1]._id })
+    assert.equal(stored?.apiKey, users[1].apiKey)
+    assert.notEqual(stored?.password, users[1].password)
 })

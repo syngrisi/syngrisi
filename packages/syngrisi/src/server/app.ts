@@ -21,6 +21,7 @@ import aiRoutes from './routes/ai.route';
 import { compressionFilter, disableCors, apiLimiter, sdkVersionCheck } from './middlewares';
 import { corsEmbedMiddleware } from './middlewares/corsEmbed';
 import { User } from './models';
+import { deserializePrincipal } from './services/principal.service';
 import httpLoggerMiddleware from '@lib/httpLoggerWinston';
 import errorHandler from './middlewares/errorHandler';
 import { openAPIRouter } from './api-docs/openAPIRouter';
@@ -95,7 +96,7 @@ passport.use(new LocalStrategy({}, async (username, password, done) => {
 if (!localDir) initSSOStrategies(passport);
 
 passport.serializeUser(User.serializeUser() as ((user: Express.User, done: (err: unknown) => void) => void));
-passport.deserializeUser(User.deserializeUser());
+passport.deserializeUser(deserializePrincipal);
 
 // Credentialed CORS / CSRF / SameSite upgrade for Admin-configured origins (after session).
 app.use(corsEmbedMiddleware);

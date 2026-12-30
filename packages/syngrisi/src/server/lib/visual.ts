@@ -7,11 +7,12 @@ import type { EntityManager, MikroORM } from '@mikro-orm/core';
 import type { MongoEntityManager } from '@mikro-orm/mongodb';
 import type { SqlEntityManager } from '@mikro-orm/sql';
 import type { PaginateOptions } from '../models/plugins/utils';
+import { hasVisualRecord, visualRecord } from './visualRecords';
 import { visualProperties, visualSchemas } from './visualSchemas';
 import { env } from '../envConfig';
 
-// Mongoose remains the source of validation, defaults, BSON casts and API transforms
-// while the two experimental drivers take over persistence for the visual cycle.
+// Read queries and public documents retain the Mongoose compatibility surface.
+// Snapshot, DOM snapshot and suite writes use independent persistence contracts.
 const names = visualSchemas.map(schema => schema.name);
 type Fields = Record<string, unknown>;
 type Sort = Record<string, 1 | -1>;
@@ -209,7 +210,7 @@ class VisualStore {
             : value)));
     }
 
-    private async read<T>(model: Model<T>, filter: Fields, sort: Sort, limit?: number, offset = 0, fields?: string[]) {
+    private async readRows<T>(model: Model<T>, filter: Fields, sort: Sort, limit?: number, offset = 0, fields?: string[]) {
         const em = this.manager();
         const query = model.find();
         const where = query.cast(model, { ...filter });
@@ -217,15 +218,20 @@ class VisualStore {
             const collection = (em as MongoEntityManager).getCollection(model.modelName);
             const cursor = collection.find(where, { session: em.getTransactionContext(), sort, skip: offset, limit });
             if (fields) cursor.project(Object.fromEntries(fields.map(field => [field, 1])));
-            return (await cursor.toArray()).map(row => model.hydrate(row));
+            return cursor.toArray();
         }
         const rows = await em.find(em.getMetadata().getByClassName(model.modelName).class, await this.sqliteFilter(model, where), {
             orderBy: sort, fields, limit: limit || undefined, offset, disableIdentityMap: true,
         });
         // SQL columns for missing optional fields are NULL. Legacy JSON omits them.
-        return rows.map(row => model.hydrate(Object.fromEntries(
+        return rows.map(row => Object.fromEntries(
             Object.entries(row).filter(([, value]) => value != null),
-        )));
+        ));
+    }
+
+    private async read<T>(model: Model<T>, filter: Fields, sort: Sort, limit?: number, offset?: number, fields?: string[]) {
+        const rows = await this.readRows(model, filter, sort, limit, offset, fields);
+        return rows.map(row => model.hydrate(row));
     }
 
     async one<T>(model: Model<T>, filter: Fields, sort: Sort = {}) {
@@ -236,19 +242,31 @@ class VisualStore {
         return this.read(model, filter, sort, undefined, 0, fields);
     }
 
-    async save<T extends mongoose.Document<unknown>>(doc: T): Promise<T> {
-        await doc.validate();
-        const model = doc.$model();
+    private async insertRow<T>(model: Model<T>, row: Fields) {
         const em = this.manager();
+        if (this.mongo) {
+            await (em as MongoEntityManager).getCollection(model.modelName)
+                .insertOne(row, { session: em.getTransactionContext() });
+        } else {
+            await em.insert(em.getMetadata().getByClassName(model.modelName).class, JSON.parse(JSON.stringify(row)));
+        }
+    }
+
+    async insert<T>(model: Model<T>, input: Fields) {
+        const row = visualRecord(model.modelName, input);
+        await this.insertRow(model, row);
+        return model.hydrate(row);
+    }
+
+    // The remaining visual models still validate and encode through their legacy documents.
+    async save<T extends mongoose.Document<unknown>>(doc: T): Promise<T> {
+        const model = doc.$model();
+        if (hasVisualRecord(model.modelName)) throw Error('Use insert or patch for ' + model.modelName);
+        await doc.validate();
         const row = doc.toObject({ depopulate: true, transform: false });
         if (doc.isNew) {
             row.__v ??= 0;
-            if (this.mongo) {
-                await (em as MongoEntityManager).getCollection(model.modelName)
-                    .insertOne(row, { session: em.getTransactionContext() });
-            } else {
-                await em.insert(em.getMetadata().getByClassName(model.modelName).class, JSON.parse(JSON.stringify(row)));
-            }
+            await this.insertRow(model, row);
         } else {
             const patch = Object.fromEntries(doc.directModifiedPaths().map(key => [key, row[key]]));
             if (Object.keys(patch).length) await this.update(model, doc._id, patch);
@@ -259,7 +277,7 @@ class VisualStore {
     private async update<T>(model: Model<T>, id: unknown, fields: Fields) {
         const em = this.manager();
         if (this.mongo) {
-            const _id = model.schema.path('_id').cast(id);
+            const _id = hasVisualRecord(model.modelName) ? id : model.schema.path('_id').cast(id);
             const set = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
             const unset = Object.fromEntries(Object.entries(fields).filter(([, value]) => value === undefined).map(([key]) => [key, '']));
             await (em as MongoEntityManager).getCollection(model.modelName)
@@ -270,6 +288,13 @@ class VisualStore {
     }
 
     async patch<T>(model: Model<T>, id: unknown, fields: Fields) {
+        if (hasVisualRecord(model.modelName)) {
+            const [row] = await this.readRows(model, { _id: id }, {}, 1);
+            if (!row) return null;
+            const patch = visualRecord(model.modelName, fields, row);
+            if (Object.keys(patch).length) await this.update(model, row._id, patch);
+            return model.hydrate({ ...row, ...patch });
+        }
         const doc = await this.one(model, { _id: id });
         if (!doc) return null;
         doc.set(fields);
@@ -320,10 +345,16 @@ class VisualStore {
     async ensure<T>(model: Model<T>, filter: Fields, defaults: Fields) {
         const existing = await this.one(model, filter);
         if (existing) return existing;
-        const doc = new model({ ...defaults, ...filter });
-        await doc.validate();
-        const row = doc.toObject({ transform: false });
-        row.__v ??= 0;
+        const input = { ...defaults, ...filter };
+        let row: Fields;
+        if (hasVisualRecord(model.modelName)) {
+            row = visualRecord(model.modelName, input);
+        } else {
+            const doc = new model(input);
+            await doc.validate();
+            row = doc.toObject({ transform: false }) as unknown as Fields;
+            row.__v ??= 0;
+        }
         const em = this.manager();
         if (this.mongo) {
             const where = model.find().cast(model, filter);

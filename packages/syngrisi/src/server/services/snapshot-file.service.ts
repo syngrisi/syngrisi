@@ -1,5 +1,6 @@
 import { promises as fsp } from 'fs';
 import path from 'path';
+import { ObjectId } from 'bson';
 import { HttpStatus } from '@utils';
 import { Snapshot } from '@models';
 import { SnapshotDocument } from '@models/Snapshot.model';
@@ -46,11 +47,11 @@ export async function createSnapshot(parameters: CreateSnapshotParameters, sessi
 
 
     opts.imghash = hashCode || hashSync(fileData);
-    const snapshot = new Snapshot(opts);
-    const filename = `${snapshot.id}.png`;
+    const id = new ObjectId();
+    const filename = `${id}.png`;
+    const data = { ...opts, _id: id, filename, createdDate: new Date() };
     const imagePath = path.join(config.defaultImagesPath, filename);
     log.debug(`save screenshot for: '${name}' snapshot to: '${imagePath}'`, logOpts);
-    snapshot.filename = filename;
     let savedSnapshot: SnapshotDocument;
     if (visual) {
         const cleanup = () => fsp.unlink(imagePath).catch((error) => {
@@ -58,13 +59,14 @@ export async function createSnapshot(parameters: CreateSnapshotParameters, sessi
         });
         try {
             await fsp.writeFile(imagePath, fileData);
-            savedSnapshot = await visual.save(snapshot);
+            savedSnapshot = await visual.insert(Snapshot, data);
         } catch (error) {
             await cleanup();
             throw error;
         }
         visual.afterRollback(cleanup);
     } else {
+        const snapshot = new Snapshot(data);
         await fsp.writeFile(imagePath, fileData);
         savedSnapshot = await snapshot.save({ session });
     }
@@ -75,8 +77,8 @@ export async function createSnapshot(parameters: CreateSnapshotParameters, sessi
 export async function cloneSnapshot(sourceSnapshot: SnapshotDocument, name: string, session?: ClientSession) {
     const { filename } = sourceSnapshot;
     const hashCode = sourceSnapshot.imghash;
-    const newSnapshot = new Snapshot({ name, filename, imghash: hashCode });
-    return visual ? visual.save(newSnapshot) : newSnapshot.save({ session });
+    const data = { name, filename, imghash: hashCode };
+    return visual ? visual.insert(Snapshot, data) : new Snapshot(data).save({ session });
 }
 
 export async function isNeedFiles(

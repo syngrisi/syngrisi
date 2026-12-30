@@ -39,7 +39,7 @@ test('local similarity computes, ranks, and stores descriptors in SQLite', async
                 }
                 const filename = `${name}.png`;
                 await writeFile(join(config.defaultImagesPath, filename), PNG.sync.write(png));
-                return store.save(new Snapshot({ name, filename, imghash: name }));
+                return store.insert(Snapshot, { name, filename, imghash: name });
             };
             const baseline = await snapshot('baseline', 220, 20, 20);
             const actual = await snapshot('actual', 20, 200, 20);

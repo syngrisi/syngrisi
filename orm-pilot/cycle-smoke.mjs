@@ -1,3 +1,4 @@
+import { directorySmoke } from './directory-smoke.mjs'
 import { shareSmoke } from './share-smoke.mjs'
 import { workflows } from './workflows.mjs'
 import { queueSmoke } from './queue-smoke.mjs'
@@ -264,6 +265,7 @@ async function exercise(driver, root, preload, uri, reopen = null) {
             await api('checks?share=unsupported', 501)
             await api('app/info', 403, { headers: { Origin: 'https://example.invalid' } })
         }
+        if (!local) await directorySmoke(api, uri, Boolean(reopen))
         if (reopen) {
             const baselines = await api('baselines?sortBy=createdDate:desc', 200)
             assert.equal(baselines.totalResults, 2)
