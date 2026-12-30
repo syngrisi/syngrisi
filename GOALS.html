@@ -96,9 +96,36 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
   .goal>.pills,.goal>.tasks{grid-column:2}
   .waves{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:14px;margin-bottom:14px}
+.charts h2{font-size:16px;margin-bottom:14px}
+.chart-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 12px;margin-top:10px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.track{grid-column:1/-1;height:9px;background:#edf0f6;border-radius:4px;position:relative}
+.fill{height:100%;background:var(--accent);border-radius:4px}
+#outcomes .fill{background:#167768}
+#stages .fill{background:#3d7aa7}
+#timeline .track{background:#e0e4fc}
+#timeline .fill{background:var(--green)}
+#timeline{max-height:260px;overflow:auto}
+#timeline small{display:block}
+.measure{margin:12px 0 18px;overflow-wrap:anywhere}
+.measure .track{height:14px;margin:6px 0}
+.tick{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--warn);transform:translateX(-50%)}
+.measure small{display:block}
+.measure b{font-size:16px}
+#load-state{max-width:620px;margin:10vh auto;overflow-wrap:anywhere}
+#load-state p,#load-state input{margin:12px 0}
+.trend-data{overflow:auto}
 </style>
 </head>
 <body>
+<section class="panel" id="load-state" hidden>
+<h1>Project goals · Матрица целей</h1>
+<p>Open a local goals/state.json for an offline preview. Use goals check to validate it.</p>
+<p lang="ru">Выберите локальный goals/state.json для просмотра без сети. Для проверки данных используйте goals check.</p>
+<input type="file" accept=".json" aria-label="Open goals/state.json">
+<p role="alert"></p>
+</section>
 <header><div class="bar"><span class="brand" id="brand"></span><nav class="row" aria-label="Project resources" id="resources"><a href="#journal" id="journal-link"></a></nav><small id="revision"></small></div></header>
 <main>
 <h1 id="title"></h1>
@@ -106,7 +133,14 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
   <div class="panel" id="progress"></div>
   <div class="panel" id="attention"></div>
 </section>
-<section class="overview" id="decisions">
+<section class="charts" id="charts">
+  <div class="panel" id="priorities"></div>
+  <div class="panel" id="outcomes"></div>
+  <div class="panel" id="stages"></div>
+  <div class="panel" id="timeline"></div>
+</section>
+<section class="panel" id="targets" hidden></section>
+<section class="overview" id="decisions" style="margin-top:14px">
   <div class="panel" id="current"></div>
   <div class="panel" id="misses"></div>
 </section>
@@ -197,14 +231,14 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "experiments": [],
       "group": "Качество",
       "id": 2,
-      "next": "Сформировать 100 дефектов и 500 повторов в пилоте",
-      "note": "Обнаружены два из двух изменений при стабильном снимке. Генеральная выборка пока не проверена.",
+      "next": "Подготовить пилотную выборку 100 дефектов и 500 повторов",
+      "note": "Два контрольных дефекта из двух при отключённых переходах. Цель контрольного опыта — увидеть оба. Полнота на наборе из 100 остаётся неизвестной.",
       "priority": 1,
-      "progress_at": 1,
+      "progress_at": 2,
       "stage": "research",
       "title": "Отличать дефекты от шума",
       "verdict": "partial",
-      "version": 4,
+      "version": 5,
       "wave": "2027 Q1"
     },
     {
@@ -262,13 +296,13 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "group": "Производительность",
       "id": 4,
       "next": "Сравнить 20 полных парных сборок и измерить потерю результатов",
-      "note": "20 пар без активного вывода модели. Время вызова SDK не измеряет длительность CI.",
+      "note": "Все 88 последовательных вызовов SDK, включая прогрев, дали ожидаемый ответ. Локальный контроль потерь не заменяет 20 пар сборок CI.",
       "priority": 2,
-      "progress_at": 1,
+      "progress_at": 2,
       "stage": "research",
       "title": "Удержать время CI в пределах бюджета",
       "verdict": "partial",
-      "version": 4,
+      "version": 5,
       "wave": "2027 Q2"
     },
     {
@@ -293,14 +327,14 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "experiments": [],
       "group": "Рынок",
       "id": 5,
-      "next": "Проверить сегмент на 10 интервью после согласования контактов",
-      "note": "Проверены предложения конкурентов. Подтверждений от покупателей пока нет.",
+      "next": "Выбрать участников интервью и согласовать связь с ними",
+      "note": "В рамках исследования проведён только анализ предложений. Считаем документированные интервью, начатые пилоты и письма в рамках этой программы. Данных о спросе других пользователей нет.",
       "priority": 1,
-      "progress_at": 1,
+      "progress_at": 2,
       "stage": "research",
       "title": "Подтвердить спрос на сопровождение",
-      "verdict": "pending",
-      "version": 2,
+      "verdict": "partial",
+      "version": 3,
       "wave": "2027 Q1"
     },
     {
@@ -975,6 +1009,50 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "Обнаружены два из двух изменений при стабильном снимке. Генеральная выборка пока не проверена.",
       "verdict": "partial",
       "version": 4
+    },
+    {
+      "action": "result",
+      "changes": {
+        "verdict": [
+          "pending",
+          "partial"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/market.md"
+      ],
+      "id": 5,
+      "next": "Выбрать участников интервью и согласовать связь с ними",
+      "note": "В рамках исследования проведён только анализ предложений. Считаем документированные интервью, начатые пилоты и письма в рамках этой программы. Данных о спросе других пользователей нет.",
+      "verdict": "partial",
+      "version": 3
+    },
+    {
+      "action": "result",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 4,
+      "next": "Сравнить 20 полных парных сборок и измерить потерю результатов",
+      "note": "Все 88 последовательных вызовов SDK, включая прогрев, дали ожидаемый ответ. Локальный контроль потерь не заменяет 20 пар сборок CI.",
+      "verdict": "partial",
+      "version": 5
+    },
+    {
+      "action": "result",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 2,
+      "next": "Подготовить пилотную выборку 100 дефектов и 500 повторов",
+      "note": "Два контрольных дефекта из двух при отключённых переходах. Цель контрольного опыта — увидеть оба. Полнота на наборе из 100 остаётся неизвестной.",
+      "verdict": "partial",
+      "version": 5
     }
   ],
   "lang": "ru",
@@ -1008,16 +1086,129 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "target": null,
       "unit": "шт.",
       "value": 2
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 5,
+      "name": "Интервью с командами",
+      "scope": "Программа проверки спроса 2027",
+      "target": 10,
+      "unit": "команд",
+      "value": 0
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 5,
+      "name": "Начатые пилоты",
+      "scope": "Программа проверки спроса 2027",
+      "target": 3,
+      "unit": "команд",
+      "value": 0
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 5,
+      "name": "Письменная готовность платить",
+      "scope": "Программа проверки спроса 2027",
+      "target": 2,
+      "unit": "команд",
+      "value": 0
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 4,
+      "name": "Полученные ответы SDK",
+      "scope": "Локальный контроль, 88 последовательных вызовов",
+      "target": 88,
+      "unit": "шт.",
+      "value": 88
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 2,
+      "name": "Полнота контрольного опыта",
+      "scope": "Два стабильных экрана, одна регрессия на каждом",
+      "target": 100,
+      "unit": "%",
+      "value": 100
     }
   ],
-  "revision": 21,
+  "revision": 25,
   "schema": 1,
+  "timeline": [
+    {
+      "accepted": 0,
+      "date": "2026-12-30",
+      "session": 1,
+      "total": 7
+    },
+    {
+      "accepted": 0,
+      "date": "2026-12-30",
+      "session": 2,
+      "total": 7
+    }
+  ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"
 }
 </script>
 <script>
 "use strict";
-const data = JSON.parse(document.getElementById("goals-data").textContent);
+const embedded = document.getElementById("goals-data").textContent.trim();
+if (embedded.startsWith("{")) {
+  dashboard(JSON.parse(embedded));
+} else {
+  const loader = document.getElementById("load-state");
+  const panels = document.querySelectorAll("header, main");
+  panels.forEach(el => el.hidden = true);
+  loader.hidden = false;
+  loader.querySelector("input").onchange = async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      const state = JSON.parse(await file.text());
+      if (!Array.isArray(state.goals) || !Array.isArray(state.history) || !Array.isArray(state.metrics) ||
+          !state.goals.every(g => Number.isSafeInteger(g.id) && Array.isArray(g.checks))) throw Error();
+      // Preview raw state. Validation and cross-project resource discovery belong to the CLI.
+      for (const goal of state.goals) goal.alerts = goal.blocker ? ["blocked"] : [];
+      state.timeline = previewSessions(state);
+      dashboard(state, true);
+      panels.forEach(el => el.hidden = false);
+      loader.hidden = true;
+    } catch {
+      loader.querySelector("[role=alert]").textContent = "Invalid goals/state.json · Проверьте файл goals/state.json";
+    }
+  };
+}
+// Walk backwards from the current state to recover session boundaries without exposing keys.
+function previewSessions(state) {
+  const receipts = Object.values(state.receipts || {}).sort((a,b) => b.revision-a.revision);
+  const sessions = new Map((state.sessions || []).map((key,i) => [state.receipts[key].revision, i+1]));
+  const stages = new Map(state.goals.map(g => [g.id,g.stage]));
+  const rows = [];
+  let i = state.history.length;
+  const snapshot = () => ({
+    total:stages.size, accepted:[...stages.values()].filter(stage => stage === "accepted").length
+  });
+  let end = snapshot();
+  for (const receipt of receipts) {
+    if (sessions.has(receipt.revision)) {
+      rows.unshift({session:sessions.get(receipt.revision), date:receipt.date, ...end});
+      end = snapshot();
+    } else if (receipt.id != null) {
+      const event = state.history[--i];
+      if (event.action === "add") stages.delete(event.id);
+      else if (event.changes.stage) stages.set(event.id, event.changes.stage[0]);
+    }
+  }
+  return rows;
+}
+function dashboard(data, preview = false) {
 const ru = data.lang === "ru";
 const locale = ru ? "ru" : "en";
 const strings = {
@@ -1092,6 +1283,7 @@ function goalLink(goal, label = goal.title) {
   return element;
 }
 function evidenceLink(text) {
+  if (preview) return node("span", text);
   // Accept conservative project-relative file paths. Other reference formats stay visible as text.
   if (!/^[\p{L}\p{N}._ -]+(?:\/[\p{L}\p{N}._ -]+)*$/u.test(text) ||
       !/\.[\p{L}\p{N}]+$/u.test(text) ||
@@ -1127,6 +1319,60 @@ function filterButtons(container, key, title, wave) {
   }
   container.replaceChildren(...buttons.map(([,button]) => button));
 }
+function barRow(label, value, fraction) {
+  const row = node("div", "", "chart-row");
+  const track = node("div", "", "track");
+  const fill = node("div", "", "fill");
+  fill.style.width = 100 * fraction + "%";
+  track.append(fill);
+  row.append(node("span", label), node("b", value), track);
+  return row;
+}
+function distribution(id, title, field, keys, label) {
+  const box = $(id);
+  box.append(node("h2", title));
+  for (const key of keys) {
+    const count = data.goals.filter(g => g[field] === key).length;
+    if (count) box.append(barRow(label(key), String(count), count / data.goals.length));
+  }
+}
+function renderCharts() {
+  if (!data.goals.length) { $("charts").hidden = true; return; }
+  distribution("priorities", ru ? "Приоритеты" : "Priorities", "priority", [1,2,3], n => "P" + n);
+  distribution("outcomes", ru ? "Статусы оценок" : "Outcomes", "verdict",
+    [...new Set(sorted.map(g => g.verdict))], t);
+  distribution("stages", ru ? "Этапы работы" : "Stages", "stage", stages, t);
+  const box = $("timeline");
+  box.append(node("h2", ru ? "Принято по сессиям" : "Accepted by session"));
+  const rows = data.timeline || [];
+  if (!rows.length) {
+    box.append(node("small", preview
+      ? (ru ? "История сессий доступна в GOALS.html после goals render." : "Run goals render for session history in GOALS.html.")
+      : (ru ? "Сессии пока не записаны" : "No sessions recorded")));
+  }
+  for (const point of [...rows].reverse()) {
+    const label = (point.session == null ? "" : "#" + point.session + " · ") + point.date;
+    box.append(barRow(label, point.accepted + "/" + point.total, point.total ? point.accepted / point.total : 0));
+  }
+}
+function comparison(point) {
+  const box = node("div", "", "measure");
+  const show = v => formatNumber(v) + " " + point.unit;
+  const row = barRow(point.name, show(point.value), 0);
+  const track = row.querySelector(".track");
+  const fill = track.firstChild;
+  const low = Math.min(0, point.value, point.target);
+  const high = Math.max(0, point.value, point.target);
+  const pos = v => high === low ? 50 : (v-low)/(high-low)*100;
+  fill.style.marginLeft = Math.min(pos(0),pos(point.value)) + "%";
+  fill.style.width = Math.abs(pos(point.value)-pos(0)) + "%";
+  const marker = node("div", "", "tick");
+  marker.style.left = pos(point.target) + "%";
+  track.append(marker);
+  const target = t("target") + (point.direction === "down" ? " ≤ " : " ≥ ") + show(point.target);
+  box.append(row, node("small", [target, point.scope, point.date].filter(Boolean).join(" · ")));
+  return box;
+}
 function renderProgress() {
   const [done,total] = progress(data.goals);
   const bar = node("progress");
@@ -1146,23 +1392,10 @@ function renderProgress() {
   const tasks = data.goals.flatMap(g => g.checks);
   $("progress").append(node("h2", t("progress")), grid, bar,
     node("small", t("checklist") + " · " + tasks.filter(c => c.done).length + "/" + tasks.length));
-  const lead = sorted.find(g => data.metrics.some(m => m.id === g.id && m.target !== null));
-  if (lead) {
-    const measures = new Map();
-    for (const m of data.metrics.filter(v => v.id === lead.id && v.target !== null)) {
-      measures.set(JSON.stringify([m.name,m.scope,m.unit,m.direction]),m);
-    }
-    $("progress").append(node("h3", ru ? "Ключевые показатели" : "Key measurements"));
-    for (const m of [...measures.values()].slice(0,2)) {
-      const line = node("p");
-      line.append(goalLink(lead, m.name),node("strong", " · " + formatNumber(m.value) + " " + m.unit),
-        node("small", " · " + t("target") + " " + (m.direction === "down" ? "≤ " : "≥ ") + formatNumber(m.target) + " " + m.unit));
-      $("progress").append(line);
-    }
-  }
   const attention = sorted.filter(needsAttention);
-  $("attention").append(node("h2", t("attention") + " · " + attention.length));
+  $("attention").append(node("h2", (preview ? t("blocked") : t("attention")) + " · " + attention.length));
   if (!attention.length) {
+    if (preview) { $("attention").append(node("p", ru ? "Предпросмотр. Для проверки предупреждений используйте goals check и goals summary." : "Preview. Run goals check and goals summary to review alerts.")); return; }
     $("attention").append(node("p", t("noneAttention")));
     return;
   }
@@ -1432,7 +1665,15 @@ function renderMetric(points) {
     if (goal) cell.append(goalLink(goal, "#" + goal.id));
   });
   details.append(node("summary", t("pointHistory")), table);
-  $("metric-figure").replaceChildren(svg, caption);
+  if (points.length > 1) {
+    $("metric-figure").replaceChildren(svg, caption);
+  } else {
+    const single = last.target === null
+      ? node("h3", last.name + " · " + show(last.value) + " · " + last.date)
+      : comparison(last);
+    $("metric-figure").replaceChildren(single, caption.firstChild,
+      node("small", ru ? "Один замер. Динамика появится после следующего сопоставимого измерения." : "One reading. A trend needs another comparable measurement."));
+  }
   $("metric-figure").after(details);
 }
 function mountMetrics() {
@@ -1442,11 +1683,31 @@ function mountMetrics() {
     if (!grouped.has(key)) grouped.set(key, []);
     grouped.get(key).push(point);
   }
+  for (const points of grouped.values()) points.sort((a,b) => a.date.localeCompare(b.date));
   const series = [...grouped.values()].sort((a,b) => byId.get(String(a[0].id)).priority - byId.get(String(b[0].id)).priority);
   if (!series.length) return;
   $("trend").hidden = false;
+  const targets = $("targets");
+  const targetGroups = new Map();
+  for (const points of series) {
+    const point = points.at(-1);
+    if (point.target === null) continue;
+    if (targets.hidden) {
+      targets.hidden = false;
+      targets.append(node("h2", ru ? "Текущие значения и цели" : "Current values and targets"));
+    }
+    const goal = byId.get(String(point.id));
+    if (!targetGroups.has(goal.id)) {
+      const group = node("section");
+      const title = node("h3");
+      title.append(goalLink(goal, "#" + goal.id + " · " + goal.title));
+      group.append(title);
+      targetGroups.set(goal.id, group);
+      targets.append(group);
+    }
+    targetGroups.get(goal.id).append(comparison(point));
+  }
   series.forEach((points,index) => {
-    points.sort((a,b) => a.date.localeCompare(b.date));
     const [point] = points;
     const label = ["#" + point.id, point.name, point.scope, point.unit, point.direction === "down" ? "↓" : "↑"].filter(Boolean).join(" · ");
     $("metric").append(option(index, label));
@@ -1501,10 +1762,12 @@ $("detail").addEventListener("close", () => {
 });
 window.addEventListener("hashchange", syncDetail);
 renderProgress();
+renderCharts();
 mountMetrics();
 renderGoals();
 renderJournal();
 syncDetail();
+}
 </script>
 </body>
 </html>
