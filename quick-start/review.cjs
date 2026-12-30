@@ -3,7 +3,7 @@ const { join } = require('node:path')
 const { createServer } = require('node:http')
 const { randomUUID } = require('node:crypto')
 const { once } = require('node:events')
-const { check, atomicWrite, directory, digest, decode } = require('./local.cjs')
+const { check, atomicWrite, directory, digest, decode, readManifest } = require('./local.cjs')
 const { writeReport, renderReport } = require('./report.cjs')
 
 const runs = join('.syngrisi', 'runs')
@@ -57,8 +57,15 @@ async function serve(id, onListening) {
     const { sample, result, baseline } = load(id)
     const route = '/' + randomUUID()
     const action = route + '/approve'
-    let html = renderReport(sample, result, action)
-    let approved = false
+    // Saved comparisons are immutable. Another review process may have approved this capture.
+    const pending = result.status === 'new' || result.status === 'failed'
+    const current = pending && readManifest(join('.syngrisi', 'baselines.json')).baselines
+        .find(entry => entry.name === sample.name && !entry.sdkIdentity)
+    let approved = Boolean(current && current.sha256 === digest(sample.png))
+    if (approved && digest(read(join('.syngrisi', 'baselines', current.sha256 + '.png'))) !== current.sha256) {
+        throw Error('Invalid reference checksum')
+    }
+    let html = renderReport(sample, approved ? { ...result, status: 'approved' } : result, action)
     const server = createServer((req, res) => {
         const host = '127.0.0.1:' + server.address().port
         function send(status, data) {

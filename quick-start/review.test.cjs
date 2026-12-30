@@ -38,16 +38,30 @@ test('URL review approves the exact capture and rejects a stale report', { timeo
     t.after(() => browser.close())
     const page = await browser.newPage()
     await page.goto(url)
+    const assertReopened = async id => {
+        const reopened = spawn(process.execPath, [launcher, 'report', id], { cwd })
+        try {
+            const link = (await once(reopened.stdout, 'data'))[0].toString().trim()
+            await page.goto(link)
+            assert.equal(await page.locator('.status').getAttribute('data-status'), 'approved')
+            assert.equal(await page.locator('#approve').count(), 0)
+        } finally {
+            reopened.kill()
+        }
+    }
     const action = await page.locator('#approve').getAttribute('data-path')
     const response = await fetch(new URL(action, url), { method: 'POST', headers: { 'Content-Type': 'application/json' } })
     assert.equal(response.status, 403)
     text = 'Sold out'
     await page.locator('#approve').click()
     await page.locator('[data-status=approved]').waitFor()
+    child.kill()
+    await assertReopened(first.approvalId)
     const changed = await capture()
     assert.equal(changed.status, 'failed')
     assert.match(readFileSync(changed.report, 'utf8'), /pixels changed/)
     await assert.rejects(run('approve-report', first.approvalId), /baseline changed/)
     assert.equal((await run('approve-report', changed.approvalId)).status, 'approved')
+    await assertReopened(changed.approvalId)
     assert.equal((await capture()).status, 'passed')
 })

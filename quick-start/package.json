@@ -9,7 +9,8 @@
   "scripts": {
     "pack:standalone": "node pack.cjs",
     "start": "node demo.cjs",
-    "test": "node --test cli.test.cjs open.test.cjs local.test.cjs report.test.cjs ../scripts/adoption-diagnose.test.cjs"
+    "test:browser": "node --test --test-concurrency=1 capture.test.cjs url.test.cjs url-errors.test.cjs review.test.cjs",
+    "test": "node --test cli.test.cjs git.test.cjs open.test.cjs local.test.cjs report.test.cjs ../scripts/adoption-diagnose.test.cjs"
   },
   "dependencies": {
     "@syngrisi/core-api": "3.19.1",

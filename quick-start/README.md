@@ -59,7 +59,7 @@ The generated name includes a hash of origin and path plus the viewport. Query s
 
 ### Review saved comparisons
 
-Both PNG and URL checks write a self-contained HTML report and a capture record under `.syngrisi/runs/`. The JSON output includes the HTML path and report ID. Open HTML directly for offline viewing, or run `"$sy" report ID` for interactive approval. Without an ID the viewer uses the latest check. The command `"$sy" approve-report ID` accepts the captured image without visiting the site again. A changed baseline blocks stale approvals. Only approve a capture after reviewing it.
+Both PNG and URL checks write a self-contained HTML report and a capture record under `.syngrisi/runs/`. The JSON output includes the HTML path and report ID. Open HTML directly for offline viewing, or run `"$sy" report ID` for interactive approval. Without an ID the viewer uses the latest check. The command `"$sy" approve-report ID` accepts the captured image without visiting the site again. Reopening a live report shows Approved when its capture is already the current baseline. The offline HTML preserves the original comparison. A changed baseline blocks stale approvals. Only approve a capture after reviewing it.
 
 These reports can contain sensitive screenshots. They are ignored by Git and stay on disk until you remove them. Delete `.syngrisi/runs/` to clear reports while keeping the approved images and SQLite history. No report server runs after you stop the viewer.
 
@@ -125,7 +125,7 @@ The [integration check](mongo.test.cjs) verifies ten distinct approved PNGs in a
 
 ## Verify
 
-Run `yarn --cwd quick-start test` for the portable checks. Run `node --test quick-start/url.test.cjs quick-start/review.test.cjs` for URL capture and live approval. With Playwright, Chromium and @syngrisi/playwright-sdk available, run `node --test quick-start/capture.test.cjs quick-start/sdk.test.cjs` from the root.
+Run `yarn --cwd quick-start test` for the portable checks. With Chromium installed, run `yarn --cwd quick-start test:browser` for URL capture, error handling and live approval across restarts. With @syngrisi/playwright-sdk available, run `node --test quick-start/sdk.test.cjs` from the root.
 
 To run the optional handoff check with the same published SDK and server versions, install its test dependencies in a temporary directory and run from the repository root. MongoDB's test launcher needs a compatible `mongod` binary and downloads it if necessary. You can use an existing binary by setting `MONGOMS_SYSTEM_BINARY`.
 
