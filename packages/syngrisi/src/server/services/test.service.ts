@@ -5,6 +5,7 @@ import log from "../lib/logger";
 import { RequestUser } from '@types';
 import type { QueryFilter as FilterQuery } from 'mongoose';
 import { PaginateOptions, QueryResult } from '../models/plugins/utils';
+import { visual } from '../lib/visual';
 
 const toObjectId = (id: string) => {
     try {
@@ -35,7 +36,13 @@ export const resolveTestIdsByBaselineSnapshot = async (
     if (!baselineSnapshotId) return [];
     const objectId = toObjectId(baselineSnapshotId);
     if (!objectId) return [];
-    const testIds = await CheckModel.find({ baselineId: objectId }).distinct('test');
+    const filter = { baselineId: objectId };
+    if (visual && !deps.CheckModel) {
+        const checks = await visual.many(Check, filter);
+        const testIds = new Set(checks.filter((check) => check.test != null).map((check) => String(check.test)));
+        return Array.from(testIds, (id) => new Types.ObjectId(id));
+    }
+    const testIds = await CheckModel.find(filter).distinct('test');
     return testIds.map((id) => new Types.ObjectId(id));
 };
 
@@ -50,18 +57,15 @@ const queryTests = async (
     baselineSnapshotId?: string,
     deps: QueryTestsDeps = {},
 ) => {
-    const CheckModel = deps.CheckModel || Check;
-    const TestModel = deps.TestModel || Test;
-
     if (baselineSnapshotId) {
-        const testIds = await resolveTestIdsByBaselineSnapshot(baselineSnapshotId, { CheckModel });
+        const testIds = await resolveTestIdsByBaselineSnapshot(baselineSnapshotId, deps);
         if (!testIds.length) {
             return buildEmptyResult(options);
         }
         filter._id = { $in: testIds };
     }
-    const tests = await TestModel.paginate(filter, options);
-    return tests;
+    if (visual && !deps.TestModel) return visual.page(Test, filter, options);
+    return (deps.TestModel || Test).paginate(filter, options);
 };
 
 const queryTestsDistinct = async (filter: FilterQuery<TestDocument>, options: PaginateOptions) => {
@@ -125,7 +129,7 @@ const accept = async (
     return { message: 'success' };
 };
 
-const getById = async (id: string) => Test.findById(id).exec();
+const getById = async (id: string) => visual ? visual.one(Test, { _id: id }) : Test.findById(id).exec();
 const findByRun = async (runId: string, projection = '') => Test.find({ run: runId }).select(projection).lean().exec();
 
 export {

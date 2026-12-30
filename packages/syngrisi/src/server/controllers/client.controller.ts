@@ -1,3 +1,4 @@
+import { visualWrite } from '../lib/visual';
 import { HttpStatus } from '@utils';
 import { ApiError, catchAsync, pick, deserializeIfJSON, paramsGuard } from '@utils';
 import { clientService, genericService } from '@services';
@@ -17,7 +18,7 @@ const startSession = catchAsync(async (req: ExtRequest, res: Response) => {
         ['name', 'status', 'app', 'tags', 'branch', 'viewport', 'browser', 'browserVersion', 'browserFullVersion',
             'os', 'run', 'runident', 'suite', 'commit']
     ) as ClientStartSessionType;
-    const result = await clientService.startSession(params, String(req?.user?.username));
+    const result = await visualWrite(() => clientService.startSession(params, String(req?.user?.username)));
     res.send(result);
 });
 
@@ -61,7 +62,7 @@ const createCheck = catchAsync(async (req: ExtRequest, res: Response) => {
     const suite = await getSuiteByName(params.suitename);
     if (!suite) throw new ApiError(HttpStatus.NOT_FOUND, `cannot get the suite: ${params.suitename}`);
 
-    const result = await clientService.createCheck(
+    const result = await visualWrite(() => clientService.createCheck(
         {
             branch: params.branch,
             hashCode: params.hashcode,
@@ -81,7 +82,7 @@ const createCheck = catchAsync(async (req: ExtRequest, res: Response) => {
         suite,
         app,
         currentUser
-    );
+    ));
     if (result.status === 'needFiles') {
         res.status(206).json({
             status: 'requiredFileData',

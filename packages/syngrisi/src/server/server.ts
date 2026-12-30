@@ -13,6 +13,7 @@ import { runMigrations } from '@lib/migrations';
 import { env } from '@env';
 import { errMsg } from './utils';
 import { appSettings } from '@settings';
+import { openVisual, visual } from './lib/visual';
 import { openSettings } from './lib/AppSettings/openSettings';
 import mongoose from 'mongoose';
 import { initPlugins } from './plugins';
@@ -33,6 +34,7 @@ connectDB().then(async () => {
     });
     await appSettings.init(settings.store);
     await runMigrations();
+    await openVisual(config.connectionString);
     createTempDir();
     await createBasicUsers();
     await createInitialSettings();
@@ -82,6 +84,7 @@ connectDB().then(async () => {
             v8.stopCoverage();
         }
         server.close(async () => {
+            await visual?.close();
             await settings.close();
             log.info('server closed 👋');
             process.exit();

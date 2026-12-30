@@ -1,3 +1,4 @@
+import { visual } from '../lib/visual';
 import mongoose from 'mongoose';
 import type { QueryFilter as FilterQuery } from 'mongoose';
 import { removeEmptyProperties } from '@utils';
@@ -5,9 +6,10 @@ import log from '@logger';
 import { ExtededModelMembers, PaginateOptions } from '@models/plugins/utils';
 import { RequestUser } from '@root/src/types';
 
-const get = async (modelName: string, filter: FilterQuery<typeof Test>, options: PaginateOptions) => {
-    const itemModel = mongoose.model(modelName);
-    return (itemModel as unknown as ExtededModelMembers<typeof itemModel>).paginate(filter, options);
+const get = async (modelName: string, filter: FilterQuery<mongoose.Document>, options: PaginateOptions) => {
+    const itemModel = mongoose.model<mongoose.Document>(modelName);
+    if (visual?.supports(modelName)) return visual.page(itemModel, filter, options);
+    return (itemModel as unknown as ExtededModelMembers<mongoose.Document>).paginate(filter, options);
 };
 
 const put = async (modelName: string, id: string, options: { [key: string]: unknown }, user: RequestUser) => {

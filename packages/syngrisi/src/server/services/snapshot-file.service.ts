@@ -9,6 +9,7 @@ import log from '@logger';
 import { LogOpts } from '@types';
 import { UploadedFile } from 'express-fileupload';
 import { ClientSession } from 'mongoose';
+import { visual } from '../lib/visual';
 
 export interface CreateSnapshotParameters {
     name: string;
@@ -24,7 +25,8 @@ export interface SnapshotRequestPayload {
 
 const snapshotExists = async (hash?: string): Promise<SnapshotDocument | null> => {
     if (!hash) return null;
-    return Snapshot.findOne({ imghash: hash });
+    const filter = { imghash: hash };
+    return visual ? visual.one(Snapshot, filter) : Snapshot.findOne(filter);
 };
 
 export async function createSnapshot(parameters: CreateSnapshotParameters, session?: ClientSession) {
@@ -50,17 +52,16 @@ export async function createSnapshot(parameters: CreateSnapshotParameters, sessi
     log.debug(`save screenshot for: '${name}' snapshot to: '${imagePath}'`, logOpts);
     await fsp.writeFile(imagePath, fileData);
     snapshot.filename = filename;
-    await snapshot.save({ session });
-    log.debug(`snapshot was saved: '${JSON.stringify(snapshot)}'`, { ...logOpts, ...{ ref: String(snapshot._id) } });
-    return snapshot;
+    const savedSnapshot = visual ? await visual.save(snapshot) : await snapshot.save({ session });
+    log.debug(`snapshot was saved: '${JSON.stringify(savedSnapshot)}'`, { ...logOpts, ...{ ref: String(savedSnapshot._id) } });
+    return savedSnapshot;
 }
 
 export async function cloneSnapshot(sourceSnapshot: SnapshotDocument, name: string, session?: ClientSession) {
     const { filename } = sourceSnapshot;
     const hashCode = sourceSnapshot.imghash;
     const newSnapshot = new Snapshot({ name, filename, imghash: hashCode });
-    await newSnapshot.save({ session });
-    return newSnapshot;
+    return visual ? visual.save(newSnapshot) : newSnapshot.save({ session });
 }
 
 export async function isNeedFiles(

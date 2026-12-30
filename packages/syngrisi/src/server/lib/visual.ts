@@ -1,0 +1,235 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { isAbsolute } from 'node:path';
+import mongoose, { type Model } from 'mongoose';
+import type { EntityManager, MikroORM } from '@mikro-orm/core';
+import type { MongoEntityManager } from '@mikro-orm/mongodb';
+import type { SqlEntityManager } from '@mikro-orm/sql';
+import type { PaginateOptions } from '../models/plugins/utils';
+import { env } from '../envConfig';
+
+// Mongoose remains the source of validation, defaults, BSON casts and API transforms
+// while the two experimental drivers take over persistence for the visual cycle.
+const names = ['VRSApp', 'VRSSuite', 'VRSRun', 'VRSTest', 'VRSSnapshot', 'VRSCheck', 'VRSBaseline'];
+type Fields = Record<string, unknown>;
+type Sort = Record<string, 1 | -1>;
+type Effect = () => unknown;
+type Scope = { em: EntityManager; effects: Effect[] };
+export let visual: VisualStore | null = null;
+
+export async function openVisual(uri: string) {
+    if (env.SYNGRISI_VISUAL_DRIVER === 'mongoose') return;
+    if (!env.SYNGRISI_TEST_MODE) throw Error('Visual ORM drivers require test mode');
+    const mongo = env.SYNGRISI_VISUAL_DRIVER === 'mikro-mongo';
+    const file = env.SYNGRISI_VISUAL_SQLITE_FILE;
+    if (!mongo && !isAbsolute(file)) throw Error('Expected an absolute SYNGRISI_VISUAL_SQLITE_FILE');
+    const { EntitySchema, MikroORM } = await import('@mikro-orm/core');
+    const entities = names.map(name => {
+        const model = mongoose.model(name);
+        const properties: Record<string, { type: string; fieldName: string; primary?: boolean; nullable?: boolean }> = {};
+        model.schema.eachPath((key, path) => {
+            const type = ({ ObjectId: mongo ? 'ObjectId' : 'string', String: 'string',
+                Number: 'double', Boolean: 'boolean', Date: 'Date' } as Record<string, string>)[path.instance] ?? 'json';
+            properties[key] = { type, fieldName: key, ...(key === '_id' ? { primary: true } : { nullable: true }) };
+        });
+        const uniques = model.schema.indexes().filter(([, opts]) => opts.unique)
+            .map(([fields]) => ({ properties: Object.keys(fields) }));
+        const indexes = model.schema.indexes()
+            .filter(([fields, opts]) => !opts.unique && Object.keys(fields).every(key => key in properties))
+            .map(([fields, opts]) => ({ properties: Object.keys(fields), name: opts.name }));
+        return new EntitySchema({ name, collection: model.collection.name, properties, uniques, indexes });
+    });
+    let orm: MikroORM;
+    if (mongo) {
+        const { MongoDriver } = await import('@mikro-orm/mongodb');
+        orm = await MikroORM.init({ entities, driver: MongoDriver, clientUrl: uri,
+            dbName: mongoose.connection.name, ensureIndexes: false });
+    } else {
+        const { SqliteDriver, NodeSqliteDialect } = await import('@mikro-orm/sql');
+        orm = await MikroORM.init({ entities, driver: SqliteDriver, dbName: file, driverOptions: new NodeSqliteDialect(file) });
+    }
+    try {
+        let transactions = true;
+        if (mongo) {
+            const db = (orm.em as MongoEntityManager).getConnection().getDb();
+            const hello = await db.command({ hello: 1 });
+            transactions = Boolean(hello.setName || hello.msg === 'isdbgrid');
+            for (const name of names) {
+                const model = mongoose.model(name);
+                await model.init();
+                for (const [keys, options] of model.schema.indexes()) {
+                    if (!options.unique && !options.name) continue;
+                    const collection = db.collection(model.collection.name);
+                    if (Object.values(keys).some(order => order !== 1)) throw Error('Unsupported index');
+                    await collection.createIndex(keys as Record<string, 1>, { unique: Boolean(options.unique), name: options.name });
+                }
+            }
+        } else {
+            const sql = (orm.em as SqlEntityManager).getConnection();
+            await sql.execute('PRAGMA busy_timeout = 3000');
+            const tables = await sql.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
+            if (!tables.length) await orm.schema.create();
+            else if (tables.length !== names.length || names.some(n =>
+                !tables.some(table => table.name === mongoose.model(n).collection.name))) {
+                throw Error('Expected a dedicated visual SQLite file');
+            }
+        }
+        visual = new VisualStore(orm, mongo, transactions);
+    } catch (error) {
+        await orm.close(true);
+        throw error;
+    }
+}
+
+export function visualWrite<T>(fn: () => Promise<T>): Promise<T> {
+    return visual ? visual.write(fn) : fn();
+}
+
+class VisualStore {
+    private readonly scope = new AsyncLocalStorage<Scope>();
+    constructor(private orm: MikroORM, private mongo: boolean, private transactions: boolean) {}
+    close() { return this.orm.close(true); }
+    supports(name: string) { return names.includes(name); }
+    private manager() { return this.scope.getStore()?.em ?? this.orm.em.fork(); }
+
+    async write<T>(fn: () => Promise<T>): Promise<T> {
+        if (this.scope.getStore()) return fn();
+        const effects: Effect[] = [];
+        const run = (em: EntityManager) => this.scope.run({ em, effects }, fn);
+        const em = this.orm.em.fork();
+        const result = this.transactions ? await em.transactional(run) : await run(em);
+        for (const effect of effects) await effect();
+        return result;
+    }
+
+    afterCommit(fn: Effect) {
+        const scope = this.scope.getStore();
+        if (scope) scope.effects.push(fn);
+        else return fn();
+    }
+
+    private async read<T>(model: Model<T>, filter: Fields, sort: Sort, limit?: number, offset = 0) {
+        const em = this.manager();
+        const query = model.find();
+        const where = query.cast(model, filter);
+        if (this.mongo) {
+            const collection = (em as MongoEntityManager).getCollection(model.modelName);
+            const cursor = collection.find(where, { session: em.getTransactionContext(), sort, skip: offset, limit });
+            return (await cursor.toArray()).map(row => model.hydrate(row));
+        }
+        const rows = await em.find(em.getMetadata().getByClassName(model.modelName).class, JSON.parse(JSON.stringify(where)), {
+            orderBy: sort, limit: limit || undefined, offset, disableIdentityMap: true,
+        });
+        // SQL columns for missing optional fields are NULL. Legacy JSON omits them.
+        return rows.map(row => model.hydrate(Object.fromEntries(
+            Object.entries(row).filter(([, value]) => value != null),
+        )));
+    }
+
+    async one<T>(model: Model<T>, filter: Fields, sort: Sort = {}) {
+        return (await this.read(model, filter, sort, 1))[0] ?? null;
+    }
+
+    many<T>(model: Model<T>, filter: Fields, sort: Sort = {}) {
+        return this.read(model, filter, sort);
+    }
+
+    async save<T extends mongoose.Document<unknown>>(doc: T): Promise<T> {
+        await doc.validate();
+        const model = doc.$model();
+        const em = this.manager();
+        const row = doc.toObject({ depopulate: true, transform: false });
+        if (doc.isNew) {
+            row.__v ??= 0;
+            if (this.mongo) {
+                await (em as MongoEntityManager).getCollection(model.modelName)
+                    .insertOne(row, { session: em.getTransactionContext() });
+            } else {
+                await em.insert(em.getMetadata().getByClassName(model.modelName).class, JSON.parse(JSON.stringify(row)));
+            }
+        } else {
+            const patch = Object.fromEntries(doc.directModifiedPaths().map(key => [key, row[key]]));
+            if (Object.keys(patch).length) await this.update(model, doc._id, patch);
+        }
+        return model.hydrate(row) as T;
+    }
+
+    private async update<T>(model: Model<T>, id: unknown, fields: Fields) {
+        const em = this.manager();
+        if (this.mongo) {
+            const _id = model.schema.path('_id').cast(id);
+            await (em as MongoEntityManager).getCollection(model.modelName)
+                .updateOne({ _id }, { $set: fields }, { session: em.getTransactionContext() });
+        } else {
+            await em.nativeUpdate(em.getMetadata().getByClassName(model.modelName).class, { _id: String(id) }, JSON.parse(JSON.stringify(fields)));
+        }
+    }
+
+    async patch<T>(model: Model<T>, id: unknown, fields: Fields) {
+        const doc = await this.one(model, { _id: id });
+        if (!doc) return null;
+        doc.set(fields);
+        return this.save(doc);
+    }
+
+    async append<T>(model: Model<T>, id: unknown, field: 'checks', value: unknown) {
+        const em = this.manager();
+        if (this.mongo) {
+            const _id = model.schema.path('_id').cast(id);
+            await (em as MongoEntityManager).getCollection<{ checks: unknown[] }>(model.modelName)
+                .updateOne({ _id }, { $push: { checks: value } }, { session: em.getTransactionContext() });
+        } else {
+            if (model.modelName !== 'VRSTest' || field !== 'checks') throw Error('Unsupported list field');
+            await (em as SqlEntityManager).execute(
+                "UPDATE vrstests SET checks=json_insert(COALESCE(checks,'[]'),'$[#]',?) WHERE _id=?",
+                [String(value), String(id)]);
+        }
+    }
+
+    async ensure<T>(model: Model<T>, filter: Fields, defaults: Fields) {
+        const existing = await this.one(model, filter);
+        if (existing) return existing;
+        const doc = new model({ ...defaults, ...filter });
+        await doc.validate();
+        const row = doc.toObject({ transform: false });
+        row.__v ??= 0;
+        const em = this.manager();
+        if (this.mongo) {
+            const where = model.find().cast(model, filter);
+            await (em as MongoEntityManager).getCollection(model.modelName)
+                .updateOne(where, { $setOnInsert: row }, { upsert: true, session: em.getTransactionContext() });
+        } else {
+            await em.upsert(em.getMetadata().getByClassName(model.modelName).class, JSON.parse(JSON.stringify(row)),
+                { onConflictFields: Object.keys(filter), onConflictAction: 'ignore' });
+        }
+        const saved = await this.one(model, filter);
+        if (!saved) throw Error('Failed to create ' + model.modelName);
+        return saved;
+    }
+
+    async page<T>(model: Model<T>, filter: Fields, options: PaginateOptions) {
+        const size = parseInt(String(options.limit), 10);
+        const limit = size >= 0 ? size : 10;
+        const page = Math.max(1, parseInt(String(options.page), 10) || 1);
+        const sort: Sort = {};
+        for (const key of (options.sortBy || '_id:desc').split(',')) {
+            const [field, order] = key.split(':');
+            if (model.schema.path(field)) sort[field] = order === 'desc' ? -1 : 1;
+        }
+        sort._id ??= Object.values(sort)[0] ?? -1;
+        const results = await this.read(model, filter, sort, limit, (page - 1) * limit);
+        const em = this.manager();
+        const where = model.find().cast(model, filter);
+        const totalResults = this.mongo
+            ? await (em as MongoEntityManager).getCollection(model.modelName).countDocuments(where, { session: em.getTransactionContext() })
+            : await em.count(em.getMetadata().getByClassName(model.modelName).class, JSON.parse(JSON.stringify(where)));
+        for (const key of options.populate?.split(',') ?? []) {
+            const ref = model.schema.path(key)?.options.ref;
+            if (!this.supports(ref)) continue;
+            for (const doc of results) {
+                const id = doc.get(key);
+                if (id) doc.set(key, await this.one(mongoose.model<mongoose.Document>(ref), { _id: id }));
+            }
+        }
+        return { results, page, limit, totalPages: Math.ceil(totalResults / limit), totalResults, timestamp: Date.now() };
+    }
+}

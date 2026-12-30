@@ -4,6 +4,7 @@ import log from '@lib/logger';
 import { RequestUser } from '@types';
 import { ApiError } from '../utils';
 import { HttpStatus } from '@utils';
+import { visual } from '../lib/visual';
 
 const remove = async (id: string, user: RequestUser) => {
     const logOpts = {
@@ -25,7 +26,7 @@ const remove = async (id: string, user: RequestUser) => {
     return suite;
 };
 
-const getByName = async (name: string) => Suite.findOne({ name }).exec();
+const getByName = async (name: string) => visual ? visual.one(Suite, { name }) : Suite.findOne({ name }).exec();
 
 export {
     getByName,

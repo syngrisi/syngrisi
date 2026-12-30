@@ -1,0 +1,288 @@
+import assert from 'node:assert/strict'
+import { fork } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { MongoClient } from 'mongodb'
+import { MongoMemoryServer, MongoMemoryReplSet } from 'mongodb-memory-server-core'
+
+const entry = resolve(process.argv[2] ?? fileURLToPath(new URL('../packages/syngrisi/dist/server/server.js', import.meta.url)))
+const drivers = ['mongoose', 'mikro-mongo', 'mikro-sqlite']
+const requestedDriver = process.argv[3]
+assert.ok(!requestedDriver || drivers.includes(requestedDriver), 'Unknown visual driver: ' + requestedDriver)
+
+// Opaque black and white 16×16 PNGs exercise identical and different pixel content.
+const black = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAEElEQVR4nGNgGAWjYBTAAAADEAABPywr7AAAAABJRU5ErkJggg==', 'base64')
+const white = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFElEQVR4nGP4TyJgGNUwqmH4agAAr639H708R/EAAAAASUVORK5CYII=', 'base64')
+const viewport = '16x16'
+const browser = 'chrome'
+const browserVersion = '125'
+const browserFullVersion = '125.0.6422.142'
+const os = 'linux'
+const app = 'Cycle smoke app'
+const suite = 'Cycle smoke suite'
+const branch = 'main'
+const testName = 'Cycle smoke test'
+const checkName = 'Cycle smoke check'
+const collections = ['vrsapps', 'vrssuites', 'vrsruns', 'vrstests', 'vrssnapshots', 'vrschecks', 'vrsbaselines']
+
+function form(fields) {
+    const body = new FormData()
+    for (const [name, value] of Object.entries(fields)) body.append(name, value)
+    return body
+}
+
+async function cycle(api, rollbackFile) {
+    const start = () => api('client/startSession', 200, {
+        method: 'POST',
+        body: form({
+            name: testName, app, suite, branch, viewport, browser, browserVersion, browserFullVersion, os,
+            run: 'Cycle smoke run', runident: 'visual-cycle', tags: '["@smoke"]',
+        }),
+    })
+    const session = await start()
+    assert.match(session._id, /^[a-f0-9]{24}$/)
+    assert.equal(session.status, 'Running')
+    assert.deepEqual(session.tags, ['@smoke'])
+
+    async function check(image, needsUpload, testid = session._id) {
+        const hashcode = createHash('sha512').update(image).digest('hex')
+        const body = form({
+            testid, name: checkName, appName: app, suitename: suite, branch,
+            viewport, browserName: browser, browserVersion, browserFullVersion, os, hashcode,
+        })
+        const request = { method: 'POST', body }
+        const response = await api('client/createCheck', needsUpload ? 206 : 200, request)
+        if (!needsUpload) return response
+        assert.equal(response.status, 'requiredFileData')
+        assert.equal(response.hashCode, hashcode)
+        body.append('file', new Blob([image], { type: 'image/png' }), 'check.png')
+        return api('client/createCheck', 200, request)
+    }
+
+    const initial = await check(black, true)
+    assert.equal(initial.status, 'new')
+    assert.match(initial.actualSnapshotId, /^[a-f0-9]{24}$/)
+    if (rollbackFile) {
+        const { DatabaseSync } = await import('node:sqlite')
+        const sqlite = new DatabaseSync(rollbackFile)
+        try {
+            sqlite.exec(`CREATE TRIGGER fail_accept BEFORE UPDATE ON vrschecks
+                WHEN NEW.markedAs='accepted' BEGIN SELECT RAISE(ABORT, 'forced approval failure'); END`)
+            await api('checks/' + initial._id + '/accept', 500, {
+                method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ baselineId: initial.actualSnapshotId }),
+            })
+            assert.equal(sqlite.prepare('SELECT count(*) n FROM vrsbaselines').get().n, 0)
+            assert.equal(sqlite.prepare('SELECT markedAs FROM vrschecks').get().markedAs, null)
+            sqlite.exec('DROP TRIGGER fail_accept')
+        } finally {
+            sqlite.close()
+        }
+    }
+    const accepted = await api('checks/' + initial._id + '/accept', 200, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baselineId: initial.actualSnapshotId }),
+    })
+    assert.equal(accepted.markedAs, 'accepted')
+    assert.equal(accepted.isCurrentlyAccepted, true)
+
+    const same = await check(black, false)
+    assert.equal(same.status, 'passed')
+    assert.equal(same.currentSnapshot.imghash, initial.currentSnapshot.imghash)
+    assert.equal(JSON.parse(same.result).rawMisMatchPercentage, 0)
+    assert.equal(same.baselineId, initial.actualSnapshotId)
+    assert.deepEqual(same.failReasons, [])
+
+    const different = await check(white, true)
+    assert.equal(different.status, 'failed')
+    assert.match(different.actualSnapshotId, /^[a-f0-9]{24}$/)
+    assert.notEqual(different.actualSnapshotId, initial.actualSnapshotId)
+    assert.equal(different.baselineId, initial.actualSnapshotId)
+    assert.deepEqual(different.failReasons, ['different_images'])
+    assert.match(different.diffId, /^[a-f0-9]{24}$/)
+    const mismatch = JSON.parse(different.result).rawMisMatchPercentage
+    assert.equal(mismatch, 100)
+
+    const stopped = await api('client/stopSession/' + session._id, 200, { method: 'POST', body: form({}) })
+    assert.equal(stopped._id, session._id)
+
+    async function list(resource, filter, count) {
+        const query = new URLSearchParams({ filter: JSON.stringify(filter) })
+        const page = await api(resource + '?' + query, 200)
+        assert.equal(page.totalResults, count, resource)
+        assert.equal(page.results.length, count, resource)
+        return page.results
+    }
+
+    const checks = await list('checks', { test: session._id }, 3)
+    const test = (await list('tests', { _id: session._id }, 1))[0]
+    const baseline = (await list('baselines', { name: checkName, branch, markedAs: 'accepted' }, 1))[0]
+    assert.equal(test.status, 'Failed')
+    assert.deepEqual(test.checks, [initial._id, same._id, different._id])
+    assert.equal(baseline.snapshootId, initial.actualSnapshotId)
+    assert.equal(baseline.app, session.app)
+    const populated = await api('checks?' + new URLSearchParams({
+        filter: JSON.stringify({ test: session._id }), limit: '1', page: '2',
+        sortBy: '_id:asc', populate: 'actualSnapshotId,test',
+    }), 200)
+    assert.equal(populated.totalResults, 3)
+    assert.equal(populated.totalPages, 3)
+    assert.equal(populated.results.length, 1)
+    assert.equal(populated.results[0]._id, same._id)
+    assert.equal(populated.results[0].test._id, session._id)
+    assert.equal(populated.results[0].actualSnapshotId._id, same.actualSnapshotId)
+    const statuses = [initial, same, different].map(created => {
+        const row = checks.find(check => check._id === created._id)
+        assert.ok(row, 'Check was not found in the session')
+        assert.equal(row.name, checkName)
+        assert.equal(row.test, session._id)
+        assert.equal(row.run, session.run)
+        assert.equal(row.actualSnapshotId, created.actualSnapshotId)
+        assert.equal(row.baselineId, initial.actualSnapshotId)
+        assert.deepEqual(row.status, [created.status])
+        assert.deepEqual(row.failReasons, created.failReasons)
+        assert.equal(row.isCurrentlyAccepted, created._id === initial._id)
+        return { status: row.status, failReasons: row.failReasons, accepted: row.isCurrentlyAccepted }
+    })
+
+    // Repeated approval must keep one baseline per identity and snapshot.
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const approved = await api('checks/' + different._id + '/accept', 200, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ baselineId: different.actualSnapshotId }),
+        })
+        assert.equal(approved.markedAs, 'accepted')
+        assert.equal(approved.isCurrentlyAccepted, true)
+    }
+    const history = await list('baselines', { name: checkName, branch, markedAs: 'accepted' }, 2)
+    assert.deepEqual(history.map(item => item.snapshootId).sort(),
+        [initial.actualSnapshotId, different.actualSnapshotId].sort())
+    const updated = await list('checks', { test: session._id }, 3)
+    // A check matching its own accepted snapshot retains its review badge.
+    assert.deepEqual(updated.filter(row => row.isCurrentlyAccepted).map(row => row._id).sort(),
+        [initial._id, different._id].sort())
+    const next = await start()
+    assert.equal(next.app, session.app)
+    assert.equal(next.run, session.run)
+    assert.equal(next.suite, session.suite)
+    const rechecked = await check(white, false, next._id)
+    assert.equal(rechecked.status, 'passed')
+    assert.equal(rechecked.baselineId, different.actualSnapshotId)
+    await api('client/stopSession/' + next._id, 200, { method: 'POST', body: form({}) })
+    return { keys: [session, initial, accepted, same, different, stopped, test, baseline, ...checks]
+        .map(item => Object.keys(item).sort()), statuses, mismatch, stopResponse: stopped.status, test: test.status, baseline: baseline.markedAs }
+}
+
+async function verifySqlite(file, uri) {
+    const { DatabaseSync } = await import('node:sqlite')
+    const sqlite = new DatabaseSync(file, { readOnly: true })
+    try {
+        for (const table of collections) {
+            const { count } = sqlite.prepare('SELECT count(*) AS count FROM ' + table).get()
+            assert.ok(count > 0, table + ' is empty in SQLite')
+        }
+    } finally {
+        sqlite.close()
+    }
+
+    const mongo = new MongoClient(uri)
+    try {
+        await mongo.connect()
+        for (const collection of collections) {
+            assert.equal(await mongo.db().collection(collection).countDocuments(), 0, collection + ' was written to MongoDB')
+        }
+    } finally {
+        await mongo.close()
+    }
+}
+
+async function exercise(driver, root, preload, uri, reopen = false) {
+    const sqliteFile = join(root, 'visual.sqlite')
+    const child = fork(entry, [], {
+        cwd: root, silent: true, execArgv: ['--require', preload],
+        env: {
+            PATH: process.env.PATH, SYNGRISI_DB_URI: uri,
+            SYNGRISI_APP_PORT: '3000', SYNGRISI_IMAGES_PATH: join(root, 'images') + '/',
+            SYNGRISI_AUTH: 'false', SYNGRISI_TEST_MODE: 'true', SYNGRISI_AI_TRIAGE_ENABLED: 'false',
+            SYNGRISI_VISUAL_DRIVER: driver, SYNGRISI_VISUAL_SQLITE_FILE: sqliteFile,
+        },
+    })
+    let output = ''
+    for (const stream of [child.stdout, child.stderr]) {
+        stream.on('data', chunk => { output = (output + chunk).slice(-3500) })
+    }
+    const closed = once(child, 'close')
+    try {
+        const [port] = await Promise.race([
+            once(child, 'message'),
+            closed.then(() => { throw Error('Server exited before listening') }),
+            delay(20000, null, { ref: false }).then(() => { throw Error('Server startup timed out') }),
+        ])
+        const api = async (path, status, init) => {
+            const response = await fetch('http://127.0.0.1:' + port + '/v1/' + path, {
+                signal: AbortSignal.timeout(8000), ...init,
+            })
+            const body = await response.text()
+            assert.equal(response.status, status, path + ' HTTP ' + response.status + ': ' + body)
+            return status >= 400 ? body : JSON.parse(body)
+        }
+        if (reopen) {
+            const baselines = await api('baselines?sortBy=createdDate:desc', 200)
+            assert.equal(baselines.totalResults, 2)
+            const checks = await api('checks?sortBy=_id:desc', 200)
+            assert.equal(checks.totalResults, 4)
+            assert.equal(checks.results[0].baselineId, baselines.results[0].snapshootId)
+            return
+        }
+        const result = await cycle(api, driver === 'mikro-sqlite' ? sqliteFile : null)
+        if (driver === 'mikro-sqlite') await verifySqlite(sqliteFile, uri)
+        return result
+    } catch (error) {
+        throw new Error(driver + ' visual cycle failed\n' + output, { cause: error })
+    } finally {
+        if (child.exitCode === null) child.kill()
+        const timer = setTimeout(() => child.kill('SIGKILL'), 12000)
+        await closed.finally(() => clearTimeout(timer))
+    }
+}
+
+const root = mkdtempSync(join(tmpdir(), 'syngrisi-cycle-'))
+const preload = join(root, 'loopback.cjs')
+let db
+try {
+    writeFileSync(preload, `
+        const { Server } = require('node:net')
+        const listen = Server.prototype.listen
+        Server.prototype.listen = function (port, ...args) {
+            if (String(port) !== process.env.SYNGRISI_APP_PORT) return listen.call(this, port, ...args)
+            this.once('listening', () => process.send(this.address().port))
+            return listen.call(this, 0, '127.0.0.1', ...args)
+        }
+    `)
+    db = process.env.VISUAL_SMOKE_REPLICA === '1'
+        ? await MongoMemoryReplSet.create({ replSet: { count: 1, ip: '127.0.0.1' } })
+        : await MongoMemoryServer.create({ instance: { ip: '127.0.0.1' } })
+    let reference
+    for (const driver of requestedDriver ? [requestedDriver] : drivers) {
+        const dir = join(root, driver)
+        mkdirSync(dir)
+        const result = await exercise(driver, dir, preload, db.getUri('VisualCycleTest_' + driver))
+        await exercise(driver, dir, preload, db.getUri('VisualCycleTest_' + driver), true)
+        reference ??= result
+        assert.deepEqual(result, reference, driver + ' diverged from the Mongoose visual cycle')
+        console.log(driver, 'visual cycle OK', result.statuses.map(row => row.status[0]).join(', '))
+    }
+} finally {
+    try {
+        await db?.stop()
+    } finally {
+        rmSync(root, { recursive: true, force: true })
+    }
+}

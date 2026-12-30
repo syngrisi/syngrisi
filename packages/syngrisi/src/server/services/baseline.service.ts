@@ -10,9 +10,11 @@ import { IdentType } from '@utils/buildIdentObject';
 import { BaselineDocument } from '../models/Baseline.model';
 import { CreateCheckParamsExtended } from '../../types/Check';
 import { Types } from 'mongoose';
+import { visual } from '../lib/visual';
 
 async function findAcceptedBaselineByIdent(ident: IdentType) {
     const identFieldsAccepted = Object.assign(buildIdentObject(ident), { markedAs: 'accepted' });
+    if (visual) return visual.one(Baseline, { ...identFieldsAccepted }, { createdDate: -1 });
     return Baseline.findOne(identFieldsAccepted, {}, { sort: { createdDate: -1 } });
 }
 
@@ -26,7 +28,9 @@ export async function getAcceptedBaseline(params: IdentType) {
     // branch's accepted baseline instead of treating the check as new/not_accepted. Accepting a
     // check still creates a baseline scoped to the check's own branch (see check.service.ts accept).
     // This fallback is opt-in via `branchFallbackEnabled` (default false).
-    const app = await App.findById(params.app).select('mainBranch branchFallbackEnabled').lean();
+    const app = visual
+        ? await visual.one(App, { _id: params.app })
+        : await App.findById(params.app).select('mainBranch branchFallbackEnabled').lean();
     if (app?.branchFallbackEnabled && app?.mainBranch && app.mainBranch !== params.branch) {
         const fallbackBaseline = await findAcceptedBaselineByIdent({ ...params, branch: app.mainBranch });
         if (fallbackBaseline) {
@@ -39,6 +43,10 @@ export async function getAcceptedBaseline(params: IdentType) {
 }
 
 export async function getLastSuccessCheck(identifier: RequiredIdentOptionsType) {
+    if (visual) {
+        const checks = await visual.many(Check, identifier, { updatedDate: -1 });
+        return checks.find((check) => check.status.includes('new') || check.status.includes('passed'));
+    }
     const condition = [{
         ...identifier,
         status: 'new',
@@ -50,6 +58,10 @@ export async function getLastSuccessCheck(identifier: RequiredIdentOptionsType) 
 }
 
 export async function getNotPendingChecksByIdent(identifier: RequiredIdentOptionsType) {
+    if (visual) {
+        const checks = await visual.many(Check, identifier, { updatedDate: -1 });
+        return checks.filter((check) => !check.status.includes('pending'));
+    }
     return Check.find({
         ...identifier,
         status: { $ne: 'pending' },
@@ -96,7 +108,9 @@ export async function inspectBaseline(
             newCheckParams.failReasons.push('invalid_baseline');
         }
         Object.assign(params, updateCheckParamsFromBaseline(newCheckParams, storedBaseline));
-        currentBaselineSnapshot = await Snapshot.findById(storedBaseline.snapshootId);
+        currentBaselineSnapshot = visual
+            ? await visual.one(Snapshot, { _id: storedBaseline.snapshootId })
+            : await Snapshot.findById(storedBaseline.snapshootId);
         if (!currentBaselineSnapshot) {
             log.warn(`Baseline check name: '${newCheckParams.name}', id: '${storedBaseline.snapshootId}' exists, but snapshot is missing (Zombie Baseline). Treating as no baseline.`, logOpts);
             // Fallback logic as if baseline didn't exist or wasn't valid
@@ -137,13 +151,14 @@ export const getBaselines = async (filter: RequiredIdentOptionsType, options: Pa
         itemType: 'baseline',
         msgType: 'GET',
     };
-    const app = await App.findOne({ name: filter.app });
+    const app = visual ? await visual.one(App, { name: filter.app }) : await App.findOne({ name: filter.app });
     if (!app) {
         log.error(`Cannot find the app: '${filter.app}'`, logOpts);
         return {};
     }
     filter.app = app.id;
     log.debug(`Get baselines with filter: '${JSON.stringify(filter)}', options: '${JSON.stringify(options)}'`, logOpts);
+    if (visual) return visual.page(Baseline, filter, options);
     return Baseline.paginate(filter, options);
 };
 

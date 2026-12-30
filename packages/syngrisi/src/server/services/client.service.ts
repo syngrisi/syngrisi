@@ -1,3 +1,4 @@
+import { visual } from '../lib/visual';
 import { CheckDocument } from '@models';
 import { buildIdentObject, ident, errMsg, ApiError, prettyCheckParams } from '@utils';
 import log from "@logger";
@@ -112,7 +113,7 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
     const totalCheckHandleTime = 0;
 
     // Check if transactions are supported (requires replica set)
-    const useTransactions = await supportsTransactions();
+    const useTransactions = !visual && await supportsTransactions();
     let session: mongoose.ClientSession | undefined;
 
     if (useTransactions) {
@@ -138,7 +139,8 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
         test.suite = suite.id;
         test.creatorId = currentUser._id;
         test.creatorUsername = currentUser.username;
-        await test.save({ session });
+        if (visual) await visual.save(test);
+        else await test.save({ session });
 
         actualSnapshot = await prepareActualSnapshot(checkParam, snapshotFoundedByHashcode, logOpts, session);
         newCheckParams.actualSnapshotId = actualSnapshot.id;
@@ -168,18 +170,20 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
         await updateTestAfterCheck(test, check, logOpts, session);
 
         // Save DOM snapshot if provided (for RCA feature)
-        if (checkParam.domDump) {
-            try {
-                await domSnapshotService.createDomSnapshot({
-                    checkId: check.id,
-                    type: 'actual',
-                    content: checkParam.domDump,
-                });
-                log.debug(`DOM snapshot created for check: '${check.id}'`, logOpts);
-            } catch (domErr) {
-                // DOM snapshot is non-critical, log and continue
-                log.warn(`Failed to create DOM snapshot for check '${check.id}': ${errMsg(domErr)}`, logOpts);
-            }
+        const domDump = checkParam.domDump;
+        if (domDump) {
+            const saveDom = async () => {
+                try {
+                    await domSnapshotService.createDomSnapshot({
+                        checkId: savedCheck.id, type: 'actual', content: domDump,
+                    });
+                    log.debug(`DOM snapshot created for check: '${savedCheck.id}'`, logOpts);
+                } catch (domErr) {
+                    log.warn(`Failed to create DOM snapshot for check '${savedCheck.id}': ${errMsg(domErr)}`, logOpts);
+                }
+            };
+            if (visual) visual.afterCommit(saveDom);
+            else await saveDom();
         }
 
         const lastSuccessCheck = await BaselineService.getLastSuccessCheck(checkIdent);

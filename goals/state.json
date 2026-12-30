@@ -521,8 +521,12 @@
           "text": "Пройти E2E, миграцию из Git и обратное переключение"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Подключить App, Suite, Run, Test и Snapshot к серверным сервисам с сохранением валидации, значений по умолчанию и индексов"
+        },
+        {
+          "done": true,
+          "text": "Проверить через HTTP создание, принятие, смену эталона и перезапуск на трёх драйверах"
         }
       ],
       "criterion": "Одна команда запускает локальный интерфейс без mongod. Создание теста, сравнение, Review Queue, принятие и перезапуск проходят на обоих движках. Миграция и откат сохраняют эталоны и API.",
@@ -530,19 +534,21 @@
         "packages/syngrisi/src/server/lib/AppSettings/AppSettings.ts",
         "docs-src/adoption-2027/orm-migration.md",
         "orm-pilot/catalog.test.mjs",
-        "orm-pilot/server-smoke.mjs"
+        "orm-pilot/server-smoke.mjs",
+        "orm-pilot/cycle-smoke.mjs",
+        "packages/syngrisi/src/server/lib/visual.ts"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 13,
-      "next": "Подключить чтение App и Suite, сравнить API обоих драйверов и проверить откат.",
-      "note": "AppSettings переключается при запуске. Проверены кеш, семь запусков через HTTP и 204 серверных теста. Пять следующих моделей пока в пилоте. Сервер требует MongoDB.",
+      "next": "Перенести Review Queue и расширенные запросы, затем удаление и пересчёт. Проверить очистку PNG при сбоях и повтор на standalone.",
+      "note": "На Node.js 22 и 24 HTTP-цикл и перезапуск прошли через Mongoose, MikroORM с MongoDB и SQLite. Отдельно проверены replica set и откат принятия в SQLite. Сервер требует MongoDB для остальных функций.",
       "priority": 2,
-      "progress_at": 17,
+      "progress_at": 18,
       "stage": "implementation",
       "title": "Запустить полноценный Syngrisi на SQLite без MongoDB",
       "verdict": "pending",
-      "version": 3,
+      "version": 5,
       "wave": "2027 Q2"
     }
   ],
@@ -3569,6 +3575,141 @@
       "note": "AppSettings переключается при запуске. Проверены кеш, семь запусков через HTTP и 204 серверных теста. Пять следующих моделей пока в пилоте. Сервер требует MongoDB.",
       "verdict": "pending",
       "version": 3
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Перенести настройки и сохранить поведение кеша"
+            },
+            {
+              "done": false,
+              "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
+            },
+            {
+              "done": false,
+              "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
+            },
+            {
+              "done": false,
+              "text": "Пройти E2E, миграцию из Git и обратное переключение"
+            },
+            {
+              "done": false,
+              "text": "Подключить App, Suite, Run, Test и Snapshot к серверным сервисам с сохранением валидации, значений по умолчанию и индексов"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести настройки и сохранить поведение кеша"
+            },
+            {
+              "done": false,
+              "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
+            },
+            {
+              "done": false,
+              "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
+            },
+            {
+              "done": false,
+              "text": "Пройти E2E, миграцию из Git и обратное переключение"
+            },
+            {
+              "done": true,
+              "text": "Подключить App, Suite, Run, Test и Snapshot к серверным сервисам с сохранением валидации, значений по умолчанию и индексов"
+            },
+            {
+              "done": false,
+              "text": "Проверить через HTTP создание, принятие, смену эталона и перезапуск на трёх драйверах"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/cycle-smoke.mjs",
+        "packages/syngrisi/src/server/lib/visual.ts"
+      ],
+      "id": 13,
+      "next": "Перенести Review Queue, расширенные запросы, удаление и пересчёт. Проверить очистку PNG при сбоях и повтор на standalone.",
+      "note": "Семь моделей работают в основном цикле. Проверены новые, совпавшие и разные PNG, повторное принятие, пагинация, ссылки, перезапуск и откат при сбое SQLite. Сервер по-прежнему требует MongoDB.",
+      "verdict": "pending",
+      "version": 4
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Перенести настройки и сохранить поведение кеша"
+            },
+            {
+              "done": false,
+              "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
+            },
+            {
+              "done": false,
+              "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
+            },
+            {
+              "done": false,
+              "text": "Пройти E2E, миграцию из Git и обратное переключение"
+            },
+            {
+              "done": true,
+              "text": "Подключить App, Suite, Run, Test и Snapshot к серверным сервисам с сохранением валидации, значений по умолчанию и индексов"
+            },
+            {
+              "done": false,
+              "text": "Проверить через HTTP создание, принятие, смену эталона и перезапуск на трёх драйверах"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести настройки и сохранить поведение кеша"
+            },
+            {
+              "done": false,
+              "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
+            },
+            {
+              "done": false,
+              "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
+            },
+            {
+              "done": false,
+              "text": "Пройти E2E, миграцию из Git и обратное переключение"
+            },
+            {
+              "done": true,
+              "text": "Подключить App, Suite, Run, Test и Snapshot к серверным сервисам с сохранением валидации, значений по умолчанию и индексов"
+            },
+            {
+              "done": true,
+              "text": "Проверить через HTTP создание, принятие, смену эталона и перезапуск на трёх драйверах"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/cycle-smoke.mjs",
+        "packages/syngrisi/src/server/lib/visual.ts",
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "id": 13,
+      "next": "Перенести Review Queue и расширенные запросы, затем удаление и пересчёт. Проверить очистку PNG при сбоях и повтор на standalone.",
+      "note": "На Node.js 22 и 24 HTTP-цикл и перезапуск прошли через Mongoose, MikroORM с MongoDB и SQLite. Отдельно проверены replica set и откат принятия в SQLite. Сервер требует MongoDB для остальных функций.",
+      "verdict": "pending",
+      "version": 5
     }
   ],
   "lang": "ru",
@@ -4037,11 +4178,29 @@
       "request": "0543b0ba41a9d2bf8c453ca7e8996caac71ff13f6f12b7d7aaaa41d4dca91f03",
       "revision": 94
     },
+    "orm-cycle-30": {
+      "date": "2026-12-30",
+      "id": null,
+      "request": "467e1439570607f31fd761f1a2467d61d6639d064a20e9a5c41bbc8a0ceda0c0",
+      "revision": 104
+    },
     "orm-drivers-next-30": {
       "date": "2026-12-30",
       "id": 13,
       "request": "2f1e67ccd1ea500416c038bf479fe63f70756832c812d746fd6c0f2e42d72881",
       "revision": 103
+    },
+    "orm-http-cycle-30": {
+      "date": "2026-12-30",
+      "id": 13,
+      "request": "b3b164118a66c32590cf4a0e532319bbb1acb5aadaf21e4104a9413fc5c09dea",
+      "revision": 105
+    },
+    "orm-http-cycle-tested-30": {
+      "date": "2026-12-30",
+      "id": 13,
+      "request": "97d9f3ee0d75ceb4acf8fc27178cb810b08e248edaf713c61bbaf614b679de30",
+      "revision": 106
     },
     "orm-local-server-20261230": {
       "date": "2026-12-30",
@@ -4404,9 +4563,9 @@
       "revision": 52
     }
   },
-  "revision": 103,
+  "revision": 106,
   "schema": 1,
-  "seal": "8a884e7dd057c8c5e5cb32a6ff582c68faa812dfaff790f31f33e986724733f9",
+  "seal": "43226a6ab3a9c2e54c643b4e3601a8b08afc83e98fd006e9b349fbe8e3dfbe9c",
   "sessions": [
     "adoption-20261230",
     "improve-charts-20261230",
@@ -4424,7 +4583,8 @@
     "url-report-nav-20261230",
     "standalone-cli-20261230",
     "orm-pilot-20261230",
-    "orm-next-20261230"
+    "orm-next-20261230",
+    "orm-cycle-30"
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"
 }

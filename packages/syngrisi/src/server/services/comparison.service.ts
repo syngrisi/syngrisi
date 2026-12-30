@@ -1,3 +1,4 @@
+import { visual } from '../lib/visual';
 import path from 'path';
 import { promises as fsp } from 'fs';
 import { Baseline } from '@models';
@@ -67,11 +68,13 @@ export const compareSnapshots = async (baselineSnapshot: SnapshotDocument, actua
         if (diff.stabMethod && diff.vOffset) {
             if (diff.stabMethod === 'downup') {
                 actual.vOffset = -diff.vOffset;
-                await actual.save();
+                if (visual) await visual.save(actual);
+                else await actual.save();
             }
             if (diff.stabMethod === 'updown') {
                 baselineSnapshot.vOffset = -diff.vOffset;
-                await baselineSnapshot.save();
+                if (visual) await visual.save(baselineSnapshot);
+                else await baselineSnapshot.save();
             }
         }
         return diff;
@@ -131,7 +134,7 @@ export const compareCheck = async (
         try {
             log.debug(`'the check with name: '${newCheckParams.name}' isn't new, make comparing'`, logOpts);
 
-            const baseline = await Baseline.findOne({ snapshootId: expectedSnapshot._id }).exec();
+            const baseline = visual ? await visual.one(Baseline, { snapshootId: expectedSnapshot._id }) : await Baseline.findOne({ snapshootId: expectedSnapshot._id }).exec();
             const compareOptions: CompareSnapshotsOptions = { vShifting: newCheckParams.vShifting };
 
             if (baseline) {
