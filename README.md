@@ -4,11 +4,11 @@
 
 # Syngrisi
 
-### Open-source Visual Testing Platform — catch visual regressions before your users do.
+### Three failed checks. One missing checkout button.
 
-An **open-source visual regression testing platform** to capture screenshots from your
-automated tests, compare them against approved baselines, and review every pixel change
-in a fast, self-hosted web UI.
+See what changed, review related checks, and share the evidence with your team.
+Syngrisi compares screenshots from automated tests with approved baselines, then gives your
+team a self-hosted place to review each change.
 
 [![npm](https://img.shields.io/npm/v/@syngrisi/syngrisi?color=6366f1&label=npm)](https://www.npmjs.com/package/@syngrisi/syngrisi)
 [![CI](https://img.shields.io/github/actions/workflow/status/syngrisi/syngrisi/ci.yml?branch=main&label=CI)](https://github.com/syngrisi/syngrisi/actions)
@@ -21,6 +21,17 @@ in a fast, self-hosted web UI.
 
 ---
 
+## Try a visual review
+
+[![Checkout example with the missing payment button highlighted](assets/screenshots/checkout-preview.png)](docs-src/adoption-2027/try.html)
+
+Download or clone this repository and open either HTML file in your browser. No account, database or server is required for the demos. GitHub shows the source when you click the file links.
+
+- **[Compare two screenshots](docs-src/adoption-2027/try.html)** — explore the checkout example or select two same-sized PNG or JPEG files. The preview compares pixels locally, up to 4 megapixels and 16 MB per file.
+- **[Review 12 example checks](docs-src/adoption-2027/review.html)** — inspect related changes, mark a defect, approve a baseline or undo a decision. Reload to reset.
+
+These interactive prototypes use sample screens and a simplified comparison. For persistent baselines and automated testing, follow the [Quick Start](#-quick-start).
+
 ## 🎬 Demo
 
 https://github.com/user-attachments/assets/24a666f0-6dc5-439d-be9a-8d7b2e411655
@@ -28,16 +39,14 @@ https://github.com/user-attachments/assets/24a666f0-6dc5-439d-be9a-8d7b2e411655
 
 ## Why Syngrisi?
 
-Visual bugs — a broken layout, a clipped chart, a shifted button — slip straight through
-unit tests and code review. Dedicated visual testing clouds catch them, but they are
-expensive, send your screenshots to someone else's servers, and lock you in.
-
-**Syngrisi gives you the same workflow, open-source and self-hosted:**
+Visual checks help catch layout changes that ordinary unit tests may not cover. Syngrisi
+provides an open-source, self-hosted workflow to compare and review those changes:
 
 - 🆓 **Free & MIT-licensed** — no per-screenshot pricing, no seat limits.
 - 🔒 **Your data stays yours** — runs entirely on your own infrastructure.
 - 🔌 **Drop-in SDKs** for Playwright, WebdriverIO and Cucumber, plus a REST API.
-- 🐳 **Up in one command** with Docker.
+- 🐳 **Docker setup** with a Compose configuration. First use requires configuring
+  and running the server and connecting a test project.
 
 ## ✨ Features
 
@@ -47,9 +56,9 @@ expensive, send your screenshots to someone else's servers, and lock you in.
 - 🌐 **Cross-browser, OS & viewport** — capture and group results by browser, platform, viewport and git branch.
 - ✅ **Review workflow** — accept/reject baselines, mark checks as bugs, batch-accept, and share single checks via link.
 - 🧭 **Powerful filtering & grouping** — group by run, suite, browser, platform or status; build nested `AND`/`OR` filters.
-- 🧠 **AI Triage** _(beta)_ — a vision-LLM classifies each failed check (intended change / likely bug / noise) with a confidence score; auto-accept policies, per-project prompts & verdicts, and a fully self-hosted local-model option via Ollama.
-- 🎯 **AI Match** _(beta)_ — from one failed check, instantly find the **same visual change** on every other resolution and browser, ranked by a similarity score — review the whole cluster of "one bug, many viewports" in a single pass. 100% local, no model required.
-- 🤖 **Root Cause Analysis** _(beta)_ — captures a DOM snapshot alongside each screenshot to help explain **why** a check changed.
+- 🧠 **AI Triage** _(beta, optional)_ — a configured vision model can suggest a verdict for a failed check. Review suggestions before accepting a change. Providers include self-hosted local models through Ollama.
+- 🎯 **AI Match** _(beta)_ — from one failed check, instantly find **similar visual changes** on other resolutions and browsers, ranked by a similarity score — review the whole cluster of "one bug, many viewports" in a single pass. 100% local, no model required.
+- 🤖 **Root Cause Analysis** _(beta)_ — stores a DOM snapshot alongside a screenshot to help investigate what changed.
 - 🕰️ **Baseline Time Machine** — scrub through a check's accepted baselines over time with a history slider, with an optional AI-generated one-line summary of what changed between steps; open it from the baselines grid or straight from a check's context menu.
 - 🔐 **Auth, roles & SSO** — username/password, API keys, plus OAuth2 / SAML 2.0 single sign-on and an admin panel.
 - 🧩 **Plugin system & rich configuration** — extend behaviour and tune everything through environment variables.
@@ -81,15 +90,10 @@ expensive, send your screenshots to someone else's servers, and lock you in.
 
 ## ✨ NEW: AI Triage — let AI sort the red from the real _(beta)_
 
-> **Stop drowning in red diffs.** A wall of failed checks after a refactor is the worst
-> part of visual testing. Syngrisi now puts a **vision-LLM on triage duty**: it looks at
-> the baseline, the actual and the diff, and tells you what each change actually is.
+A vision model can inspect the baseline, current screenshot and difference image to suggest which checks need attention. Test it on your own examples before relying on its suggestions.
 
-- 🧠 **Every failed check gets a verdict** — `intended change`, `likely bug`, `noise` or
-  `uncertain`, with a confidence score and a one-line reason ("header overlaps content",
-  "image failed to load", "dynamic timestamp updated").
-- ⚡ **Auto-accept the boring stuff** — let intended changes and rendering noise accept
-  themselves above a confidence threshold; real bugs are always kept for a human.
+- 🧠 **Suggested verdicts** — intended change, likely bug, noise or uncertain, with a confidence score and a short explanation.
+- ⚡ **Optional auto-acceptance** — keep manual review enabled until you have measured misses and false approvals for your project.
 - 🗂️ **Triage at a glance** — group and filter the grid by AI verdict, so "9 noise, 3 real
   regressions" replaces "47 red checks". Verdicts update live, no reload.
 - 🔒 **100% private — bring your own model** — point it at a **local model via Ollama**
@@ -125,8 +129,7 @@ expensive, send your screenshots to someone else's servers, and lock you in.
 https://github.com/user-attachments/assets/3dca7b0f-5056-423d-bef7-81d2ac6f6125
 
 
-- 🎯 **Same change, everywhere** — finds the identical diff across other resolutions **and**
-  other browsers in the run, not just look-alikes by name.
+- 🎯 **Same change, everywhere** — ranks candidate matches from other resolutions and browsers by visual similarity. Check each candidate before applying a decision.
 - 📊 **Ranked by similarity** — each match shows a `~NN%` score so the closest siblings sort
   to the top; the main grid filters down to just the cluster, auto-expanded.
 - ⚡ **Instant & 100% local** — built on a lightweight colour-histogram change descriptor, **no
