@@ -53,7 +53,7 @@ function approve(id) {
     return check({ ...sample, approve: true, expectedBaseline: baseline })
 }
 
-async function serve(id) {
+async function serve(id, onListening) {
     const { sample, result, baseline } = load(id)
     const route = '/' + randomUUID()
     const action = route + '/approve'
@@ -86,8 +86,10 @@ async function serve(id) {
     })
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
-    console.log('http://127.0.0.1:' + server.address().port + route)
+    const url = 'http://127.0.0.1:' + server.address().port + route
+    console.log(url)
     console.error('Local report. Stop with Ctrl+C.')
+    onListening?.(url)
     return server
 }
 

@@ -7,8 +7,9 @@
     "node": ">=22.19.0"
   },
   "scripts": {
+    "pack:standalone": "node pack.cjs",
     "start": "node demo.cjs",
-    "test": "node --test cli.test.cjs local.test.cjs report.test.cjs ../scripts/adoption-diagnose.test.cjs"
+    "test": "node --test cli.test.cjs open.test.cjs local.test.cjs report.test.cjs ../scripts/adoption-diagnose.test.cjs"
   },
   "dependencies": {
     "@syngrisi/core-api": "3.19.1",

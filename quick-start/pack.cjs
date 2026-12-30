@@ -1,0 +1,33 @@
+const { execFileSync } = require('node:child_process')
+const { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { dirname, join } = require('node:path')
+const { version, engines, dependencies, packageManager } = require('./package.json')
+
+const output = join(__dirname, 'dist', `syngrisi-quick-start-${version}.tgz`)
+const stage = mkdtempSync(join(tmpdir(), 'syngrisi-pack-'))
+try {
+    // Preserve relative imports while keeping local runs and dependencies out of the archive.
+    const files = [
+        'LICENSE', 'scripts/adoption-diagnose.cjs', 'assets/screenshots/checkout-preview.png',
+        ...['capture', 'cli', 'demo', 'local', 'migrate', 'open', 'report', 'review', 'sdk', 'url']
+            .map(name => `quick-start/${name}.cjs`),
+    ]
+    for (const file of files) {
+        const target = join(stage, file)
+        mkdirSync(dirname(target), { recursive: true })
+        copyFileSync(join(__dirname, '..', file), target)
+    }
+    chmodSync(join(stage, 'quick-start/cli.cjs'), 0o755)
+    const manifest = {
+        name: '@syngrisi/quick-start', version, private: true, license: 'MIT',
+        bin: { syngrisi: 'quick-start/cli.cjs' }, engines, dependencies,
+    }
+    writeFileSync(join(stage, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
+    const [guide] = readFileSync(join(__dirname, 'README.md'), 'utf8').split('## From a Syngrisi checkout')
+    writeFileSync(join(stage, 'README.md'), guide)
+    mkdirSync(dirname(output), { recursive: true })
+    execFileSync('corepack', [packageManager, 'pack', '--filename', output], { cwd: stage, stdio: 'inherit' })
+} finally {
+    rmSync(stage, { recursive: true, force: true })
+}

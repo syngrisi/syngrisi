@@ -1,12 +1,31 @@
 # Local Quick Start
 
+## Review a page in your application
+
+Use Node.js 22.19+ and Yarn Classic. Copy the standalone archive into your application directory. Install it once, then run the second command whenever you want to compare a page.
+
+```sh
+yarn add --dev file:./syngrisi-quick-start-0.1.0.tgz
+yarn syngrisi https://example.com
+```
+
+The first capture downloads headless Chromium if needed. The report opens in your default browser. Inspect the screenshot, click **Approve as baseline**, then stop the viewer with Ctrl+C. Run the same command again after editing the page. Use `--no-open` to print the local link without launching a browser, or `--name cart-mobile --viewport 390x844` to check a specific layout.
+
+Use `yarn syngrisi check URL` for JSON output (exit 0 for a match, 1 for a new or changed image, 2 for an error). Use `yarn syngrisi report` to review the latest capture. Run `yarn syngrisi demo` for a self-contained example.
+
+Approved images and the JSON manifest live in `.syngrisi/` under the working directory. Review them for sensitive data before committing. Reports and local SQLite history are ignored by Git. This single-user trial needs no database service. The archive is a local dependency, so keep it available for reinstalls.
+
+## From a Syngrisi checkout
+
+To give another project a standalone archive, run `corepack yarn --cwd quick-start pack:standalone` from the repository root. The archive is written to `quick-start/dist/`. Verify it with `node quick-start/package-smoke.cjs quick-start/dist/syngrisi-quick-start-0.1.0.tgz`.
+
 From the application repository, run the launcher in your Syngrisi checkout. Use Node.js 22.19+ and Corepack. Replace the example path with your own.
 
 ```sh
 /path/to/syngrisi/quick-start/syngrisi
 ```
 
-The first run installs pinned dependencies with Yarn Classic in the Syngrisi checkout and needs network access on a cold cache. It creates `.syngrisi/.gitignore` and `.syngrisi/state.sqlite` in the working directory. No changes to the application's dependencies, no Docker, database service or browser installation. Use `node /path/to/syngrisi/quick-start/syngrisi` if the launcher is not executable.
+The first run installs pinned dependencies with Yarn Classic in the Syngrisi checkout and needs network access on a cold cache. It creates `.syngrisi/.gitignore` and `.syngrisi/state.sqlite` in the working directory. The demo needs no Docker, database service or browser installation. Use `node /path/to/syngrisi/quick-start/syngrisi` if the launcher is not executable.
 
 The demo uses a temporary directory. It approves a sample image, changes one pixel, reports a simulated font-loading problem and restores the image. Expect **approved → passed → failed → passed**. On Node 22 the built-in SQLite driver prints an experimental warning. The standalone package pins Drizzle 1.0.0-rc.6. The main application still uses MongoDB.
 
