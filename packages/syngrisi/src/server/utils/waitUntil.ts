@@ -1,14 +1,7 @@
-export const waitUntil = async (cb: () => Promise<boolean>, attempts: number = 5, interval: number = 700): Promise<boolean> => {
-    let result = false;
-    let iteration = 0;
-    while (result === false) {
-        result = await cb();
-        await new Promise((r) => setTimeout(r, interval));
-        iteration += 1;
-
-        if (iteration > attempts) {
-            result = true;
-        }
+export const waitUntil = async (cb: () => Promise<boolean>, retries: number = 6, interval: number = 700): Promise<boolean> => {
+    for (let retry = 0; retry < retries; retry += 1) {
+        if (await cb()) return true;
+        await new Promise((resolve) => setTimeout(resolve, interval));
     }
-    return result;
+    return cb();
 };

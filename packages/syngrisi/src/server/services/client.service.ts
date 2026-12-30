@@ -54,9 +54,15 @@ async function supportsTransactions(): Promise<boolean> {
             return false;
         }
         const adminDb = mongoose.connection.db.admin();
-        const serverStatus = await adminDb.serverStatus();
-        // Check if running as part of a replica set
-        return serverStatus.repl !== undefined;
+        // Only topology is needed here. Avoid collecting full server statistics per check.
+        try {
+            const hello = await adminDb.command({ hello: 1 });
+            return hello.setName !== undefined;
+        } catch (error) {
+            // Older MongoDB versions do not implement hello.
+            if ((error as { code?: number })?.code !== 59) throw error;
+            return (await adminDb.serverStatus()).repl !== undefined;
+        }
     } catch (e) {
         log.warn(`Failed to detect MongoDB replica set: ${errMsg(e)}. Transactions will be disabled.`);
         return false;

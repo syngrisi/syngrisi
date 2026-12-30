@@ -111,10 +111,12 @@ export const endSession = async (testId: string, username: string) => {
         itemType: 'test',
         ref: testId,
     };
-    await waitUntil(async () => (await Check.find({ test: testId }).exec()).filter((ch) => ch.status.toString() !== 'pending').length > 0);
-    const sessionChecks = await Check.find({ test: testId }).lean().exec();
-
-    const checksStatuses = sessionChecks.map((x) => x.status[0]);
+    let checksStatuses: string[] = [];
+    await waitUntil(async () => {
+        const sessionChecks = await Check.find({ test: testId }, { _id: 0, status: 1 }).lean().exec();
+        checksStatuses = sessionChecks.map((check) => check.status[0]);
+        return checksStatuses.length > 0 && checksStatuses.every((status) => status !== 'pending');
+    });
     const status = calculateTestStatus(checksStatuses);
     const blinking = checksStatuses.filter((g) => g === 'blinking').length;
     const testParams = {
