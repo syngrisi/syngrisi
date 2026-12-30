@@ -179,11 +179,11 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
                     });
                     log.debug(`DOM snapshot created for check: '${savedCheck.id}'`, logOpts);
                 } catch (domErr) {
+                    if (visual) throw domErr;
                     log.warn(`Failed to create DOM snapshot for check '${savedCheck.id}': ${errMsg(domErr)}`, logOpts);
                 }
             };
-            if (visual) visual.afterCommit(saveDom);
-            else await saveDom();
+            await saveDom();
         }
 
         const lastSuccessCheck = await BaselineService.getLastSuccessCheck(checkIdent);

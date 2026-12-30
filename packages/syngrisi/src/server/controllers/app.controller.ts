@@ -5,6 +5,7 @@ import { Request, Response } from "express"
 import { config } from "@config";
 import mongoose from 'mongoose';
 import { env } from "@env";
+import { visual, visualWrite } from '../lib/visual';
 import { App } from '../models';
 import { appSettings } from '@settings';
 
@@ -73,7 +74,9 @@ const updateTriagePolicy = catchAsync(async (req: Request, res: Response) => {
     if (req.body.branchFallbackEnabled !== undefined) set.branchFallbackEnabled = req.body.branchFallbackEnabled;
     if (req.body.retentionDays !== undefined) set.retentionDays = Number(req.body.retentionDays);
     if (req.body.retentionEnabled !== undefined) set.retentionEnabled = req.body.retentionEnabled;
-    const app = await App.findByIdAndUpdate(id, { $set: set }, { new: true }).exec();
+    const store = visual;
+    const app = store ? await visualWrite(() => store.patch(App, id, set))
+        : await App.findByIdAndUpdate(id, { $set: set }, { new: true }).exec();
     if (!app) {
         res.status(HttpStatus.NOT_FOUND).json({ error: 'App not found' });
         return;

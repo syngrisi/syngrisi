@@ -10,6 +10,7 @@ import { IdentType } from '@utils/buildIdentObject';
 import { BaselineDocument } from '../models/Baseline.model';
 import { CreateCheckParamsExtended } from '../../types/Check';
 import { Types } from 'mongoose';
+import { domSnapshotService } from './dom-snapshot.service';
 import * as snapshotService from './snapshot.service';
 import { visual, visualWrite } from '../lib/visual';
 
@@ -194,6 +195,7 @@ export const remove = (id: string, user: { username: string }) => visualWrite(as
     if (!baseline) {
         throw new ApiError(HttpStatus.NOT_FOUND, `cannot remove baseline with id: '${id}', not found`);
     }
+    if (visual) await domSnapshotService.removeDomSnapshotsByBaselineId(id);
     if (visual && baseline.snapshootId) await snapshotService.remove(String(baseline.snapshootId));
     return baseline;
 });
@@ -261,7 +263,10 @@ export async function promoteBaselines(params: PromoteBaselinesParams): Promise<
         msgType: 'PROMOTE',
     };
 
-    const sourceBaselines = await Baseline.find({ app: appId, branch: fromBranch, markedAs: 'accepted' } as any).exec();
+    const criteria = { app: appId, branch: fromBranch, markedAs: 'accepted' };
+    const sourceBaselines = visual
+        ? await visual.many(Baseline, criteria, { createdDate: 1, _id: 1 })
+        : await Baseline.find(criteria as any).exec();
     log.info(`promoting ${sourceBaselines.length} accepted baseline(s) for app: '${appId}' from branch: '${fromBranch}' to branch: '${toBranch}'`, logOpts);
 
     let promoted = 0;
@@ -300,7 +305,15 @@ export async function promoteBaselines(params: PromoteBaselinesParams): Promise<
             },
         };
 
-        await Baseline.findOneAndUpdate(filter as any, update, { new: true, upsert: true }).exec();
+        if (visual) {
+            const target = await visual.ensure(Baseline, filter, { ...update.$setOnInsert, ...update.$set });
+            target.set(update.$set);
+            await visual.save(target);
+            const dom = await domSnapshotService.getDomSnapshotByBaselineId(String(source._id));
+            if (dom) await domSnapshotService.referenceDom(dom, String(target._id));
+        } else {
+            await Baseline.findOneAndUpdate(filter as any, update, { new: true, upsert: true }).exec();
+        }
         promoted += 1;
     }
 
@@ -317,12 +330,12 @@ export type PromoteRunParams = { runId: string, user: { _id: unknown; username: 
 export async function promoteRun(params: PromoteRunParams): Promise<PromoteBaselinesResult> {
     const { runId, user } = params;
 
-    const run = await Run.findById(runId).exec();
+    const run = visual ? await visual.one(Run, { _id: runId }) : await Run.findById(runId).exec();
     if (!run) {
         throw new ApiError(HttpStatus.NOT_FOUND, `cannot promote baselines, run not found, id: '${runId}'`);
     }
 
-    const app = await App.findById(run.app).exec();
+    const app = visual ? await visual.one(App, { _id: run.app }) : await App.findById(run.app).exec();
     if (!app) {
         throw new ApiError(HttpStatus.NOT_FOUND, `cannot promote baselines, app not found for run: '${runId}'`);
     }
@@ -331,7 +344,9 @@ export async function promoteRun(params: PromoteRunParams): Promise<PromoteBasel
     }
     const toBranch = app.mainBranch;
 
-    const branches: string[] = await Check.distinct('branch', { run: runId } as any);
+    const branches: string[] = visual
+        ? [...new Set((await visual.many(Check, { run: runId }, {}, ['branch'])).flatMap(c => c.branch ? [c.branch] : []))]
+        : await Check.distinct('branch', { run: runId } as any);
 
     let promoted = 0;
     for (const fromBranch of branches) {

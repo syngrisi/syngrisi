@@ -10,7 +10,7 @@ import { env } from '../envConfig';
 
 // Mongoose remains the source of validation, defaults, BSON casts and API transforms
 // while the two experimental drivers take over persistence for the visual cycle.
-const names = ['VRSApp', 'VRSSuite', 'VRSRun', 'VRSTest', 'VRSSnapshot', 'VRSCheck', 'VRSBaseline'];
+const names = ['VRSApp', 'VRSSuite', 'VRSRun', 'VRSTest', 'VRSSnapshot', 'VRSCheck', 'VRSBaseline', 'VRSDomSnapshot'];
 type Fields = Record<string, unknown>;
 type Sort = Record<string, 1 | -1>;
 type Effect = () => unknown;
@@ -69,9 +69,26 @@ export async function openVisual(uri: string) {
             await sql.execute('PRAGMA busy_timeout = 3000');
             const tables = await sql.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
             if (!tables.length) await orm.schema.create();
-            else if (tables.length !== names.length || names.some(n =>
-                !tables.some(table => table.name === mongoose.model(n).collection.name))) {
-                throw Error('Expected a dedicated visual SQLite file');
+            else {
+                const existing = new Set(tables.map(table => table.name));
+                const required = names.filter(n => n !== 'VRSDomSnapshot').map(n => mongoose.model(n).collection.name);
+                if (required.some(table => !existing.has(table)) ||
+                    existing.size !== required.length + Number(existing.has('vrsdomsnapshots'))) {
+                    throw Error('Expected a dedicated visual SQLite file');
+                }
+                // Additive migration for the initial seven-table local database.
+                if (!existing.has('vrsdomsnapshots')) {
+                    await sql.execute(`CREATE TABLE vrsdomsnapshots (
+                        _id TEXT PRIMARY KEY, checkId TEXT NOT NULL, baselineId TEXT, type TEXT NOT NULL,
+                        filename TEXT NOT NULL, hash TEXT NOT NULL, compressed INTEGER NOT NULL,
+                        originalSize REAL NOT NULL, compressedSize REAL, createdDate DATETIME, __v REAL
+                    )`);
+                }
+            }
+            await sql.execute(`CREATE INDEX IF NOT EXISTS review_queue ON vrschecks
+                (run, app, branch, _id DESC, creatorUsername, status, markedAs)`);
+            for (const key of ['checkId', 'baselineId', 'hash', 'filename']) {
+                await sql.execute(`CREATE INDEX IF NOT EXISTS dom_${key}_idx ON vrsdomsnapshots (${key})`);
             }
         }
         visual = new VisualStore(orm, mongo, transactions);

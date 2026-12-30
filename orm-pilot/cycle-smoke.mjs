@@ -1,3 +1,4 @@
+import { workflows } from './workflows.mjs'
 import { queueSmoke } from './queue-smoke.mjs'
 import { cleanupSmoke } from './cleanup-smoke.mjs'
 import { reviewFailedCheck } from './browser-smoke.mjs'
@@ -212,7 +213,7 @@ async function verifySqlite(file, uri) {
     const mongo = new MongoClient(uri)
     try {
         await mongo.connect()
-        for (const collection of collections) {
+        for (const collection of [...collections, 'vrsdomsnapshots']) {
             assert.equal(await mongo.db().collection(collection).countDocuments(), 0, collection + ' was written to MongoDB')
         }
     } finally {
@@ -282,6 +283,7 @@ async function exercise(driver, root, preload, uri, reopen = null) {
             }
             if (reopen.readOnly) return
             await cleanupSmoke(api, { ...reopen, driver, imagesPath: join(root, 'images'), sqliteFile: sqlite ? sqliteFile : undefined })
+            if (driver !== 'mongoose') await workflows(api, driver, black, white, local ? root : undefined)
             if (local) {
                 // Independent SDK clients can start the same run concurrently.
                 const sessions = await Promise.all(Array.from({ length: 4 }, (_, index) =>

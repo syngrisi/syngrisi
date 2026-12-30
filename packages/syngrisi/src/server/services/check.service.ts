@@ -398,12 +398,13 @@ const accept = async (
             await domSnapshotService.linkDomSnapshotToBaseline(id, baseline._id.toString());
             log.debug(`DOM snapshot linked to baseline: '${baseline._id}'`, logOpts);
         } catch (domErr) {
+            if (visual) throw domErr;
             log.warn(`Failed to link DOM snapshot to baseline: ${domErr}`, logOpts);
         }
     };
 
     if (visual) {
-        visual.afterCommit(linkDomSnapshot);
+        await linkDomSnapshot();
         await visual.save(check);
     } else {
         await linkDomSnapshot();
@@ -498,11 +499,11 @@ async function removeCheck(id: string, user: RequestUser): Promise<CheckDocument
                 await domSnapshotService.removeDomSnapshotsByCheckId(id);
                 log.debug(`DOM snapshots removed for check: ${id}`, logMeta);
             } catch (domErr) {
+                if (visual) throw domErr;
                 log.warn(`Failed to remove DOM snapshots for check ${id}: ${domErr}`, logMeta);
             }
         };
-        if (visual) visual.afterCommit(removeDomSnapshots);
-        else await removeDomSnapshots();
+        await removeDomSnapshots();
 
         return check;
     } catch (e: unknown) {

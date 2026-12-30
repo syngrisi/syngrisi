@@ -47,7 +47,7 @@ export const config = {
         return devices;
     },
     defaultImagesPath: localDir ? path.join(localDir, 'images') + path.sep : env.SYNGRISI_IMAGES_PATH,
-    domSnapshotsPath: env.SYNGRISI_DOM_SNAPSHOTS_PATH || env.SYNGRISI_IMAGES_PATH,
+    domSnapshotsPath: localDir ? path.join(localDir, 'dom') : env.SYNGRISI_DOM_SNAPSHOTS_PATH || env.SYNGRISI_IMAGES_PATH,
     connectionString: env.SYNGRISI_DB_URI || 'mongodb://127.0.0.1:27017/SyngrisiDb',
     host: localDir ? '127.0.0.1' : env.SYNGRISI_HOSTNAME,
     port: env.SYNGRISI_APP_PORT || 3000,
@@ -108,7 +108,7 @@ if (!fs.existsSync(config.defaultImagesPath)) {
     fs.mkdirSync(config.defaultImagesPath, { recursive: true });
 }
 
-if (!localDir && config.domSnapshotsPath !== config.defaultImagesPath && !fs.existsSync(config.domSnapshotsPath)) {
+if (config.domSnapshotsPath !== config.defaultImagesPath && !fs.existsSync(config.domSnapshotsPath)) {
     fs.mkdirSync(config.domSnapshotsPath, { recursive: true });
 }
 

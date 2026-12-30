@@ -169,6 +169,11 @@ export const appServerFixture = base.extend<{ appServer: AppServerFixture }>({
             return [key, value];
           }),
       );
+      // MongoDB cleanup cannot reset the visual SQLite store. Use a fresh file
+      // per scenario and include its path in the server reuse key.
+      if ((envOverrides.SYNGRISI_VISUAL_DRIVER ?? process.env.SYNGRISI_VISUAL_DRIVER) === 'mikro-sqlite') {
+        envOverrides.SYNGRISI_VISUAL_SQLITE_FILE = testInfo.outputPath('visual.sqlite');
+      }
       Object.entries(envOverrides).forEach(([k, v]) => {
         // Tag-set keys must be restored in teardown too, or they leak into every
         // following scenario of this worker (they are not in envKeysToReset).

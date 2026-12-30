@@ -5,7 +5,7 @@ import log from "../lib/logger";
 import { RequestUser } from '@types';
 import type { QueryFilter as FilterQuery } from 'mongoose';
 import { PaginateOptions, QueryResult } from '../models/plugins/utils';
-import { visual } from '../lib/visual';
+import { visual, visualWrite } from '../lib/visual';
 
 const toObjectId = (id: string) => {
     try {
@@ -111,7 +111,7 @@ const queryTestsDistinct = async (filter: FilterQuery<TestDocument>, options: Pa
     return tests;
 };
 
-const remove = async (id: string, user: RequestUser) => {
+const remove = (id: string, user: RequestUser) => visualWrite(async () => {
     const logOpts = {
         scope: 'removeTest',
         itemType: 'test',
@@ -123,18 +123,20 @@ const remove = async (id: string, user: RequestUser) => {
 
     try {
         log.debug(`try to delete all checks associated to test with ID: '${id}'`, logOpts);
-        const checks = await Check.find({ test: id });
+        const checks = visual
+            ? await visual.many(Check, { test: id }, {}, ['_id'])
+            : await Check.find({ test: id });
         for (const check of checks) {
-            await checkService.remove(check._id, user);
+            await checkService.remove(String(check._id), user);
         }
-        return Test.findByIdAndDelete(id);
+        return visual ? visual.remove(Test, id) : Test.findByIdAndDelete(id);
     } catch (e: unknown) {
         log.error(`cannot remove test with id: ${id} error: ${(e instanceof Error) ? e.stack : String(e)}`, logOpts);
-        throw new Error();
+        throw e;
     }
-};
+});
 
-const accept = async (
+const accept = (
     id: string,
     user: RequestUser,
     // When provided, only these checks of the test are accepted (e.g. the "AI
@@ -143,7 +145,7 @@ const accept = async (
     // accept the whole test (unchanged behaviour).
     checkIds?: string[],
     deps: { CheckModel?: typeof Check; acceptCheck?: typeof checkService.accept } = {},
-) => {
+) => visualWrite(async () => {
     const CheckModel = deps.CheckModel || Check;
     const acceptCheck = deps.acceptCheck || checkService.accept;
     const logOpts = {
@@ -159,13 +161,15 @@ const accept = async (
     const filter: FilterQuery<unknown> = scoped
         ? { test: id, _id: { $in: checkIds } }
         : { test: id };
-    const checks = await CheckModel.find(filter).exec();
+    const checks = visual && !deps.CheckModel
+        ? await visual.many(Check, filter, {}, ['_id', 'actualSnapshotId'])
+        : await CheckModel.find(filter).exec();
 
     for (const check of checks) {
         await acceptCheck(check._id, String(check.actualSnapshotId), user);
     }
     return { message: 'success' };
-};
+});
 
 const getById = async (id: string) => visual ? visual.one(Test, { _id: id }) : Test.findById(id).exec();
 const findByRun = async (runId: string, projection = '') => Test.find({ run: runId }).select(projection).lean().exec();

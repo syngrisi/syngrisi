@@ -39,6 +39,7 @@ try {
 await run('Settings and restart', pilot, ['server-smoke.mjs', entry])
 await run('Review, browser, recovery and cleanup', pilot, ['cycle-smoke.mjs', entry], { VISUAL_SMOKE_BROWSER: '1' })
 await run('MongoDB replica set', pilot, ['cycle-smoke.mjs', entry, 'mikro-mongo'], { VISUAL_SMOKE_REPLICA: '1' })
+await run('Offline backup and crash recovery', pilot, ['--import', 'tsx', 'backup-smoke.mjs', entry])
 await run('Quick Start', quick, ['--test', '--test-concurrency=1', 'cli.test.cjs', 'git.test.cjs',
     'open.test.cjs', 'local.test.cjs', 'report.test.cjs', '../scripts/adoption-diagnose.test.cjs'])
 await run('Quick Start browser', quick, ['--test', '--test-concurrency=1',

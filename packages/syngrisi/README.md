@@ -66,6 +66,20 @@ From a built source checkout, run `corepack yarn --cwd packages/syngrisi start:l
 
 For a custom folder, start the built server with `SYNGRISI_LOCAL_DIR=/absolute/path node dist/server/server.js` from this package. Use a dedicated directory. Keep the SQLite files and images together, separate from the Git baselines used by Quick Start. Local mode rejects explicit MongoDB and storage overrides.
 
+### Local backup and recovery
+
+From this package with Node 22.19 or 24.19, stop the local server first. Use new directories outside the source for both destinations. Keep backups private because they contain settings, screenshots and captured DOM.
+
+```sh
+node dist/server/lib/localBackup.js check .syngrisi-local
+node dist/server/lib/localBackup.js backup .syngrisi-local ../local-backup
+node dist/server/lib/localBackup.js verify ../local-backup
+node dist/server/lib/localBackup.js restore ../local-backup ../local-restored
+SYNGRISI_LOCAL_DIR=../local-restored node dist/server/server.js
+```
+
+The server and offline tools share a directory lock. After a crash, leave SQLite journals in place. The tool recovers transactions in a temporary copy. It checks SQLite integrity, media references and SHA-256 checksums of backup files. Missing or invalid references block backup and restore. Unreferenced files are reported and preserved. The `check` command exits with 2 for reference issues or orphan files and 1 on operational errors. Open the restored Review Queue and verify an accepted baseline before switching directories.
+
 ### Container Mode Installation
 
 In addition to running the application natively, it can also be launched in a Docker container using a Docker Compose

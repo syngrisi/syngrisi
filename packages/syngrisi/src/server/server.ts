@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { join } from 'node:path';
+import { acquireLocalLock } from './lib/localLock';
 import { localDir } from './lib/localMode';
 import app from './app';
 import v8 from 'v8';
@@ -24,6 +25,7 @@ import { adminDataJobService } from './services';
 const logMeta = { scope: 'entrypoint' };
 
 async function start() {
+    const release = localDir ? await acquireLocalLock(localDir) : undefined;
     if (localDir) {
         mongoose.set('bufferCommands', false);
     } else {
@@ -95,6 +97,7 @@ async function start() {
         server.close(async () => {
             await visual?.close();
             await settings.close();
+            await release?.();
             log.info('server closed 👋');
             process.exit();
         });

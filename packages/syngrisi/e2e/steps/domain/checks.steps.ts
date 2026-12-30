@@ -79,9 +79,10 @@ When('I accept the {string} check', async ({ page }: { page: Page }, checkName: 
       if (!svgIcon) return false;
       const typeAttr = svgIcon.getAttribute('data-test-icon-type');
       if (typeAttr !== 'fill') return false;
-      const style = window.getComputedStyle(svgIcon);
-      const color = style.color;
-      return color === 'rgb(64, 192, 87)' || color === 'rgba(64, 192, 87, 1)';
+      const isDark = document.documentElement.dataset.mantineColorScheme === 'dark';
+      const acceptedColor = isDark ? '55, 178, 77' : '47, 158, 68';
+      const color = window.getComputedStyle(svgIcon).color;
+      return color === `rgb(${acceptedColor})` || color === `rgba(${acceptedColor}, 1)`;
     },
     checkName,
     { timeout: 20000 }

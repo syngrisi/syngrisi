@@ -4,9 +4,9 @@ import log from '@lib/logger';
 import { RequestUser } from '@types';
 import { ApiError } from '../utils';
 import { HttpStatus } from '@utils';
-import { visual } from '../lib/visual';
+import { visual, visualWrite } from '../lib/visual';
 
-const remove = async (id: string, user: RequestUser) => {
+const remove = (id: string, user: RequestUser) => visualWrite(async () => {
     const logOpts = {
         scope: 'removeSuite',
         itemType: 'suite',
@@ -15,16 +15,18 @@ const remove = async (id: string, user: RequestUser) => {
         msgType: 'REMOVE',
     };
     log.info(`remove suite with, id: '${id}', user: '${user.username}'`, logOpts);
-    const tests = await Test.find({ suite: id }).exec();
+    const tests = visual
+        ? await visual.many(Test, { suite: id }, {}, ['_id'])
+        : await Test.find({ suite: id }).exec();
 
     for (const test of tests) {
-        await testService.remove(test._id, user);
+        await testService.remove(String(test._id), user);
     }
-    const suite = await Suite.findByIdAndDelete(id).exec();
+    const suite = visual ? await visual.remove(Suite, id) : await Suite.findByIdAndDelete(id).exec();
     if (!suite) throw new ApiError(HttpStatus.NOT_FOUND, `cannot remove suite with id: '${id}', not found`);
     
     return suite;
-};
+});
 
 const getByName = async (name: string) => visual ? visual.one(Suite, { name }) : Suite.findOne({ name }).exec();
 
