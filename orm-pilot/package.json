@@ -1,0 +1,27 @@
+{
+  "name": "syngrisi-orm-pilot",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "yarn@1.22.22",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "test": "node --import tsx --test --test-concurrency=1 *.test.mjs",
+    "measure": "node measure.mjs"
+  },
+  "dependencies": {
+    "@mikro-orm/core": "7.2.17",
+    "@mikro-orm/mongodb": "7.2.17",
+    "@mikro-orm/sql": "7.2.17",
+    "kysely": "0.29.10"
+  },
+  "devDependencies": {
+    "drizzle-orm": "1.0.0-rc.6",
+    "mongodb": "7.10.1",
+    "mongodb-memory-server-core": "12.1.0",
+    "mongoose": "9.7.1",
+    "tsx": "4.22.4"
+  }
+}

@@ -1,7 +1,5 @@
 import { appSettings } from "@settings";
-import { AppSettings as AppSettingsModel } from '@models';
 import log from "@logger";
-import initialAppSettings from '../../../seeds/initialAppSettings.json';
 
 const logOpts = {
     scope: 'on_start',
@@ -28,18 +26,6 @@ async function seedTriageProviderFromEnv(): Promise<void> {
 }
 
 export async function createInitialSettings(): Promise<void> {
-    const settings = appSettings;
-    if (await settings.count() < 1) {
-        await settings.loadInitialFromFile();
-    } else {
-        for (const seed of initialAppSettings) {
-            await AppSettingsModel.updateOne(
-                { name: seed.name },
-                { $setOnInsert: seed },
-                { upsert: true }
-            );
-        }
-        await settings.init();
-    }
+    await appSettings.loadInitialFromFile();
     await seedTriageProviderFromEnv();
 }

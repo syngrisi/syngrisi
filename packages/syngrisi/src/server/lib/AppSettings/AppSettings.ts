@@ -1,19 +1,37 @@
-/* eslint-disable dot-notation */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { AppSettings as AppSettingsModel } from '@models';
+import AppSettingsModel from '../../models/AppSettings.model';
 import initialAppSettings from '../../../seeds/initialAppSettings.json';
 
-class AppSettings {
-    private model: any;
-    public cache: any;
-    private lastFetch: number = 0;
-    private TTL = 30 * 1000; // 30 seconds
+type Setting = { name: string; value: unknown; enabled?: boolean };
+type Patch = { value: unknown } | { enabled: boolean };
 
-    constructor() {
-        this.model = AppSettingsModel;
-        this.cache = null; // Initialize cache as null to indicate uninitialized state
-    }
+export interface SettingsStore {
+    all(): Promise<Setting[]>;
+    count(): Promise<number>;
+    get(name: string): Promise<Setting | null>;
+    loadDefaults(rows: typeof initialAppSettings): Promise<void>;
+    update(name: string, patch: Patch): Promise<Setting | null>;
+}
+
+const mongooseSettings: SettingsStore = {
+    all: () => AppSettingsModel.find().lean().exec(),
+    count: () => AppSettingsModel.countDocuments().exec(),
+    get: name => AppSettingsModel.findOne({ name }).exec(),
+    async loadDefaults(rows) {
+        for (const setting of rows) {
+            await AppSettingsModel.updateOne({ name: setting.name }, { $setOnInsert: setting }, { upsert: true });
+        }
+    },
+    update: (name, patch) => AppSettingsModel.findOneAndUpdate({ name }, patch, { returnDocument: 'after' }).lean().exec(),
+};
+
+class AppSettings {
+    public cache: Setting[] | null = null;
+    private lastFetch = 0;
+    private readonly TTL = 30 * 1000;
+
+    constructor(private readonly store: SettingsStore = mongooseSettings) {}
 
     async init() {
         await this.refreshCache();
@@ -22,7 +40,7 @@ class AppSettings {
 
     private async refreshCache() {
 
-        this.cache = await this.model.find().lean().exec();
+        this.cache = await this.store.all();
 
         this.lastFetch = Date.now();
     }
@@ -42,74 +60,41 @@ class AppSettings {
 
     async count(): Promise<number> {
         await this.ensureInitialized();
-        return this.model.countDocuments().exec();
+        return this.store.count();
     }
 
     async loadInitialFromFile(): Promise<void> {
         await this.ensureInitialized();
-        for (const setting of initialAppSettings) {
-            await this.model.updateOne(
-                { name: setting.name },
-                { $setOnInsert: setting },
-                { upsert: true }
-            );
-        }
+        await this.store.loadDefaults(initialAppSettings);
         await this.refreshCache();
     }
 
     async get(name: string): Promise<any> {
         await this.ensureInitialized();
-        return this.cache.find((x: any) => x.name === name)
-            || (this.model.findOne({ name }).exec());
+        return this.cache?.find(item => item.name === name) ?? this.store.get(name);
+    }
+
+    private async update(name: string, patch: Patch): Promise<void> {
+        await this.ensureInitialized();
+        const item = await this.store.update(name, patch);
+        if (!item) throw new Error(`Setting '${name}' not found`);
+        const cached = this.cache?.find(row => row.name === name);
+        if (cached) {
+            if ('value' in patch) cached.value = item.value;
+            else cached.enabled = item.enabled;
+        }
     }
 
     async set(name: string, value: any): Promise<void> {
-        await this.ensureInitialized();
-        const item = await this.model.findOneAndUpdate(
-            { name },
-            { value },
-            { new: true }
-        ).lean().exec();
-        if (!item) {
-            throw new Error(`Setting '${name}' not found`);
-        }
-        // Update local cache immediately
-        const cachedItem = this.cache.find((x: any) => x.name === name);
-        if (cachedItem) {
-            cachedItem['value'] = item.value;
-        }
+        await this.update(name, { value });
     }
 
     async enable(name: string): Promise<void> {
-        await this.ensureInitialized();
-        const item = await this.model.findOneAndUpdate(
-            { name },
-            { enabled: true },
-            { new: true }
-        ).lean().exec();
-        if (!item) {
-            throw new Error(`Setting '${name}' not found`);
-        }
-        const cachedItem = this.cache.find((x: any) => x.name === name);
-        if (cachedItem) {
-            cachedItem['enabled'] = true;
-        }
+        await this.update(name, { enabled: true });
     }
 
     async disable(name: string): Promise<void> {
-        await this.ensureInitialized();
-        const item = await this.model.findOneAndUpdate(
-            { name },
-            { enabled: false },
-            { new: true }
-        ).lean().exec();
-        if (!item) {
-            throw new Error(`Setting '${name}' not found`);
-        }
-        const cachedItem = this.cache.find((x: any) => x.name === name);
-        if (cachedItem) {
-            cachedItem['enabled'] = false;
-        }
+        await this.update(name, { enabled: false });
     }
 
     async isAuthEnabled(): Promise<boolean> {

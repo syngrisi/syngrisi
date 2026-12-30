@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "mongoose": ["./node_modules/mongoose/index.js"],
+      "@utils": ["./model-utils.ts"]
+    }
+  }
+}
