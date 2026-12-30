@@ -1,0 +1,8 @@
+{
+  "name": "syngrisi-local-quick-start",
+  "private": true,
+  "version": "0.1.0",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": { "start": "node demo.cjs", "test": "node --test local.test.cjs ../scripts/adoption-diagnose.test.cjs" },
+  "dependencies": { "drizzle-orm": "1.0.0-rc.6", "pngjs": "7.0.0" }
+}

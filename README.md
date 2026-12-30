@@ -30,7 +30,7 @@ Download or clone this repository and open either HTML file in your browser. No 
 - **[Compare two screenshots](docs-src/adoption-2027/try.html)** — explore the checkout example or select two same-sized PNG or JPEG files. The preview compares pixels locally, up to 4 megapixels and 16 MB per file.
 - **[Review 12 example checks](docs-src/adoption-2027/review.html)** — inspect related changes, mark a defect, approve a baseline or undo a decision. Reload to reset.
 
-These interactive prototypes use sample screens and a simplified comparison. For persistent baselines and automated testing, follow the [Quick Start](#-quick-start).
+These interactive prototypes use sample screens and a simplified comparison. For a first persistent check without a database service, try the [local Quick Start](quick-start/README.md). For shared review, follow the [server setup](#-quick-start).
 
 ## 🎬 Demo
 
@@ -142,6 +142,17 @@ https://github.com/user-attachments/assets/3dca7b0f-5056-423d-bef7-81d2ac6f6125
 > Enabled per project, **off by default**.
 
 ## 🚀 Quick Start
+
+### Try a local check
+
+With Node.js 22.19+ and Yarn Classic, run this from the checkout.
+
+```sh
+yarn --cwd quick-start install --frozen-lockfile
+yarn --cwd quick-start start
+```
+
+The [local trial](quick-start/README.md) detects a one-pixel change, shows a diagnostic hint and verifies the restored image. It uses SQLite for local history. You can share approved PNGs and a JSON manifest via Git.
 
 ### Scaffold a new project (recommended)
 

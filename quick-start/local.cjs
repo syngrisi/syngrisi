@@ -1,0 +1,120 @@
+const fs = require('node:fs')
+const { join } = require('node:path')
+const { createHash, randomUUID } = require('node:crypto')
+const { drizzle } = require('drizzle-orm/node-sqlite')
+const { sqliteTable, integer, text } = require('drizzle-orm/sqlite-core')
+const { desc } = require('drizzle-orm')
+const { PNG } = require('pngjs')
+const { diagnose } = require('../scripts/adoption-diagnose.cjs')
+
+const runs = sqliteTable('runs', {
+    id: integer().primaryKey(), name: text().notNull(), status: text().notNull(),
+    time: text().notNull(), findings: text({ mode: 'json' }).notNull(),
+})
+const digest = png => createHash('sha256').update(png).digest('hex')
+const ignores = '/state.sqlite*\n/runs/\n/*.tmp\n'
+
+function atomicWrite(path, data) {
+    const temp = path + '.' + randomUUID() + '.tmp'
+    fs.writeFileSync(temp, data, { flag: 'wx' })
+    fs.renameSync(temp, path)
+}
+
+function directory(path) {
+    if (!fs.existsSync(path)) fs.mkdirSync(path)
+    if (!fs.lstatSync(path).isDirectory()) throw Error('Expected a local directory: ' + path)
+}
+
+function withStorage(root, action) {
+    const dir = join(root, '.syngrisi')
+    directory(dir)
+    const ignore = join(dir, '.gitignore')
+    if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, ignores, { flag: 'wx' })
+    const rules = fs.readFileSync(ignore, 'utf8').split(/\r?\n/)
+    if (!ignores.trim().split('\n').every(rule => rules.includes(rule))) {
+        throw Error('Missing local exclusions in .syngrisi/.gitignore: ' + ignores)
+    }
+    const file = join(dir, 'state.sqlite')
+    if (fs.existsSync(file) && !fs.lstatSync(file).isFile()) throw Error('Expected a local SQLite file')
+    const db = drizzle(file)
+    try {
+        db.$client.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, time TEXT NOT NULL, findings TEXT NOT NULL) STRICT')
+        db.$client.exec('BEGIN IMMEDIATE')
+        const value = action(dir, db)
+        db.$client.exec('COMMIT')
+        return value
+    } finally {
+        db.$client.close()
+    }
+}
+
+function readManifest(file) {
+    if (!fs.existsSync(file)) return []
+    if (!fs.lstatSync(file).isFile()) throw Error('Expected a local manifest')
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'))
+    if (data.version !== 1 || !Array.isArray(data.baselines)) throw Error('Unsupported baseline manifest')
+    const names = new Set()
+    for (const item of data.baselines) {
+        if (typeof item.name !== 'string' || !item.name.trim() || names.has(item.name) ||
+            typeof item.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(item.sha256)) {
+            throw Error('Invalid or duplicate baseline')
+        }
+        names.add(item.name)
+    }
+    return data.baselines
+}
+
+function decode(png) {
+    if (!Buffer.isBuffer(png) || png.length < 24 || png.length > 16000000 ||
+        png.readUInt32BE(16) * png.readUInt32BE(20) > 4000000) throw Error('Expected PNG up to 4 MP and 16 MB')
+    return PNG.sync.read(png)
+}
+
+function check({ root = process.cwd(), name, png, metadata = {}, approve = false }) {
+    if (typeof name !== 'string' || !name.trim() || name.length > 500) throw Error('Expected a check name of 1–500 characters')
+    const current = decode(png)
+    const fields = ['browserName', 'browserVersion', 'os', 'viewport', 'deviceScaleFactor',
+        'locale', 'timezone', 'fonts', 'pendingImages', 'brokenImages', 'fontsReady']
+    const capture = Object.fromEntries(fields.filter(k => Object.hasOwn(metadata, k)).map(k => [k, metadata[k]]))
+    return withStorage(root, (dir, db) => {
+        const file = join(dir, 'baselines.json')
+        const baselines = readManifest(file)
+        const previous = baselines.find(item => item.name === name)
+        const images = join(dir, 'baselines')
+        directory(images)
+        const sha256 = digest(png)
+        const findings = previous ? diagnose(previous.metadata, capture) : []
+        let status = 'new'
+        if (previous) {
+            const source = join(images, previous.sha256 + '.png')
+            if (!fs.lstatSync(source).isFile()) throw Error('Expected a local baseline PNG')
+            const bytes = fs.readFileSync(source)
+            if (digest(bytes) !== previous.sha256) throw Error('Baseline checksum mismatch')
+            const original = decode(bytes)
+            const sameSize = current.width === original.width && current.height === original.height
+            if (!sameSize) findings.unshift({ code: 'image-size', message: 'PNG dimensions differ. Compare viewport and device scale.' })
+            status = sameSize && original.data.equals(current.data) ? 'passed' : 'failed'
+        }
+        if (approve === true || (approve === 'initial' && !previous)) {
+            const destination = join(images, sha256 + '.png')
+            if (!fs.existsSync(destination)) atomicWrite(destination, png)
+            if (!fs.lstatSync(destination).isFile() || digest(fs.readFileSync(destination)) !== sha256) {
+                throw Error('Invalid baseline file')
+            }
+            const entries = baselines.filter(item => item !== previous)
+            entries.push({ name, sha256, metadata: capture })
+            entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+            atomicWrite(file, JSON.stringify({ version: 1, baselines: entries }, null, 2) + '\n')
+            status = 'approved'
+        }
+        const row = { name, status, findings, time: new Date().toISOString() }
+        db.insert(runs).values(row).run()
+        return row
+    })
+}
+
+function history(root = process.cwd()) {
+    return withStorage(root, (_, db) => db.select().from(runs).orderBy(desc(runs.id)).limit(100).all())
+}
+
+module.exports = { check, history }
