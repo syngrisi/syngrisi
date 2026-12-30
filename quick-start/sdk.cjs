@@ -103,14 +103,22 @@ async function startSdkAdapter({ root, seed = false }) {
             const png = Buffer.from(await data.file.arrayBuffer())
             if (!sessions.has(data.testid)) throw new Error('Unknown local SDK session')
 
-            const [width, height] = (data.viewport || session.viewport || '').split('x').map(Number)
-            const metadata = {
+            const sdkIdentity = {
+                viewport: data.viewport || session.viewport,
                 browserName: data.browserName || session.browser,
-                browserVersion: data.browserFullVersion || data.browserVersion || session.browserVersion,
                 os: data.os || session.os,
+                app: data.appName || session.app,
+                branch: data.branch || session.branch,
+            }
+            if (!/^\d+x\d+$/.test(sdkIdentity.viewport)) throw new Error('Invalid SDK baseline viewport')
+            const [width, height] = sdkIdentity.viewport.split('x').map(Number)
+            const metadata = {
+                browserName: sdkIdentity.browserName,
+                browserVersion: data.browserFullVersion || data.browserVersion || session.browserVersion,
+                os: sdkIdentity.os,
                 viewport: width > 0 && height > 0 ? { width, height } : undefined,
             }
-            const result = check({ root, name: data.name, png, metadata, approve: seed ? 'initial' : false })
+            const result = check({ root, name: data.name, png, metadata, sdkIdentity, approve: seed ? 'initial' : false })
             // A status array prevents the SDK from adding a link to the full server UI.
             send(200, {
                 _id: randomBytes(12).toString('hex'),

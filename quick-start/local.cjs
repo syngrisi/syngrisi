@@ -13,6 +13,7 @@ const runs = sqliteTable('runs', {
 })
 const digest = png => createHash('sha256').update(png).digest('hex')
 const ignores = '/state.sqlite*\n/runs/\n/*.tmp\n'
+const sdkIdentityFields = ['viewport', 'browserName', 'os', 'app', 'branch']
 
 function atomicWrite(path, data) {
     const temp = path + '.' + randomUUID() + '.tmp'
@@ -48,20 +49,33 @@ function withStorage(root, action) {
     }
 }
 
+function baselineKey(name, sdkIdentity) {
+    if (sdkIdentity === undefined) return JSON.stringify([name])
+    const values = sdkIdentityFields.map(field => {
+        const value = sdkIdentity?.[field]
+        if (typeof value !== 'string' || !value.trim()) throw Error(`Invalid SDK baseline ${field}`)
+        return value
+    })
+    return JSON.stringify([name, ...values])
+}
+
 function readManifest(file) {
-    if (!fs.existsSync(file)) return []
+    if (!fs.existsSync(file)) return { version: 1, baselines: [] }
     if (!fs.lstatSync(file).isFile()) throw Error('Expected a local manifest')
     const data = JSON.parse(fs.readFileSync(file, 'utf8'))
-    if (data.version !== 1 || !Array.isArray(data.baselines)) throw Error('Unsupported baseline manifest')
-    const names = new Set()
+    if (![1, 2].includes(data?.version) || !Array.isArray(data.baselines)) throw Error('Unsupported baseline manifest')
+    const keys = new Set()
     for (const item of data.baselines) {
-        if (typeof item.name !== 'string' || !item.name.trim() || names.has(item.name) ||
+        if (typeof item?.name !== 'string' || !item.name.trim() ||
+            (data.version === 1 && item.sdkIdentity !== undefined) ||
             typeof item.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(item.sha256)) {
-            throw Error('Invalid or duplicate baseline')
+            throw Error('Invalid baseline')
         }
-        names.add(item.name)
+        const key = baselineKey(item.name, item.sdkIdentity)
+        if (keys.has(key)) throw Error('Invalid or duplicate baseline')
+        keys.add(key)
     }
-    return data.baselines
+    return data
 }
 
 function decode(png) {
@@ -70,16 +84,17 @@ function decode(png) {
     return PNG.sync.read(png)
 }
 
-function check({ root = process.cwd(), name, png, metadata = {}, approve = false }) {
+function check({ root = process.cwd(), name, png, metadata = {}, approve = false, sdkIdentity }) {
     if (typeof name !== 'string' || !name.trim() || name.length > 500) throw Error('Expected a check name of 1–500 characters')
+    const key = baselineKey(name, sdkIdentity)
     const current = decode(png)
     const fields = ['browserName', 'browserVersion', 'os', 'viewport', 'deviceScaleFactor',
         'locale', 'timezone', 'fonts', 'pendingImages', 'brokenImages', 'fontsReady']
     const capture = Object.fromEntries(fields.filter(k => Object.hasOwn(metadata, k)).map(k => [k, metadata[k]]))
     return withStorage(root, (dir, db) => {
         const file = join(dir, 'baselines.json')
-        const baselines = readManifest(file)
-        const previous = baselines.find(item => item.name === name)
+        const { version, baselines } = readManifest(file)
+        const previous = baselines.find(item => baselineKey(item.name, item.sdkIdentity) === key)
         const images = join(dir, 'baselines')
         directory(images)
         const sha256 = digest(png)
@@ -102,9 +117,9 @@ function check({ root = process.cwd(), name, png, metadata = {}, approve = false
                 throw Error('Invalid baseline file')
             }
             const entries = baselines.filter(item => item !== previous)
-            entries.push({ name, sha256, metadata: capture })
+            entries.push({ name, sha256, metadata: capture, sdkIdentity })
             entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
-            atomicWrite(file, JSON.stringify({ version: 1, baselines: entries }, null, 2) + '\n')
+            atomicWrite(file, JSON.stringify({ version: sdkIdentity ? 2 : version, baselines: entries }, null, 2) + '\n')
             status = 'approved'
         }
         const row = { name, status, findings, time: new Date().toISOString() }

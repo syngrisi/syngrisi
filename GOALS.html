@@ -304,19 +304,20 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "docs-src/adoption-2027/first-run.md",
         "docs-src/adoption-2027/user-pains.md",
         "quick-start/capture.test.cjs",
-        "scripts/adoption-diagnose.test.cjs"
+        "scripts/adoption-diagnose.test.cjs",
+        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.test.ts"
       ],
       "experiments": [],
       "group": "Качество",
       "id": 2,
-      "next": "Проверить на независимых страницах пилота, включая вертикальный сдвиг. Считать ошибки диагностики отдельно.",
-      "note": "Диагностика проверена локально на метаданных и реальном снимке Playwright. Причины остаются гипотезами. Автоматического принятия нет.",
+      "next": "Проверить подсказки на новых эталонах с версиями браузеров и измерить пользу при разборе шумных сравнений.",
+      "note": "В просмотрщике показаны подсказки для неудачных сравнений. Проверены размеры, версии браузера, CSS шрифта, порог и ошибки. Escape оставляет сравнение открытым.",
       "priority": 1,
       "progress_at": 10,
       "stage": "verification",
       "title": "Отличать дефекты от шума",
       "verdict": "partial",
-      "version": 11,
+      "version": 12,
       "wave": "2027 Q1"
     },
     {
@@ -616,7 +617,9 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "wave": "2027 Q1"
     },
     {
-      "alerts": [],
+      "alerts": [
+        "stale"
+      ],
       "backlog": [],
       "baseline": "Есть поиск похожих изменений и ссылки на проверки. Время разбора текущего интерфейса неизвестно.",
       "blocker": "",
@@ -683,19 +686,20 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "evidence": [
         "docs-src/adoption-2027/quick-storage.md",
         "docs-src/adoption-2027/storage-smoke.cjs",
-        "quick-start/README.md"
+        "quick-start/README.md",
+        "docs-src/adoption-2027/independent-engine-review.md"
       ],
       "experiments": [],
       "group": "Первое знакомство",
       "id": 11,
-      "next": "Проверить перенос десяти эталонов в отдельную MongoDB и сопоставить результаты с серверным движком.",
-      "note": "SQLite и Drizzle работают локально. Десять из десяти эталонов из дерева Git совпали в чистом каталоге. Проверены отдельный процесс, конфликт файла, контрольная сумма и базовый цикл Playwright SDK. Перенос в MongoDB ещё не проверен.",
+      "next": "Сверить сценарий утверждения и повторного запуска с MongoDB, включая резервную ветку и отображение имени приложения в ID.",
+      "note": "Сравнили встроенные базы с MongoDB. SQLite остаётся для локальной истории. SDK различает эталоны по шести полям, устранены пять ложных совпадений.",
       "priority": 1,
       "progress_at": 10,
       "stage": "implementation",
       "title": "Запустить локальную проверку из Git без службы базы данных",
       "verdict": "pending",
-      "version": 3,
+      "version": 4,
       "wave": "2027 Q1"
     }
   ],
@@ -3123,6 +3127,32 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "Публичный сайт и демостенд отложены в бэклоге. Для проверки подачи остаются локальные примеры.",
       "verdict": "pending",
       "version": 4
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/independent-engine-review.md"
+      ],
+      "id": 11,
+      "next": "Сверить сценарий утверждения и повторного запуска с MongoDB, включая резервную ветку и отображение имени приложения в ID.",
+      "note": "Сравнили встроенные базы с MongoDB. SQLite остаётся для локальной истории. SDK различает эталоны по шести полям, устранены пять ложных совпадений.",
+      "verdict": "pending",
+      "version": 4
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.test.ts"
+      ],
+      "id": 2,
+      "next": "Проверить подсказки на новых эталонах с версиями браузеров и измерить пользу при разборе шумных сравнений.",
+      "note": "В просмотрщике показаны подсказки для неудачных сравнений. Проверены размеры, версии браузера, CSS шрифта, порог и ошибки. Escape оставляет сравнение открытым.",
+      "verdict": "partial",
+      "version": 12
     }
   ],
   "lang": "ru",
@@ -3288,7 +3318,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "value": 0
     }
   ],
-  "revision": 77,
+  "revision": 80,
   "schema": 1,
   "timeline": [
     {
@@ -3349,6 +3379,12 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "accepted": 0,
       "date": "2026-12-30",
       "session": 10,
+      "total": 11
+    },
+    {
+      "accepted": 0,
+      "date": "2026-12-30",
+      "session": 11,
       "total": 11
     }
   ],

@@ -1,11 +1,12 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Types } from 'mongoose';
-import { Run, App } from '@models';
+import { Run, App, Baseline } from '@models';
 import {
     isBaselineValid,
     updateCheckParamsFromBaseline,
     promoteRun,
+    promoteBaselines,
 } from '../baseline.service';
 
 // --- isBaselineValid (baseline.service.ts:59-71) ---
@@ -116,4 +117,17 @@ test('promoteRun throws BAD_REQUEST when the app has no mainBranch configured', 
             return true;
         },
     );
+});
+
+test('promotion preserves browser versions without adding them to the identity', async (t) => {
+    const source = { ...makeValidBaseline(), browserVersion: '130', browserFullVersion: '130.0.1' };
+    t.mock.method(Baseline, 'find', () => ({ exec: async () => [source] }));
+    const update = t.mock.method(Baseline, 'findOneAndUpdate', () => ({ exec: async () => undefined }));
+    await promoteBaselines({ appId: source.app, fromBranch: 'main', toBranch: 'release', user: { _id: 'u1', username: 'u' } });
+    const [filter, write] = update.mock.calls[0].arguments;
+    assert.ok(filter && write?.$setOnInsert);
+    for (const field of ['browserVersion', 'browserFullVersion'] as const) {
+        assert.equal(field in filter, false);
+        assert.equal(write.$setOnInsert[field], source[field]);
+    }
 });

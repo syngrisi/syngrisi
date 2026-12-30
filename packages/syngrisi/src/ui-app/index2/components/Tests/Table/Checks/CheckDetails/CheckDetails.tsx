@@ -12,6 +12,7 @@ import config from '@config';
 import { RelatedChecksContainer } from '@index/components/Tests/Table/Checks/CheckDetails/RelatedChecks/RelatedChecksContainer';
 import { useParams } from '@hooks/useParams';
 import { Toolbar } from '@index/components/Tests/Table/Checks/CheckDetails/Toolbar/Toolbar';
+import { captureHints, type CaptureBaseline } from './getCaptureHints';
 import { Header } from '@index/components/Tests/Table/Checks/CheckDetails/Header';
 import { Canvas } from '@index/components/Tests/Table/Checks/CheckDetails/Canvas/Canvas';
 import { log } from '@shared/utils/Logger';
@@ -85,11 +86,11 @@ export function CheckDetails({
     const baselineQuery = useQuery({
         queryKey: [
             'baseline_by_snapshot_id',
-            currentCheck?.baselineId._id,
+            currentCheck?.baselineId?._id,
         ],
         queryFn: () => GenericService.get(
             'baselines',
-            { snapshootId: currentCheck?.baselineId._id },
+            { snapshootId: currentCheck?.baselineId?._id },
             {
                 populate: 'app',
                 limit: '1',
@@ -97,7 +98,7 @@ export function CheckDetails({
             },
             'baseline_by_snapshot_id',
         ),
-        enabled: true,
+        enabled: !!currentCheck?.baselineId?._id,
         refetchOnWindowFocus: false,
     });
 
@@ -111,10 +112,10 @@ export function CheckDetails({
 
     const baselineData = useMemo(() => {
         if (baselineQuery.data?.results && baselineQuery.data?.results.length > 0) {
-            return baselineQuery.data.results[0];
+            return baselineQuery.data.results[0] as CaptureBaseline;
         }
         return null;
-    }, [baselineQuery.data?.timestamp]);
+    }, [baselineQuery.data?.results]);
 
     const usageCount = useMemo<number>(() => {
         if (baselineQuery.data?.results && baselineQuery.data?.results.length > 0) {
@@ -679,6 +680,11 @@ export function CheckDetails({
                 <Header
                     classes={classes}
                     currentCheck={currentCheckSafe}
+                    hints={captureHints(
+                        currentCheck, baselineData, parsedCheckResult,
+                        rca.state.analyzedCheckId === currentCheck._id && !rca.state.isLoading && !rca.state.error
+                            ? rca.state.diffResult?.changes : undefined,
+                    )}
                     toleranceThreshold={toleranceThreshold}
                     toleranceSource={toleranceSource}
                 />

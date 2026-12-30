@@ -40,7 +40,9 @@ For the initial reference only, pass `approve: true` after checking the page. To
 
 ## Existing Playwright SDK
 
-The optional [adapter example](sdk.test.cjs) uses the real SDK with an ephemeral localhost listener in the same process. Pass the returned URL and headers to PlaywrightDriver and close the adapter in a finally block. It accepts basic session start, PNG submission and session stop. Use a unique check name for each project and viewport. With `seed: true`, only a missing reference can be created. SDK requests carry less metadata than direct capture. Advanced comparison options and the web dashboard require the full server.
+The optional [adapter example](sdk.test.cjs) uses the real SDK with an ephemeral localhost listener in the same process. Pass the returned URL and headers to PlaywrightDriver and close the adapter in a finally block. It accepts basic session start, PNG submission and session stop. Each SDK baseline matches the check name, viewport, browser name, operating system, app and branch. Browser version changes are reported in the findings.
+
+Existing name-only references remain available through the CLI. The SDK reports `new` until it has a reference for the full set of fields. Review the capture, then run the adapter with `seed: true` to approve a missing SDK reference. This upgrades the manifest to version 2, so use the current CLI version to read or update it. SDK requests carry less metadata than direct capture. Advanced comparison options and the web dashboard require the full server.
 
 This mode is for one local user and short trials. Keep the working directory on local disk. The manifest is the source of approved references and SQLite stores disposable history. A crash after manifest replacement can lose the corresponding history event. There is no automatic MongoDB migration. For shared access, use the [server setup](../README.md#-quick-start).
 

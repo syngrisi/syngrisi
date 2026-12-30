@@ -36,7 +36,13 @@ export function ScreenshotDetails({
         whiteSpace: 'nowrap',
     };
 
-    const checkResult = check.result ? JSON.parse(check.result) : null;
+    const checkResult = useMemo(() => {
+        try {
+            return check.result ? JSON.parse(check.result) : null;
+        } catch {
+            return null;
+        }
+    }, [check.result]);
     let diffPercent = checkResult?.misMatchPercentage ? checkResult.misMatchPercentage : '';
     diffPercent = (
         (diffPercent === '0.00' || diffPercent === '')

@@ -69,19 +69,20 @@
         "docs-src/adoption-2027/first-run.md",
         "docs-src/adoption-2027/user-pains.md",
         "quick-start/capture.test.cjs",
-        "scripts/adoption-diagnose.test.cjs"
+        "scripts/adoption-diagnose.test.cjs",
+        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.test.ts"
       ],
       "experiments": [],
       "group": "Качество",
       "id": 2,
-      "next": "Проверить на независимых страницах пилота, включая вертикальный сдвиг. Считать ошибки диагностики отдельно.",
-      "note": "Диагностика проверена локально на метаданных и реальном снимке Playwright. Причины остаются гипотезами. Автоматического принятия нет.",
+      "next": "Проверить подсказки на новых эталонах с версиями браузеров и измерить пользу при разборе шумных сравнений.",
+      "note": "В просмотрщике показаны подсказки для неудачных сравнений. Проверены размеры, версии браузера, CSS шрифта, порог и ошибки. Escape оставляет сравнение открытым.",
       "priority": 1,
       "progress_at": 10,
       "stage": "verification",
       "title": "Отличать дефекты от шума",
       "verdict": "partial",
-      "version": 11,
+      "version": 12,
       "wave": "2027 Q1"
     },
     {
@@ -423,19 +424,20 @@
       "evidence": [
         "docs-src/adoption-2027/quick-storage.md",
         "docs-src/adoption-2027/storage-smoke.cjs",
-        "quick-start/README.md"
+        "quick-start/README.md",
+        "docs-src/adoption-2027/independent-engine-review.md"
       ],
       "experiments": [],
       "group": "Первое знакомство",
       "id": 11,
-      "next": "Проверить перенос десяти эталонов в отдельную MongoDB и сопоставить результаты с серверным движком.",
-      "note": "SQLite и Drizzle работают локально. Десять из десяти эталонов из дерева Git совпали в чистом каталоге. Проверены отдельный процесс, конфликт файла, контрольная сумма и базовый цикл Playwright SDK. Перенос в MongoDB ещё не проверен.",
+      "next": "Сверить сценарий утверждения и повторного запуска с MongoDB, включая резервную ветку и отображение имени приложения в ID.",
+      "note": "Сравнили встроенные базы с MongoDB. SQLite остаётся для локальной истории. SDK различает эталоны по шести полям, устранены пять ложных совпадений.",
       "priority": 1,
       "progress_at": 10,
       "stage": "implementation",
       "title": "Запустить локальную проверку из Git без службы базы данных",
       "verdict": "pending",
-      "version": 3,
+      "version": 4,
       "wave": "2027 Q1"
     }
   ],
@@ -2861,6 +2863,32 @@
       "note": "Публичный сайт и демостенд отложены в бэклоге. Для проверки подачи остаются локальные примеры.",
       "verdict": "pending",
       "version": 4
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/independent-engine-review.md"
+      ],
+      "id": 11,
+      "next": "Сверить сценарий утверждения и повторного запуска с MongoDB, включая резервную ветку и отображение имени приложения в ID.",
+      "note": "Сравнили встроенные базы с MongoDB. SQLite остаётся для локальной истории. SDK различает эталоны по шести полям, устранены пять ложных совпадений.",
+      "verdict": "pending",
+      "version": 4
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.test.ts"
+      ],
+      "id": 2,
+      "next": "Проверить подсказки на новых эталонах с версиями браузеров и измерить пользу при разборе шумных сравнений.",
+      "note": "В просмотрщике показаны подсказки для неудачных сравнений. Проверены размеры, версии браузера, CSS шрифта, порог и ошибки. Escape оставляет сравнение открытым.",
+      "verdict": "partial",
+      "version": 12
     }
   ],
   "lang": "ru",
@@ -3075,6 +3103,12 @@
       "request": "ecc7c25477f42e33c011fa5e44791608bc6dab9fc772d0249c3b63a9f9788d57",
       "revision": 68
     },
+    "capture-hints-20261230": {
+      "date": "2026-12-30",
+      "id": 2,
+      "request": "c83423f7613502d2f642da5242ee20414b7181844605ce5825f269bdce5874e3",
+      "revision": 80
+    },
     "defect-control": {
       "date": "2026-12-30",
       "id": 2,
@@ -3182,6 +3216,12 @@
       "id": null,
       "request": "47a2d8b0c3fe0be9263a9c766e13fc6f17de98d74d2e1d36060e902702e53bc1",
       "revision": 22
+    },
+    "independent-review-20261230": {
+      "date": "2026-12-30",
+      "id": null,
+      "request": "52b036bb573e99690bad1fd49b64a730944b7b2e894b9d210d0834cf642e1c78",
+      "revision": 78
     },
     "instant-value-20261230": {
       "date": "2026-12-30",
@@ -3387,6 +3427,12 @@
       "request": "f71767eb4a639dbe30617916f971cfffb512b1a0a3c11b2fe35e89f4eaaea515",
       "revision": 73
     },
+    "sqlite-identity-20261230": {
+      "date": "2026-12-30",
+      "id": 11,
+      "request": "111309d61280859737c1d523f94ac86ceae4ebecf5bebf254b75fdea2c2bd1d6",
+      "revision": 79
+    },
     "stage-charts-20261230": {
       "date": "2026-12-30",
       "id": null,
@@ -3490,9 +3536,9 @@
       "revision": 52
     }
   },
-  "revision": 77,
+  "revision": 80,
   "schema": 1,
-  "seal": "cf8aacb6aef155b0885815d6e8cfb8181628f4ccc7671ba808cd03b91a4f968e",
+  "seal": "b0b5fc364884cfbd81b4275b92eef76eac1f7721909be026e59a19379819f3d9",
   "sessions": [
     "adoption-20261230",
     "improve-charts-20261230",
@@ -3503,7 +3549,8 @@
     "light-vision-20261230",
     "instant-value-20261230",
     "public-story-20261230",
-    "single-storage-20261230"
+    "single-storage-20261230",
+    "independent-review-20261230"
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"
 }

@@ -87,6 +87,9 @@ async function createNewBaseline(params: baselineParamsType): Promise<BaselineDo
     const filter = { ...identFields, snapshootId: params.actualSnapshotId };
 
     const baselineParams: Record<string, unknown> = { ...identFields };
+    // Record the capture version without changing the baseline identity.
+    if (params.browserVersion) baselineParams.browserVersion = params.browserVersion;
+    if (params.browserFullVersion) baselineParams.browserFullVersion = params.browserFullVersion;
     if (lastBaseline?.ignoreRegions) {
         baselineParams.ignoreRegions = lastBaseline.ignoreRegions;
     }

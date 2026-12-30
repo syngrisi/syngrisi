@@ -252,6 +252,9 @@ export async function promoteBaselines(params: PromoteBaselinesParams): Promise<
         const filter = { ...identFields, snapshootId: source.snapshootId };
 
         const baselineParams: Record<string, unknown> = { ...identFields };
+        // Record the capture version without changing the baseline identity.
+        if (source.browserVersion) baselineParams.browserVersion = source.browserVersion;
+        if (source.browserFullVersion) baselineParams.browserFullVersion = source.browserFullVersion;
         if (source.ignoreRegions) baselineParams.ignoreRegions = source.ignoreRegions;
         if (source.boundRegions) baselineParams.boundRegions = source.boundRegions;
         if (source.matchType) baselineParams.matchType = source.matchType;

@@ -5,7 +5,7 @@ const { join } = require('node:path')
 const { test } = require('node:test')
 const { chromium } = require('playwright')
 const { PlaywrightDriver } = require('@syngrisi/playwright-sdk')
-const { history } = require('./local.cjs')
+const { check, history } = require('./local.cjs')
 const { startSdkAdapter } = require('./sdk.cjs')
 
 test('published Playwright SDK uses local checks and only seeds by explicit opt-in', async t => {
@@ -33,8 +33,9 @@ test('published Playwright SDK uses local checks and only seeds by explicit opt-
     }
     await page.setContent('<body style="background: red;"></body>')
     const screenshot = await page.screenshot()
-    const submit = (driver, imageBuffer = screenshot) => driver.check({
-        checkName: 'home / desktop', imageBuffer, params: {},
+    const name = 'home / desktop'
+    const submit = (driver, imageBuffer = screenshot, params = {}) => driver.check({
+        checkName: name, imageBuffer, params,
     })
 
     await run(false, async (driver, url, headers) => {
@@ -59,14 +60,48 @@ test('published Playwright SDK uses local checks and only seeds by explicit opt-
         assert.equal(accept.status, 404)
     })
 
+    await page.setContent('<body style="background: blue;"></body>')
+    const changed = await page.screenshot()
+    const cli = { root, name, png: changed }
+    assert.equal(check({ ...cli, approve: true }).status, 'approved')
+    const legacy = readFileSync(baselinePath, 'utf8')
+    assert.equal(JSON.parse(legacy).version, 1)
+    await run(false, async driver => {
+        assert.deepEqual((await submit(driver, changed)).status, ['new'])
+        assert.equal(readFileSync(baselinePath, 'utf8'), legacy)
+    })
+
     await run(true, async driver => {
         assert.deepEqual((await submit(driver)).status, ['new'])
         const baseline = readFileSync(baselinePath, 'utf8')
         assert.deepEqual((await submit(driver)).status, ['passed'])
-        await page.setContent('<body style="background: blue;"></body>')
-        assert.deepEqual((await submit(driver, await page.screenshot())).status, ['failed'])
+        assert.deepEqual((await submit(driver, changed)).status, ['failed'])
         assert.equal(readFileSync(baselinePath, 'utf8'), baseline)
     })
 
-    assert.deepEqual(history(root).map(run => run.status), ['failed', 'passed', 'approved', 'new'])
+    assert.deepEqual(history(root).map(run => run.status), ['failed', 'passed', 'approved', 'new', 'approved', 'new'])
+    assert.equal(check(cli).status, 'passed')
+    assert.equal(check({ ...cli, png: screenshot }).status, 'failed')
+    assert.equal(check({ ...cli, approve: true }).status, 'approved')
+    const baseline = readFileSync(baselinePath, 'utf8')
+    assert.equal(JSON.parse(baseline).version, 2)
+
+    await run(false, async driver => {
+        for (const [field, value] of Object.entries({
+            viewport: '128x64', browserName: 'firefox', os: 'other-os', app: 'other-app', branch: 'other-branch',
+        })) {
+            assert.deepEqual((await submit(driver, screenshot, { [field]: value })).status, ['new'], field)
+        }
+        const versionChange = await submit(driver, screenshot, { browserFullVersion: '999.0.0' })
+        assert.deepEqual(versionChange.status, ['passed'])
+        assert.ok(versionChange.findings.some(finding => finding.code === 'browser-version'))
+        assert.equal(readFileSync(baselinePath, 'utf8'), baseline)
+    })
+
+    await run(true, async driver => {
+        const otherApp = { app: 'other-app' }
+        assert.deepEqual((await submit(driver, changed, otherApp)).status, ['new'])
+        assert.deepEqual((await submit(driver, changed, otherApp)).status, ['passed'])
+        assert.deepEqual((await submit(driver)).status, ['passed'])
+    })
 })
