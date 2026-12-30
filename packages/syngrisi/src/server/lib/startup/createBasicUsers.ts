@@ -3,6 +3,20 @@ import { User } from '@models';
 import adminData from '../../../seeds/admin.json';
 import guestData from '../../../seeds/guest.json';
 import log from "@logger";
+import { visual } from '../visual';
+import { ensureMongoIndexes } from '../mongoStorage';
+
+const indexedBasicUserDbs = new WeakSet<object>();
+
+async function getMongoUsersCollection() {
+    const db = visual?.mongoDatabase();
+    if (!db) return null;
+    if (!indexedBasicUserDbs.has(db)) {
+        await ensureMongoIndexes(db, User.collection.name, [{ properties: ['username'], unique: true }]);
+        indexedBasicUserDbs.add(db);
+    }
+    return db.collection(User.collection.name);
+}
 
 const logOpts = {
     scope: 'on_start',
@@ -50,13 +64,20 @@ const buildUserInsertPayload = (userData: SeedUser) => ({
 
 export async function createBasicUsers(): Promise<void> {
     const createdUsers: Array<{ username: string; apiKey?: string }> = [];
+    const collection = await getMongoUsersCollection();
 
     const adminInsert = buildUserInsertPayload(adminData);
-    const adminResult = await User.updateOne(
-        { username: 'Administrator' },
-        { $setOnInsert: adminInsert },
-        { upsert: true }
-    );
+    const adminResult = collection
+        ? await collection.updateOne(
+            { username: 'Administrator' },
+            { $setOnInsert: adminInsert },
+            { upsert: true }
+        )
+        : await User.updateOne(
+            { username: 'Administrator' },
+            { $setOnInsert: adminInsert },
+            { upsert: true }
+        );
     if (adminResult.upsertedCount > 0) {
         log.info('create the default Administrator', logOpts);
         createdUsers.push({ username: 'Administrator', apiKey: adminInsert.apiKey });
@@ -79,7 +100,9 @@ export async function createBasicUsers(): Promise<void> {
             createdUsers.map(async (user) => {
                 const indexed = await waitForCondition(
                     async () => {
-                        const found = await User.findOne({ username: user.username });
+                        const found = collection
+                            ? await collection.findOne({ username: user.username }, { projection: { _id: 1 } })
+                            : await User.findOne({ username: user.username });
                         return !!found;
                     },
                     10000, // 10 second timeout (increased from 2s to prevent race conditions)
@@ -96,13 +119,25 @@ export async function createBasicUsers(): Promise<void> {
     }
 
     // Verify users exist after creation
-    const adminCheck = await User.findOne({ username: 'Administrator' }).exec();
-    const guestCheck = await User.findOne({ username: 'Guest' }).exec();
+    const adminCheck = collection
+        ? await collection.findOne({ username: 'Administrator' }, { projection: { _id: 1 } })
+        : await User.findOne({ username: 'Administrator' }).exec();
+    const guestCheck = collection
+        ? await collection.findOne({ username: 'Guest' }, { projection: { _id: 1 } })
+        : await User.findOne({ username: 'Guest' }).exec();
     log.info(`✓ Basic users verified - Administrator: ${!!adminCheck}, Guest: ${!!guestCheck}`, logOpts);
 }
 
 export async function ensureGuestUserExists() {
     const guestInsert = buildUserInsertPayload(guestData);
+    const collection = await getMongoUsersCollection();
+    if (collection) {
+        return collection.updateOne(
+            { username: 'Guest' },
+            { $setOnInsert: guestInsert },
+            { upsert: true }
+        );
+    }
 
     return User.updateOne(
         { username: 'Guest' },

@@ -4,8 +4,11 @@
  * Handles user creation, lookup, and profile normalization for SSO authentication.
  */
 
+import { ObjectId } from '@mikro-orm/mongodb';
 import log from '@logger';
 import { User } from '../../models';
+import { visual } from '../../lib/visual';
+import { ensureMongoIndexes } from '../../lib/mongoStorage';
 import { generateApiKey } from '@utils/hash';
 import { env } from '../../envConfig';
 import { ssoEvents } from './events';
@@ -117,8 +120,17 @@ class SSOUserService {
 
             // If can't auto-link, update provider info if same provider type
             if (user.provider === provider) {
-                user.providerId = providerId;
-                await user.save();
+                const db = visual?.mongoDatabase();
+                if (db) {
+                    await db.collection(User.collection.name).updateOne(
+                        { _id: new ObjectId(String(user._id)) },
+                        { $set: { providerId, updatedDate: new Date() } },
+                    );
+                    user.providerId = providerId;
+                } else {
+                    user.providerId = providerId;
+                    await user.save();
+                }
             }
 
             log.info(`SSO login successful for ${email} via ${provider}`, logMeta);
@@ -136,20 +148,42 @@ class SSOUserService {
         }
 
         const defaultRole = env.SSO_DEFAULT_ROLE || 'user';
-        const newUser = new User({
-            username: email,
-            firstName,
-            lastName,
-            role: defaultRole,
-            provider,
-            providerId,
-            password: generateApiKey(), // Random password (user can't login with it)
-            apiKey: generateApiKey(),
-        });
+        const db = visual?.mongoDatabase();
+        let newUser;
+        if (db) {
+            await ensureMongoIndexes(db, User.collection.name, [{ properties: ['username'], unique: true }]);
+            const doc = {
+                _id: new ObjectId(),
+                username: email,
+                firstName,
+                lastName,
+                role: defaultRole,
+                provider,
+                providerId,
+                authSource: 'local',
+                password: generateApiKey(), // Random password (user can't login with it)
+                apiKey: generateApiKey(),
+                createdDate: new Date(),
+            };
+            await db.collection(User.collection.name).insertOne(doc);
+            newUser = User.hydrate(doc);
+        } else {
+            const createdUser = new User({
+                username: email,
+                firstName,
+                lastName,
+                role: defaultRole,
+                provider,
+                providerId,
+                password: generateApiKey(), // Random password (user can't login with it)
+                apiKey: generateApiKey(),
+            });
 
-        await newUser.save();
+            await createdUser.save();
+            newUser = createdUser;
+        }
 
-        const newUserId = String((newUser as any)._id);
+        const newUserId = String(newUser._id);
         log.info(`SSO login successful for ${email} via ${provider} (new user created with role: ${defaultRole})`, logMeta);
         ssoEvents.emitUserCreated(newUserId, email, provider);
         ssoEvents.emitLogin(newUserId, email, provider);
@@ -186,6 +220,14 @@ class SSOUserService {
      * Get user by ID
      */
     async getUserById(userId: string): Promise<any | null> {
+        const db = visual?.mongoDatabase();
+        if (db) {
+            if (!ObjectId.isValid(userId)) {
+                return null;
+            }
+            const row = await db.collection(User.collection.name).findOne({ _id: new ObjectId(userId) });
+            return row ? User.hydrate(row) : null;
+        }
         return User.findById(userId);
     }
 
@@ -194,6 +236,17 @@ class SSOUserService {
      */
     async updateLastLogin(userId: string): Promise<void> {
         try {
+            const db = visual?.mongoDatabase();
+            if (db) {
+                if (!ObjectId.isValid(userId)) {
+                    return;
+                }
+                await db.collection(User.collection.name).updateOne(
+                    { _id: new ObjectId(userId) },
+                    { $set: { lastLogin: new Date() } },
+                );
+                return;
+            }
             await User.findByIdAndUpdate(userId, {
                 lastLogin: new Date(),
             });

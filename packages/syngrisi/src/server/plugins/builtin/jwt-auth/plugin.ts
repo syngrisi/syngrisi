@@ -8,6 +8,9 @@
 import * as jose from 'jose';
 import { SyngrisiPlugin, PluginContext, AuthResult } from '../../sdk/types';
 import { registerPluginSchema } from '../../../controllers/plugin-settings.controller';
+import UserModel from '../../../models/User.model';
+import { visual } from '../../../lib/visual';
+import { ensureMongoIndexes } from '../../../lib/mongoStorage';
 
 interface JwtAuthConfig {
     /** JWKS endpoint URL for token validation */
@@ -357,20 +360,48 @@ export function createJwtAuthPlugin(initialConfig: Partial<JwtAuthConfig> = {}):
 
                     const { User } = context.models;
                     const username = `jwt-service:${clientId}`;
+                    const db = visual?.mongoDatabase();
 
                     // Find or create service user (depending on autoProvisionUsers setting)
-                    let serviceUser = await User.findOne({ username });
-
-                    if (!serviceUser) {
-                        if (config.autoProvisionUsers) {
-                            // Auto-provision new service user
-                            serviceUser = await User.create({
-                                username,
-                                firstName: 'JWT',
-                                lastName: `Service (${clientId.substring(0, 8)}...)`,
-                                role: config.serviceUserRole,
-                                authSource: 'jwt',
-                            });
+                    let serviceUser;
+                    if (db) {
+                        const col = db.collection(UserModel.collection.name);
+                        const existingRow = await col.findOne({ username });
+                        if (existingRow) {
+                            serviceUser = UserModel.hydrate(existingRow);
+                        } else if (config.autoProvisionUsers) {
+                            await ensureMongoIndexes(db, UserModel.collection.name, [{ properties: ['username'], unique: true }]);
+                            let insertedRow;
+                            try {
+                                insertedRow = await col.findOneAndUpdate(
+                                    { username },
+                                    {
+                                        $setOnInsert: {
+                                            username,
+                                            firstName: 'JWT',
+                                            lastName: `Service (${clientId.substring(0, 8)}...)`,
+                                            role: config.serviceUserRole,
+                                            provider: 'local',
+                                            authSource: 'jwt',
+                                            createdDate: new Date(),
+                                        },
+                                    },
+                                    { upsert: true, returnDocument: 'after' },
+                                );
+                            } catch (upsertError) {
+                                if ((upsertError as { code?: number })?.code === 11000) {
+                                    insertedRow = await col.findOne({ username });
+                                } else {
+                                    throw upsertError;
+                                }
+                            }
+                            serviceUser = insertedRow ? UserModel.hydrate(insertedRow) : null;
+                            if (!serviceUser) {
+                                return {
+                                    authenticated: false,
+                                    error: 'Failed to provision service user',
+                                };
+                            }
                             logger.info(`Created service user: ${username}`, logOpts);
                         } else {
                             // Auto-provision disabled - reject authentication
@@ -379,6 +410,29 @@ export function createJwtAuthPlugin(initialConfig: Partial<JwtAuthConfig> = {}):
                                 authenticated: false,
                                 error: `Service user not found: ${clientId}. Auto-provisioning is disabled.`,
                             };
+                        }
+                    } else {
+                        serviceUser = await User.findOne({ username });
+
+                        if (!serviceUser) {
+                            if (config.autoProvisionUsers) {
+                                // Auto-provision new service user
+                                serviceUser = await User.create({
+                                    username,
+                                    firstName: 'JWT',
+                                    lastName: `Service (${clientId.substring(0, 8)}...)`,
+                                    role: config.serviceUserRole,
+                                    authSource: 'jwt',
+                                });
+                                logger.info(`Created service user: ${username}`, logOpts);
+                            } else {
+                                // Auto-provision disabled - reject authentication
+                                logger.warn(`JWT Auth: User not found and auto-provision is disabled: ${username}`, logOpts);
+                                return {
+                                    authenticated: false,
+                                    error: `Service user not found: ${clientId}. Auto-provisioning is disabled.`,
+                                };
+                            }
                         }
                     }
 

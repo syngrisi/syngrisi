@@ -1,38 +1,18 @@
 import { HttpStatus } from '@utils';
 import passport from 'passport';
-import { Response, NextFunction } from "express"
-import { getUserByUsername } from '@services/user.service';
-import { catchAsync, errMsg, hashSync, generateApiKey } from '@utils';
+import { Response, NextFunction } from "express";
+import {
+    generateApiKey as generateUserApiKey,
+    changeUserPassword,
+    changePasswordFirstRun as updateFirstRunPassword,
+} from '@services/auth.service';
+import { ApiError, catchAsync, errMsg } from '@utils';
 import log from "@logger";
-import { RequestUser, ExtRequest } from '@types';
-import { appSettings } from "@settings";
+import { ExtRequest } from '@types';
 
-function getApiKey(): string {
-    return generateApiKey();
-}
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const apikey = catchAsync(async (req: ExtRequest, res: Response) => {
-    const logOpts = {
-        user: req?.user?.username || undefined,
-        scope: 'apikey',
-        msgType: 'GENERATE_API'
-    };
-
-    const apiKey = getApiKey();
-    log.debug(
-        `generate API Key for user: '${req.user?.username}'`,
-        logOpts
-    );
-    const hash = hashSync(apiKey);
-
-    if (!req.user?.username) throw new Error(`Username is empty`);
-
-    const user = await getUserByUsername(req.user.username);
-    if (!user) throw new Error(`cannot find the user with username: '${req.user.username}'`);
-
-    user.apiKey = hash;
-    await user!.save();
+    if (!req.user?.username) throw new Error('Username is empty');
+    const apiKey = await generateUserApiKey(req.user.username);
     res.status(200).json({ apikey: apiKey });
 });
 
@@ -92,24 +72,22 @@ const changePassword = catchAsync(async (req: ExtRequest, res: Response) => {
     };
 
     const { currentPassword, newPassword } = req.body;
-
     const username = req?.user?.username;
 
-    log.debug(`change password for '${username}'`, logOpts);
-
-    const user = await getUserByUsername(username) as RequestUser | null;
-    // if (!user) throw new Error(`cannot find user with username: ${username}`);
-
-    if (!user) {
+    if (!username) {
         log.error('user is not logged in', logOpts);
         return res.status(HttpStatus.UNAUTHORIZED).json({ message: 'user is not logged in' });
     }
 
     try {
-        await user.changePassword(currentPassword, newPassword);
+        await changeUserPassword(username, currentPassword, newPassword);
     } catch (e: unknown) {
+        const message = errMsg(e);
+        if (message === 'user is not logged in') {
+            return res.status(HttpStatus.UNAUTHORIZED).json({ message });
+        }
         log.error(e, logOpts);
-        return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ message: errMsg(e) });
+        return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ message });
     }
 
     log.debug(`password was successfully changed for user: ${req.user?.username}`, logOpts);
@@ -117,30 +95,19 @@ const changePassword = catchAsync(async (req: ExtRequest, res: Response) => {
 });
 
 const changePasswordFirstRun = catchAsync(async (req: ExtRequest, res: Response) => {
-    const logOpts = {
-        scope: 'changePasswordFirstRun',
-        msgType: 'CHANGE_PASSWORD_FIRST_RUN',
-        itemType: 'user',
-        ref: req?.user?.username,
-    };
-
     const { newPassword } = req.body;
-
-    const AppSettings = appSettings;
-
-    if ((await AppSettings.isAuthEnabled()) && ((await AppSettings.isFirstRun()))) {
-        log.debug(`first run, change password for default 'Administrator'`, logOpts);
-        const user = await getUserByUsername('Administrator');
-        if (!user) throw new Error(`cannot find the Administrator`);
-        logOpts.ref = String(user?.username);
-        await user.setPassword(newPassword);
-        await user.save();
-        log.debug('password was successfully changed for default Administrator', logOpts);
-        await AppSettings.set('first_run', false);
+    try {
+        await updateFirstRunPassword(newPassword);
         res.status(200).json({ message: 'success' });
-    } else {
-        log.error(`trying to use first run API with no first run state, auth: '${await AppSettings.isAuthEnabled()}', global settings: '${JSON.stringify(await AppSettings.get('first_run'))}'`, logOpts);
-        res.status(HttpStatus.FORBIDDEN).json({ message: 'forbidden' });
+    } catch (e: unknown) {
+        if (e instanceof ApiError) {
+            throw e;
+        }
+        if (errMsg(e) === 'forbidden') {
+            res.status(HttpStatus.FORBIDDEN).json({ message: 'forbidden' });
+            return;
+        }
+        throw e;
     }
 });
 

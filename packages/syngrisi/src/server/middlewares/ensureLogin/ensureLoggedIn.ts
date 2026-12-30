@@ -34,7 +34,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { User } from '@models';
-import { findPrincipal } from '@services/principal.service';
+import { findPrincipal, findPrincipalByApiKey } from '../../services/principal.service';
 import type { UserDocument } from '@models/User.model';
 import log from "../../lib/logger";
 import { ExtRequest } from '../../../types/ExtRequest';
@@ -248,7 +248,7 @@ const handleAPIAuth = async (rawApiKey: unknown, retryCount = 0): Promise<AuthOu
         return result;
     }
 
-    const user = await User.findOne({ apiKey: hashedApiKey });
+    const user = await findPrincipalByApiKey(hashedApiKey);
     if (!user) {
         // Retry logic for API key lookup during startup (MongoDB indexing race condition)
         if (retryCount < MAX_RETRIES) {

@@ -1,10 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 import { createGzip, createGunzip } from 'zlib';
+import { serialize, deserialize } from 'bson';
 import mongoose from 'mongoose';
+import { visual } from '../../lib/visual';
 import { ensureDir } from './job-store';
 
-const { BSON } = mongoose.mongo;
+const getMongoDb = () => visual?.mongoDatabase() ?? (mongoose.connection.readyState === 1 ? mongoose.connection.db : undefined);
 
 export type DbBackupManifest = {
     format: 'syngrisi-db-backup-v1';
@@ -30,7 +32,7 @@ export async function writeCollectionDump(
     checkCancelled: () => void,
     log: (message: string) => Promise<void>,
 ): Promise<number> {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -45,7 +47,7 @@ export async function writeCollectionDump(
     const cursor = db.collection(collectionName).find({}, { timeout: false });
     for await (const doc of cursor) {
         checkCancelled();
-        gzip.write(BSON.serialize(doc));
+        gzip.write(serialize(doc));
         documentCount += 1;
         if (documentCount % 1000 === 0) {
             await log(`Exported ${documentCount} documents from ${collectionName}`);
@@ -63,7 +65,7 @@ export async function writeCollectionDump(
 }
 
 export async function recreateIndexes(collectionName: string, indexes: Array<Record<string, unknown>>) {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -87,7 +89,7 @@ export async function importCollectionDump(
     checkCancelled: () => void,
     log: (message: string) => Promise<void>,
 ): Promise<number> {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -120,7 +122,7 @@ export async function importCollectionDump(
 
             const documentBuffer = pending.subarray(0, documentSize);
             pending = pending.subarray(documentSize);
-            batch.push(BSON.deserialize(documentBuffer) as Record<string, unknown>);
+            batch.push(deserialize(documentBuffer) as Record<string, unknown>);
 
             if (batch.length >= 1000) {
                 await flush();

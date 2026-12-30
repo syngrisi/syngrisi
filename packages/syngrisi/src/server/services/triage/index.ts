@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Types } from 'mongoose';
+import { ObjectId } from 'bson';
 import { Check, App, Test, Suite } from '@models';
 import { accept } from '@services/check.service';
 import log from '@lib/logger';
 import { env } from '@/server/envConfig';
+import { visual, visualWrite } from '../../lib/visual';
 import { buildTriageInput } from './analysis.service';
 import { buildSystemPrompt, substitutePlaceholders } from './prompt';
 import { createProvider } from './factory';
@@ -21,16 +22,23 @@ export async function triageCheck(checkId: string): Promise<Record<string, unkno
     const cfg = await getProviderConfig();
     if (!cfg) throw new Error('triage provider is not configured');
 
-    const check: any = await Check.findById(checkId).exec();
+    const store = visual;
+    const check: any = store ? await store.one(Check, { _id: checkId }) : await Check.findById(checkId).exec();
     if (!check) throw new Error(`check not found: ${checkId}`);
-    const app: any = await App.findById(check.app).exec();
+    const app: any = check.app
+        ? (store ? await store.one(App, { _id: check.app }) : await App.findById(check.app).exec())
+        : null;
     const verdicts = getVerdictConfig(app);
 
     // Resolve the prompt: per-project override or the default (built from verdicts), then substitute
     // {{placeholders}} with this check's real context. Empty override → default.
     const [test, suite]: [any, any] = await Promise.all([
-        check.test ? Test.findById(check.test).select('name').exec() : null,
-        check.suite ? Suite.findById(check.suite).select('name').exec() : null,
+        check.test
+            ? (store ? store.one(Test, { _id: check.test }) : Test.findById(check.test).select('name').exec())
+            : null,
+        check.suite
+            ? (store ? store.one(Suite, { _id: check.suite }) : Suite.findById(check.suite).select('name').exec())
+            : null,
     ]);
     let diffPercent = '';
     try {
@@ -116,7 +124,7 @@ export async function triageCheck(checkId: string): Promise<Record<string, unkno
     // Uses the model's real verdict; below-threshold can't auto-accept anyway (confidence gate).
     if (!failed && shouldAutoAccept(app?.triagePolicy, result.verdict, result.confidence, verdicts)) {
         try {
-            const user: any = { _id: check.creatorId ?? new Types.ObjectId(), username: 'AI Triage' };
+            const user: any = { _id: check.creatorId ?? new ObjectId(), username: 'AI Triage' };
             await accept(checkId, '', user);
             triage.autoAccepted = true;
             log.info(`triage auto-accepted ${checkId} (${result.verdict} @ ${result.confidence})`, { scope });
@@ -125,7 +133,11 @@ export async function triageCheck(checkId: string): Promise<Record<string, unkno
         }
     }
 
-    await Check.findByIdAndUpdate(checkId, { $set: { triage } }).exec();
+    if (store) {
+        await visualWrite(() => store.patch(Check, checkId, { triage }));
+    } else {
+        await Check.findByIdAndUpdate(checkId, { $set: { triage } }).exec();
+    }
     await updateTestWorstVerdict(check.test, verdicts);
     return triage;
 }
@@ -133,9 +145,12 @@ export async function triageCheck(checkId: string): Promise<Record<string, unkno
 // Manually cancel a check's analysis: clears pending and stamps the reserved 'cancelled' verdict
 // (so the scheduler no longer picks it up). Re-running triage overwrites it.
 export async function cancelCheck(checkId: string): Promise<Record<string, unknown>> {
-    const check: any = await Check.findById(checkId).exec();
+    const store = visual;
+    const check: any = store ? await store.one(Check, { _id: checkId }) : await Check.findById(checkId).exec();
     if (!check) throw new Error(`check not found: ${checkId}`);
-    const app: any = await App.findById(check.app).exec();
+    const app: any = check.app
+        ? (store ? await store.one(App, { _id: check.app }) : await App.findById(check.app).exec())
+        : null;
     const verdicts = getVerdictConfig(app);
     const def = CANCELLED_VERDICT;
     const triage = {
@@ -150,7 +165,11 @@ export async function cancelCheck(checkId: string): Promise<Record<string, unkno
         color: def.color,
         icon: def.icon,
     };
-    await Check.findByIdAndUpdate(checkId, { $set: { triage } }).exec();
+    if (store) {
+        await visualWrite(() => store.patch(Check, checkId, { triage }));
+    } else {
+        await Check.findByIdAndUpdate(checkId, { $set: { triage } }).exec();
+    }
     await updateTestWorstVerdict(check.test, verdicts);
     return triage;
 }
@@ -162,13 +181,20 @@ export async function cancelCheck(checkId: string): Promise<Record<string, unkno
 // so `triage.verdict` no longer exists and `findUntriagedCheckIds` re-selects this check on the
 // next poll. `extra` lets the retry path stamp `attempts`/`reason`/`at` alongside `pending`.
 export async function requeueCheck(checkId: string, extra: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
-    const check: any = await Check.findById(checkId).exec();
+    const store = visual;
+    const check: any = store ? await store.one(Check, { _id: checkId }) : await Check.findById(checkId).exec();
     if (!check) throw new Error(`check not found: ${checkId}`);
     const triage = { pending: true, ...extra };
-    await Check.findByIdAndUpdate(checkId, { $set: { triage } }).exec();
+    if (store) {
+        await visualWrite(() => store.patch(Check, checkId, { triage }));
+    } else {
+        await Check.findByIdAndUpdate(checkId, { $set: { triage } }).exec();
+    }
     // The check's `triage.verdict` is gone now, so the parent test's cached worst verdict may be
     // stale (same reason `cancelCheck` refreshes it) — recompute it the same way.
-    const app: any = await App.findById(check.app).exec();
+    const app: any = check.app
+        ? (store ? await store.one(App, { _id: check.app }) : await App.findById(check.app).exec())
+        : null;
     const verdicts = getVerdictConfig(app);
     await updateTestWorstVerdict(check.test, verdicts);
     // Kick the scheduler so analysis starts right away instead of waiting for the next poll.
@@ -186,9 +212,12 @@ async function updateTestWorstVerdict(testId: unknown, verdicts: VerdictDef[]): 
     try {
         const severity: Record<string, number> = {};
         for (const v of verdicts) severity[v.key] = v.severity;
-        const checks: any[] = await Check.find({ test: testId, 'triage.verdict': { $exists: true } })
-            .select('triage.verdict')
-            .exec();
+        const store = visual;
+        const checks: any[] = store
+            ? await store.many(Check, { test: testId }, {}, ['triage'])
+            : await Check.find({ test: testId, 'triage.verdict': { $exists: true } })
+                .select('triage.verdict')
+                .exec();
         let worst: string | undefined;
         let worstRank = -Infinity;
         for (const c of checks) {
@@ -196,7 +225,11 @@ async function updateTestWorstVerdict(testId: unknown, verdicts: VerdictDef[]): 
             const rank = severity[v] ?? 0;
             if (v && rank > worstRank) { worstRank = rank; worst = v; }
         }
-        await Test.findByIdAndUpdate(testId, { $set: { worstTriageVerdict: worst } }).exec();
+        if (store) {
+            await visualWrite(() => store.patch(Test, testId, { worstTriageVerdict: worst }));
+        } else {
+            await Test.findByIdAndUpdate(testId, { $set: { worstTriageVerdict: worst } }).exec();
+        }
     } catch (e) {
         log.warn(`failed to update test worst verdict for test ${testId}: ${e}`, { scope });
     }
@@ -212,6 +245,58 @@ const CLAIM_TTL_MS = 10 * 60_000;
 // instances polling in parallel never triage the same check twice. Finishing a triage overwrites
 // the whole `triage` subdoc, which clears the claim; a crashed instance's claim expires via the TTL.
 export async function findUntriagedCheckIds(limit: number): Promise<string[]> {
+    if (!Number.isSafeInteger(limit) || limit <= 0) return [];
+    const store = visual;
+    if (store) {
+        const apps = await store.many(App, { triageEnabled: true }, {}, ['_id']);
+        const enabledAppIds = apps.map((a) => a._id);
+        if (!enabledAppIds.length) return [];
+        const now = new Date();
+        const staleBefore = new Date(now.getTime() - CLAIM_TTL_MS);
+        const db = store.mongoDatabase();
+        if (db) {
+            const objectIds = enabledAppIds.map((id) => new ObjectId(String(id)));
+            const ids: string[] = [];
+            for (let i = 0; i < limit; i++) {
+                const claimed = await db.collection(Check.collection.name).findOneAndUpdate(
+                    {
+                        status: 'failed',
+                        diffId: { $exists: true, $ne: null },
+                        'triage.verdict': { $exists: false },
+                        app: { $in: objectIds },
+                        $or: [
+                            { 'triage.claimedAt': { $exists: false } },
+                            { 'triage.claimedAt': { $lt: staleBefore } },
+                        ],
+                    },
+                    { $set: { 'triage.claimedAt': new Date() } },
+                    { returnDocument: 'after', projection: { _id: 1 } },
+                );
+                if (!claimed) break;
+                ids.push(String(claimed._id));
+            }
+            return ids;
+        }
+        const candidates = await store.many(Check, { app: { $in: enabledAppIds.map(String) } }, { _id: 1 });
+        const matching = candidates
+            .filter((c) => (
+                Array.isArray(c.status)
+                && c.status.includes('failed')
+                && c.diffId != null
+                && !c.triage?.verdict
+                && (!c.triage?.claimedAt || new Date(c.triage.claimedAt).getTime() < staleBefore.getTime())
+            ))
+            .slice(0, limit);
+        const ids: string[] = [];
+        for (const c of matching) {
+            await visualWrite(() => store.patch(Check, c._id, {
+                triage: { ...(c.triage ?? {}), claimedAt: now },
+            }));
+            ids.push(String(c._id));
+        }
+        return ids;
+    }
+
     const enabledAppIds = await App.find({ triageEnabled: true }).distinct('_id');
     if (!enabledAppIds.length) return [];
     const staleBefore = new Date(Date.now() - CLAIM_TTL_MS);

@@ -32,7 +32,7 @@ const systemInfo = catchAsync(async (req: Request, res: Response) => {
 
     let mongoVersion = '';
     try {
-        const admin = mongoose.connection.db?.admin();
+        const admin = visual?.mongoDatabase()?.admin() ?? (mongoose.connection.readyState === 1 ? mongoose.connection.db?.admin() : undefined);
         if (admin) {
             const serverInfo = await admin.serverInfo();
             mongoVersion = serverInfo.version;

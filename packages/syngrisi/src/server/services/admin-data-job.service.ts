@@ -10,6 +10,7 @@ import { UploadedFile } from 'express-fileupload';
 import { config } from '@config';
 import { env } from '@env';
 import ApiError from '@utils/ApiError';
+import { visual } from '../lib/visual';
 import { safeJoinWithin } from './../utils/safeJoinWithin';
 import {
     type AdminDataJobType,
@@ -145,8 +146,13 @@ export async function claimJobSlot(gate: JobAdmissionGate, getBlockingJobId: () 
 
 type AdminDataJobLockDoc = { _id: string; count: number };
 
+type ActiveMongoDb = NonNullable<ReturnType<NonNullable<typeof visual>['mongoDatabase']>>;
+
+const getMongoDb = (): ActiveMongoDb | undefined =>
+    visual?.mongoDatabase() ?? ((mongoose.connection.readyState === 1 ? mongoose.connection.db : undefined) as unknown as ActiveMongoDb | undefined);
+
 function getJobLocksCollection() {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -251,7 +257,7 @@ async function createJob(type: AdminDataJobType, params: Record<string, unknown>
 }
 
 async function runDbBackup(job: AdminDataJob) {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -357,7 +363,7 @@ export async function runRestoreWithSafetyBackup(steps: RestoreRecoverySteps): P
 }
 
 async function createPreRestoreSafetyBackup(job: AdminDataJob, archivePath: string) {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -405,7 +411,7 @@ async function createPreRestoreSafetyBackup(job: AdminDataJob, archivePath: stri
 }
 
 async function restoreFromSafetyArchive(job: AdminDataJob, archivePath: string) {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -446,7 +452,7 @@ async function restoreFromSafetyArchive(job: AdminDataJob, archivePath: string) 
 }
 
 async function runDbRestore(job: AdminDataJob) {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }

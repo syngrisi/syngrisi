@@ -769,6 +769,10 @@
         {
           "done": true,
           "text": "Отделить выбор базы и инициализацию индексов MongoDB от Mongoose, проверить старые индексы"
+        },
+        {
+          "done": true,
+          "text": "Перенести учётные записи, PBKDF2-пароли, SSO, командные коллекции, AI Triage и статус коммита без запросов Mongoose"
         }
       ],
       "criterion": "Все поддерживаемые серверные операции проходят без Mongoose, роли и данные сохраняются, зависимость можно убрать из пакета.",
@@ -785,19 +789,24 @@
         "docs-src/adoption-2027/orm-migration.md",
         "packages/syngrisi/src/server/lib/mongoStorage.ts",
         "packages/syngrisi/src/server/lib/__tests__/mongoStorage.test.ts",
-        "orm-pilot/server-smoke.mjs"
+        "orm-pilot/server-smoke.mjs",
+        "packages/syngrisi/src/server/lib/userPassword.ts",
+        "packages/syngrisi/src/server/services/__tests__/user-auth.test.ts",
+        "packages/syngrisi/src/server/services/__tests__/visual-integrations.test.ts",
+        "packages/syngrisi/src/server/services/__tests__/team-collections.test.ts",
+        "packages/syngrisi/src/server/services/sso/__tests__/sso-storage.test.ts"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 19,
-      "next": "Перенести создание учётных записей, проверку и смену паролей и переименование пользователей без passport-local-mongoose. Остаются невизуальные модели, фоновые задачи и типы.",
-      "note": "Имя базы из URI и все индексы MongoDB (включая вложенные triage.verdict и миграции) отделены от Mongoose и совместимы со старыми именами индексов. Прошли 13/13 групп регрессии orm-pilot (238 серверных тестов, 8 запусков server-smoke, 23 проверки Quick Start) и housekeeping-cli-smoke.",
+      "next": "Перенести задачи обслуживания (src/tasks/core), транспорт логов winston-mongodb, убрать типы Model/HydratedDocument и connectDB(), снять гейт SYNGRISI_TEST_MODE и удалить пакеты mongoose и passport-local-mongoose.",
+      "note": "Учётные записи, PBKDF2-пароли, API-ключи, SSO, JWT-плагин, дампы админки, ShareToken, Webhook, PluginSettings, Log, AI Triage и GitHub commit status перенесены с запросов Mongoose на MikroORM. На Node 22.19.0 и 24.19.0 прошли по 13/13 групп регрессии orm-pilot (245 серверных тестов) и housekeeping-cli-smoke.",
       "priority": 1,
       "progress_at": 24,
       "stage": "implementation",
       "title": "Завершить переход серверных функций с Mongoose на MikroORM",
       "verdict": "partial",
-      "version": 12,
+      "version": 13,
       "wave": "2027 Q2"
     },
     {
@@ -6275,6 +6284,82 @@
       "note": "Имя базы из URI и все индексы MongoDB (включая вложенные triage.verdict и миграции) отделены от Mongoose и совместимы со старыми именами индексов. Прошли 13/13 групп регрессии orm-pilot (238 серверных тестов, 8 запусков server-smoke, 23 проверки Quick Start) и housekeeping-cli-smoke.",
       "verdict": "partial",
       "version": 12
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": false,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            },
+            {
+              "done": true,
+              "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+            },
+            {
+              "done": true,
+              "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+            },
+            {
+              "done": true,
+              "text": "Отделить выбор базы и инициализацию индексов MongoDB от Mongoose, проверить старые индексы"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести историю, перенос эталонов между ветками и групповые операции"
+            },
+            {
+              "done": true,
+              "text": "Перенести снимки DOM и проверить связи при удалении"
+            },
+            {
+              "done": false,
+              "text": "Заменить оставшиеся модели, валидацию и зависимости командного режима, удалить Mongoose"
+            },
+            {
+              "done": true,
+              "text": "Отделить запись и чтение восьми визуальных моделей, проверить старые документы и плагины"
+            },
+            {
+              "done": true,
+              "text": "Проверить повторное использование подключения MongoDB для сессий и сохранение входа"
+            },
+            {
+              "done": true,
+              "text": "Отделить выбор базы и инициализацию индексов MongoDB от Mongoose, проверить старые индексы"
+            },
+            {
+              "done": true,
+              "text": "Перенести учётные записи, PBKDF2-пароли, SSO, командные коллекции, AI Triage и статус коммита без запросов Mongoose"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/userPassword.ts",
+        "packages/syngrisi/src/server/services/__tests__/user-auth.test.ts",
+        "packages/syngrisi/src/server/services/__tests__/visual-integrations.test.ts",
+        "packages/syngrisi/src/server/services/__tests__/team-collections.test.ts",
+        "packages/syngrisi/src/server/services/sso/__tests__/sso-storage.test.ts"
+      ],
+      "id": 19,
+      "next": "Перенести задачи обслуживания (src/tasks/core), транспорт логов winston-mongodb, убрать типы Model/HydratedDocument и connectDB(), снять гейт SYNGRISI_TEST_MODE и удалить пакеты mongoose и passport-local-mongoose.",
+      "note": "Учётные записи, PBKDF2-пароли, API-ключи, SSO, JWT-плагин, дампы админки, ShareToken, Webhook, PluginSettings, Log, AI Triage и GitHub commit status перенесены с запросов Mongoose на MikroORM. На Node 22.19.0 и 24.19.0 прошли по 13/13 групп регрессии orm-pilot (245 серверных тестов) и housekeeping-cli-smoke.",
+      "verdict": "partial",
+      "version": 13
     }
   ],
   "lang": "ru",
@@ -7523,6 +7608,12 @@
       "request": "f7ac0a2cc3e24116737fef00c2e568ecb5f7738b1841f45b834e3f83765ddbc6",
       "revision": 172
     },
+    "stage19-parallel-services": {
+      "date": "2026-12-30",
+      "id": 19,
+      "request": "5004f5df43b8b96d4be190d85c3c97498769f45f91daa77d0428d4a6ca40c900",
+      "revision": 173
+    },
     "standalone-20261230": {
       "date": "2026-12-30",
       "id": 1,
@@ -7704,9 +7795,9 @@
       "revision": 152
     }
   },
-  "revision": 172,
+  "revision": 173,
   "schema": 1,
-  "seal": "a9fe7adecff8df62e1e448277e87b72d7675b25a90ff23cc7fb5da606368c0f4",
+  "seal": "92bbbf6c4e5a6942c021a347227b88ef5100023b3d7099ce7b457435303ce2d7",
   "sessions": [
     "adoption-20261230",
     "improve-charts-20261230",

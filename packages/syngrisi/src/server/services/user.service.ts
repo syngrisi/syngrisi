@@ -10,17 +10,68 @@ import type { QueryFilter as FilterQuery } from 'mongoose';
 import { PaginateOptions } from '../models/plugins/utils';
 import { paginationOptions } from '../models/plugins/paginate.plugin';
 import { visual } from '../lib/visual';
+import { ensureMongoIndexes } from '../lib/mongoStorage';
+import { hashUserPassword } from '../lib/userPassword';
+
+const indexedUserDbs = new WeakSet<object>();
+
+const ensureUserIndexes = async () => {
+    const db = visual?.mongoDatabase();
+    if (!db) return null;
+    if (!indexedUserDbs.has(db)) {
+        await ensureMongoIndexes(db, User.collection.name, [{ properties: ['username'], unique: true }]);
+        indexedUserDbs.add(db);
+    }
+    return db;
+};
+
+const isMongoDuplicateKeyError = (error: unknown): boolean =>
+    typeof error === 'object' && error !== null && 'code' in error && (error as { code?: unknown }).code === 11000;
 
 const createUser = async (userBody: UserCreateReq) => {
-    if (await User.isEmailTaken(userBody.username)) {
-        throw new ApiError(HttpStatus.BAD_REQUEST, 'Email already taken');
-    }
     const logOpts = {
         msgType: 'CREATE',
         itemType: 'user',
         ref: userBody.username,
         scope: 'createUser',
     };
+    const db = await ensureUserIndexes();
+    const collection = db?.collection<UserStoredRow>(User.collection.name);
+    if (collection) {
+        const existing = await collection.findOne({ username: userBody.username }, { projection: { _id: 1 } });
+        if (existing) {
+            throw new ApiError(HttpStatus.BAD_REQUEST, 'Email already taken');
+        }
+        log.debug(`create the user with name '${userBody.username}', params: '${JSON.stringify(userBody)}'`, logOpts);
+
+        const { salt, password } = await hashUserPassword(userBody.password);
+        const doc: UserStoredRow = {
+            _id: new ObjectId(),
+            username: userBody.username,
+            firstName: userBody.firstName,
+            lastName: userBody.lastName,
+            role: userBody.role,
+            provider: 'local',
+            authSource: 'local',
+            salt,
+            password,
+            createdDate: new Date(),
+        };
+        try {
+            await collection.insertOne(doc);
+        } catch (error: unknown) {
+            if (isMongoDuplicateKeyError(error)) {
+                throw new ApiError(HttpStatus.BAD_REQUEST, 'Email already taken');
+            }
+            throw error;
+        }
+        log.debug(`password for user: '${userBody.username}' set successfully`, logOpts);
+        return userDetails(doc);
+    }
+
+    if (await User.isEmailTaken(userBody.username)) {
+        throw new ApiError(HttpStatus.BAD_REQUEST, 'Email already taken');
+    }
     log.debug(`create the user with name '${userBody.username}', params: '${JSON.stringify(userBody)}'`, logOpts);
 
     const user = new User({ ...userBody, createdDate: Date.now() });
@@ -57,7 +108,14 @@ type UserListEntry = UserDetails & {
     meta?: Record<string, unknown>;
 };
 
-const mongoUsers = () => visual?.mongoDatabase()?.collection<UserListEntry>(User.collection.name);
+type UserStoredRow = UserListEntry & {
+    password?: string;
+    salt?: string;
+    token?: string;
+    apiKey?: string;
+};
+
+const mongoUsers = () => visual?.mongoDatabase()?.collection<UserStoredRow>(User.collection.name);
 
 // Some older records and form clients supply scalar names or ISO date strings.
 const profileText = (value: unknown) =>
@@ -118,9 +176,16 @@ const queryUsers = async (filter: FilterQuery<UserDocument>, options: PaginateOp
     };
 };
 
-const getUserById = async (id: string) => User.findById(id)
-    .select(userDetailsProjection)
-    .exec();
+const getUserById = async (id: string) => {
+    const collection = mongoUsers();
+    if (!collection) {
+        return User.findById(id)
+            .select(userDetailsProjection)
+            .exec();
+    }
+    const row = await collection.findOne(userIdFilter(id), { projection: userDetailsProjection });
+    return row ? userDetails(row) : null;
+};
 
 const getUserDetailsById = async (id: string) => {
     const collection = mongoUsers();
@@ -142,39 +207,76 @@ const updateUserById = async (userId: string, updateBody: Partial<UserCreateReq>
 
     const fields = Object.keys(updateBody);
     log.info(`Update user '${userId}', fields: ${fields.join(', ')}`, logOpts);
-    const collection = mongoUsers();
-    // The admin form echoes both identifiers, even though it cannot edit them.
-    const profileKeys = fields.filter(field => field !== 'username' && field !== 'id');
-    if (collection && profileKeys.length && profileKeys.every(field => Object.hasOwn(profileFields.shape, field))) {
+    const db = await ensureUserIndexes();
+    const collection = db?.collection<UserStoredRow>(User.collection.name);
+    if (collection) {
         const where = userIdFilter(userId);
-        const user = await collection.findOne(where, { projection: userDetailsProjection });
-        if (!user) throw new ApiError(HttpStatus.NOT_FOUND, 'User not found');
+        const existing = await collection.findOne(where, { projection: userDetailsProjection });
+        if (!existing) {
+            throw new ApiError(HttpStatus.NOT_FOUND, 'User not found');
+        }
 
-        if ((!Object.hasOwn(updateBody, 'username') || user.username === updateBody.username)
-            && (!Object.hasOwn(updateBody, 'id') || userId === updateBody.id)) {
-            const merged = { ...user, ...updateBody };
-            const validated = profileFields.safeParse({
-                firstName: profileText(merged.firstName), lastName: profileText(merged.lastName), role: merged.role,
-            });
-            if (!validated.success) {
-                const details = validated.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`);
-                const error = new Error(`VRSUser validation failed: ${details.join(', ')}`);
+        const merged = { ...existing, ...updateBody };
+        const validated = profileFields.safeParse({
+            firstName: profileText(merged.firstName),
+            lastName: profileText(merged.lastName),
+            role: merged.role,
+        });
+        if (!validated.success) {
+            const details = validated.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`);
+            const error = new Error(`VRSUser validation failed: ${details.join(', ')}`);
+            error.name = 'ValidationError';
+            throw error;
+        }
+
+        const changes: Partial<UserStoredRow> = {};
+        if (updateBody.username !== undefined && updateBody.username !== existing.username) {
+            if (!updateBody.username) {
+                const error = new Error('VRSUser validation failed: username: UserSchema: the username name is empty');
                 error.name = 'ValidationError';
                 throw error;
             }
-            const changes = Object.fromEntries(profileKeys.map(field => [field, validated.data[field as keyof typeof validated.data]]));
+            const duplicate = await collection.findOne(
+                { username: updateBody.username, _id: { $ne: where._id } },
+                { projection: { _id: 1 } },
+            );
+            if (duplicate) {
+                throw new ApiError(HttpStatus.BAD_REQUEST, 'Email already taken');
+            }
+            changes.username = updateBody.username;
+        }
+        if (updateBody.firstName !== undefined) changes.firstName = validated.data.firstName;
+        if (updateBody.lastName !== undefined) changes.lastName = validated.data.lastName;
+        if (updateBody.role !== undefined) changes.role = validated.data.role;
+        if (updateBody.password) {
+            log.debug(`update password for '${updateBody.username ?? existing.username}'`, logOpts);
+            const { salt, password } = await hashUserPassword(updateBody.password);
+            changes.salt = salt;
+            changes.password = password;
+            log.debug(`password for '${updateBody.username ?? existing.username}' was updated`, logOpts);
+        }
 
-            const row = await collection.findOneAndUpdate(
+        let row: UserStoredRow | null;
+        try {
+            row = await collection.findOneAndUpdate(
                 where,
                 { $set: { ...changes, updatedDate: new Date() } },
                 { projection: userDetailsProjection, returnDocument: 'after' },
             );
-            if (!row) throw new ApiError(HttpStatus.NOT_FOUND, 'User not found');
-            return userDetails(row);
+        } catch (error: unknown) {
+            if (isMongoDuplicateKeyError(error)) {
+                throw new ApiError(HttpStatus.BAD_REQUEST, 'Email already taken');
+            }
+            throw error;
         }
+        if (!row) {
+            throw new ApiError(HttpStatus.NOT_FOUND, 'User not found');
+        }
+        log.debug(`user '${updateBody.username ?? existing.username}' was updated successfully`, logOpts);
+        return userDetails(row);
     }
 
-    const user = await getUserById(userId);
+    const user = await User.findById(userId).select(userDetailsProjection).exec();
     if (!user) {
         throw new ApiError(HttpStatus.NOT_FOUND, 'User not found');
     }
@@ -205,7 +307,12 @@ const deleteUserById = async (userId: string) => {
     return deleted ? userListEntry(deleted) : null;
 };
 
-const getUserByUsername = async (username: string | undefined) => User.findOne({ username });
+const getUserByUsername = async (username: string | undefined) => {
+    const collection = mongoUsers();
+    if (!collection) return User.findOne({ username });
+    if (typeof username !== 'string' || !username) return null;
+    return collection.findOne({ username }, { projection: { password: 0, salt: 0 } });
+};
 
 export {
     createUser,

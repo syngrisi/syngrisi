@@ -22,7 +22,7 @@ import aiRoutes from './routes/ai.route';
 import { compressionFilter, disableCors, apiLimiter, sdkVersionCheck } from './middlewares';
 import { corsEmbedMiddleware } from './middlewares/corsEmbed';
 import { User } from './models';
-import { deserializePrincipal } from './services/principal.service';
+import { authenticatePrincipal, deserializePrincipal } from './services/principal.service';
 import httpLoggerMiddleware from '@lib/httpLoggerWinston';
 import errorHandler from './middlewares/errorHandler';
 import { openAPIRouter } from './api-docs/openAPIRouter';
@@ -87,6 +87,15 @@ if (!localDir) app.use(passport.session());
 const asyncAuthenticate = User.authenticate();
 passport.use(new LocalStrategy({}, async (username, password, done) => {
     try {
+        if (visual?.mongoDatabase()) {
+            const result = await authenticatePrincipal(username, password);
+            if (result.user) {
+                done(null, result.user);
+            } else {
+                done(null, false, { message: result.message || 'Authentication failed' });
+            }
+            return;
+        }
         const result = await asyncAuthenticate(username, password);
         if (result.user) {
             done(null, result.user);
@@ -99,7 +108,14 @@ passport.use(new LocalStrategy({}, async (username, password, done) => {
 }));
 if (!localDir) initSSOStrategies(passport);
 
-passport.serializeUser(User.serializeUser() as ((user: Express.User, done: (err: unknown) => void) => void));
+const legacySerialize = User.serializeUser() as (user: Express.User, done: (err: unknown, id?: unknown) => void) => void;
+passport.serializeUser((user: Express.User, done: (err: unknown, id?: unknown) => void) => {
+    if (visual?.mongoDatabase()) {
+        done(null, (user as { username?: string })?.username);
+        return;
+    }
+    legacySerialize(user, done);
+});
 passport.deserializeUser(deserializePrincipal);
 
 // Credentialed CORS / CSRF / SameSite upgrade for Admin-configured origins (after session).

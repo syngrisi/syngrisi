@@ -1,4 +1,5 @@
 import { localDir } from '../lib/localMode';
+import { visual } from '../lib/visual';
 import { Test } from '@models';
 import { RunDocument } from '@models/Run.model';
 import { env } from '@env';
@@ -6,6 +7,7 @@ import log from '@logger';
 import { errMsg } from '@utils';
 
 type GithubState = 'pending' | 'success' | 'failure';
+type RunStatusTarget = Pick<RunDocument, '_id' | 'app' | 'commit'>;
 
 const isConfigured = () => Boolean(env.SYNGRISI_GITHUB_TOKEN && env.SYNGRISI_GITHUB_REPO);
 
@@ -13,7 +15,7 @@ const isConfigured = () => Boolean(env.SYNGRISI_GITHUB_TOKEN && env.SYNGRISI_GIT
  * Deep link to the run's grid in the index2 UI app, e.g.
  * '<publicUrl>/?app=<appId>&base_filter={"run":{"$in":["<runId>"]}}'
  */
-const buildTargetUrl = (run: RunDocument) => {
+const buildTargetUrl = (run: RunStatusTarget) => {
     if (!env.SYNGRISI_PUBLIC_URL) {
         return undefined;
     }
@@ -46,14 +48,15 @@ const aggregateRunState = (statuses: (string | undefined)[]): { state: GithubSta
  * No-op (zero requests) unless SYNGRISI_GITHUB_TOKEN, SYNGRISI_GITHUB_REPO and the run's commit are all set.
  * Errors are logged, never thrown - mirrors webhook.service's error posture.
  */
-const notifyRunStatus = async (run: RunDocument): Promise<void> => {
+const notifyRunStatus = async (run: RunStatusTarget): Promise<void> => {
     if (localDir || !isConfigured() || !run.commit) {
         return;
     }
 
     try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const tests = await Test.find({ run: run._id } as any).lean().exec();
+        const tests = visual
+            ? await visual.many(Test, { run: run._id }, {}, ['status'])
+            : await Test.find({ run: run._id } as never).select('status').lean().exec();
         const { state, description } = aggregateRunState(tests.map((t) => t.status));
 
         const controller = new AbortController();
