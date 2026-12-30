@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "paths": {
+      "@mikro-orm/*": ["./node_modules/@mikro-orm/*/index.js"],
       "mongoose": ["./node_modules/mongoose/index.js"],
       "@utils": ["./model-utils.ts"]
     }

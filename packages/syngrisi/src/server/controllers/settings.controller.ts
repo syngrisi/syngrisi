@@ -5,7 +5,7 @@ import { appSettings } from "@settings";
 
 const getSettings = catchAsync(async (req: ExtRequest, res: Response) => {
     const AppSettings = appSettings;
-    const result = AppSettings.cache.map((s: any) => {
+    const result = (await AppSettings.list()).map((s: any) => {
         // Mask write-only secrets (AI provider API key) without mutating the cache.
         if (s.name === 'ai_triage_provider' && s.value && typeof s.value === 'object') {
             return { ...s, value: { ...s.value, apiKey: s.value.apiKey ? '***' : '' } };
@@ -29,7 +29,7 @@ import { isRcaEnabled, isRcaEnvControlled } from '@services/rca.config';
 
 const getPublicSettings = catchAsync(async (req: ExtRequest, res: Response) => {
     const AppSettings = appSettings;
-    const result = AppSettings.cache.filter((x: any) => ['share_enabled'].includes(x.name));
+    const result: any[] = (await AppSettings.list()).filter((x: any) => ['share_enabled'].includes(x.name));
     result.push({
         name: 'rca_enabled',
         value: await isRcaEnabled(),

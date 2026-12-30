@@ -1,3 +1,5 @@
+import { mikroRepository, settingFields, Setting } from '../packages/syngrisi/src/server/lib/AppSettings/mikroRepository.ts'
+import { catalogSchemas } from './catalog.mjs'
 import { EntitySchema, MikroORM } from '@mikro-orm/core'
 import { randomBytes } from 'node:crypto'
 
@@ -13,11 +15,9 @@ function entities(mongo) {
         ) },
     })
     return [
-        schema('Setting', 'vrsappsettings', {
-            name: { type: 'string', unique: true }, label: 'string', type: 'string', value: 'json',
-            enabled: { type: 'boolean', nullable: true },
-            description: { type: 'string', nullable: true }, env_variable: { type: 'string', nullable: true },
-        }),
+        ...catalogSchemas(schema, ref),
+        new EntitySchema({ class: Setting, collection: 'vrsappsettings',
+            properties: { _id: { type: ref, primary: true }, ...settingFields } }),
         schema('Baseline', 'vrsbaselines', {
             ...ident, snapshootId: ref, createdDate: 'Date', markedAs: 'string',
             browserVersion: { type: 'string', nullable: true },
@@ -34,7 +34,7 @@ export async function openStore({ file, mongoUri }) {
     if (Boolean(file) === Boolean(mongoUri)) throw Error('Choose one test store')
     let options, id
     if (mongoUri) {
-        if (!/^mongodb:\/\/127\.0\.0\.1:\d+\/OrmPilotTest$/.test(mongoUri)) throw Error('Expected isolated MongoDB')
+        if (!/^mongodb:\/\/127\.0\.0\.1:\d+\/OrmPilotTest(?:\?replicaSet=[\w-]+)?$/.test(mongoUri)) throw Error('Expected isolated MongoDB')
         const { MongoDriver, ObjectId } = await import('@mikro-orm/mongodb')
         options = { driver: MongoDriver, clientUrl: mongoUri, dbName: 'OrmPilotTest', ensureIndexes: false }
         id = value => new ObjectId(value)
@@ -62,26 +62,7 @@ export async function openStore({ file, mongoUri }) {
     const em = () => orm.em.fork()
     return {
         orm, id, em,
-        all: () => em().find('Setting', {}),
-        count: () => em().count('Setting', {}),
-        async loadDefaults(rows) {
-            for (const row of rows) {
-                await em().upsert('Setting', { ...row, _id: id() }, {
-                    onConflictFields: ['name'], onConflictAction: 'ignore',
-                })
-            }
-        },
-        async update(name, patch) {
-            if (mongoUri) {
-                // Keep the same atomic post-update read as Mongoose.
-                return em().getCollection('Setting').findOneAndUpdate({ name }, { $set: patch }, { returnDocument: 'after' })
-            }
-            const manager = em()
-            const row = await manager.createQueryBuilder('Setting').update(patch).where({ name })
-                .returning('*').execute('get', false)
-            return row ? manager.map('Setting', row) : null
-        },
-        get: name => em().findOne('Setting', { name }),
+        ...mikroRepository(orm, Boolean(mongoUri), id),
         latest: ident => em().findOne('Baseline', { ...ident, markedAs: 'accepted' }, { orderBy: { createdDate: 'desc' } }),
     }
 }

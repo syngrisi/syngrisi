@@ -13,6 +13,8 @@ import { runMigrations } from '@lib/migrations';
 import { env } from '@env';
 import { errMsg } from './utils';
 import { appSettings } from '@settings';
+import { openSettings } from './lib/AppSettings/openSettings';
+import mongoose from 'mongoose';
 import { initPlugins } from './plugins';
 import { adminDataJobService } from './services';
 
@@ -22,8 +24,14 @@ log.info('Connect to database', logMeta);
 
 connectDB().then(async () => {
     log.debug('run init jobs', logMeta);
-    // const startUp = await import('@lib/startup');
-    await appSettings.init();
+    const settings = await openSettings({
+        driver: env.SYNGRISI_SETTINGS_DRIVER,
+        mongoUri: config.connectionString,
+        dbName: mongoose.connection.name,
+        sqliteFile: env.SYNGRISI_SETTINGS_SQLITE_FILE,
+        testMode: env.SYNGRISI_TEST_MODE,
+    });
+    await appSettings.init(settings.store);
     await runMigrations();
     createTempDir();
     await createBasicUsers();
@@ -73,7 +81,8 @@ connectDB().then(async () => {
             v8.takeCoverage();
             v8.stopCoverage();
         }
-        server.close(() => {
+        server.close(async () => {
+            await settings.close();
             log.info('server closed 👋');
             process.exit();
         });
@@ -83,6 +92,6 @@ connectDB().then(async () => {
     process.on('SIGINT', onCloseSignal);
     process.on('SIGTERM', onCloseSignal);
 }).catch(err => {
-    log.error(`Could not connect to MongoDB: ${errMsg(err)} `);
+    log.error(`Server startup failed: ${errMsg(err)} `);
     process.exit(1);
 });

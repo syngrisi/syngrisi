@@ -717,9 +717,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "wave": "2027 Q1"
     },
     {
-      "alerts": [
-        "review"
-      ],
+      "alerts": [],
       "backlog": [],
       "baseline": "14 моделей Mongoose. Общих проверенных контрактов с SQLite для AppSettings, Baseline и Check пока 0 из 3.",
       "blocker": "",
@@ -737,7 +735,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Сверить записи с реальными моделями Mongoose и замерить накладные расходы"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Проверить конкуренцию независимых процессов и откат на копии базы"
         }
       ],
@@ -746,19 +744,23 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "orm-pilot/contract.test.mjs",
         "docs-src/adoption-2027/orm-comparison.md",
         "orm-pilot/measure.mjs",
-        "docs-src/adoption-2027/orm-migration.md"
+        "docs-src/adoption-2027/orm-migration.md",
+        "orm-pilot/restore.test.mjs",
+        "orm-pilot/transactions.test.mjs",
+        "orm-pilot/settings.test.mjs"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 12,
-      "next": "Прогнать восстановление и откат с PNG, проверить транзакции replica set и прерывание standalone.",
-      "note": "На Node 22 и 24 прошли три ограниченных сценария на обеих БД. Серверные тесты 204 из 204. Полное восстановление, транзакции и обратное переключение на копии ещё не проверены.",
+      "next": "Перед рабочим переключением повторить восстановление на полной обезличенной копии.",
+      "note": "Три контракта прошли на SQLite и MongoDB. Все 16 тестов пилота прошли на Node 22 и 24. Проверены индексы, гонки, затраты и восстановление синтетической копии с PNG.",
       "priority": 1,
-      "progress_at": 16,
-      "stage": "verification",
+      "progress_at": 17,
+      "regression": false,
+      "stage": "accepted",
       "title": "Сохранить совместимость данных при переходе на MikroORM",
-      "verdict": "partial",
-      "version": 4,
+      "verdict": "keep",
+      "version": 6,
       "wave": "2027 Q1"
     },
     {
@@ -768,7 +770,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "blocker": "",
       "checks": [
         {
-          "done": false,
+          "done": true,
           "text": "Перенести настройки и сохранить поведение кеша"
         },
         {
@@ -782,24 +784,30 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         {
           "done": false,
           "text": "Пройти E2E, миграцию из Git и обратное переключение"
+        },
+        {
+          "done": false,
+          "text": "Подключить App, Suite, Run, Test и Snapshot к серверным сервисам с сохранением валидации, значений по умолчанию и индексов"
         }
       ],
       "criterion": "Одна команда запускает локальный интерфейс без mongod. Создание теста, сравнение, Review Queue, принятие и перезапуск проходят на обоих движках. Миграция и откат сохраняют эталоны и API.",
       "evidence": [
         "packages/syngrisi/src/server/lib/AppSettings/AppSettings.ts",
-        "docs-src/adoption-2027/orm-migration.md"
+        "docs-src/adoption-2027/orm-migration.md",
+        "orm-pilot/catalog.test.mjs",
+        "orm-pilot/server-smoke.mjs"
       ],
       "experiments": [],
       "group": "Хранение данных",
       "id": 13,
-      "next": "Отделить инициализацию Mongoose, проверить TTL и оставшийся доступ к настройкам в corsEmbed, затем протестировать переключение.",
-      "note": "AppSettings принимает разные хранилища, настройки по умолчанию загружаются через сервис. Mongoose остаётся стандартным драйвером. SQLite доступна в изолированном пилоте.",
+      "next": "Подключить чтение App и Suite, сравнить API обоих драйверов и проверить откат.",
+      "note": "AppSettings переключается при запуске. Проверены кеш, семь запусков через HTTP и 204 серверных теста. Пять следующих моделей пока в пилоте. Сервер требует MongoDB.",
       "priority": 2,
-      "progress_at": 16,
+      "progress_at": 17,
       "stage": "implementation",
       "title": "Запустить полноценный Syngrisi на SQLite без MongoDB",
       "verdict": "pending",
-      "version": 2,
+      "version": 3,
       "wave": "2027 Q2"
     }
   ],
@@ -3687,6 +3695,147 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "AppSettings принимает разные хранилища, настройки по умолчанию загружаются через сервис. Mongoose остаётся стандартным драйвером. SQLite доступна в изолированном пилоте.",
       "verdict": "pending",
       "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Сравнить три ORM и зафиксировать критерии"
+            },
+            {
+              "done": true,
+              "text": "Проверить три контракта на двух движках"
+            },
+            {
+              "done": true,
+              "text": "Сверить записи с реальными моделями Mongoose и замерить накладные расходы"
+            },
+            {
+              "done": false,
+              "text": "Проверить конкуренцию независимых процессов и откат на копии базы"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Сравнить три ORM и зафиксировать критерии"
+            },
+            {
+              "done": true,
+              "text": "Проверить три контракта на двух движках"
+            },
+            {
+              "done": true,
+              "text": "Сверить записи с реальными моделями Mongoose и замерить накладные расходы"
+            },
+            {
+              "done": true,
+              "text": "Проверить конкуренцию независимых процессов и откат на копии базы"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/restore.test.mjs",
+        "orm-pilot/transactions.test.mjs",
+        "orm-pilot/settings.test.mjs"
+      ],
+      "id": 12,
+      "next": "Зафиксировать итог пилота и продолжить интеграцию по цели 13.",
+      "note": "Проверены гонки, откат транзакции и повтор после частичной записи. Mongoose читает восстановленную синтетическую копию четырёх коллекций. Проверена целостность PNG.",
+      "verdict": "partial",
+      "version": 5
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "partial",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/contract.test.mjs",
+        "orm-pilot/restore.test.mjs",
+        "orm-pilot/transactions.test.mjs",
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "id": 12,
+      "next": "Перед рабочим переключением повторить восстановление на полной обезличенной копии.",
+      "note": "Три контракта прошли на SQLite и MongoDB. Все 16 тестов пилота прошли на Node 22 и 24. Проверены индексы, гонки, затраты и восстановление синтетической копии с PNG.",
+      "verdict": "keep",
+      "version": 6
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Перенести настройки и сохранить поведение кеша"
+            },
+            {
+              "done": false,
+              "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
+            },
+            {
+              "done": false,
+              "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
+            },
+            {
+              "done": false,
+              "text": "Пройти E2E, миграцию из Git и обратное переключение"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Перенести настройки и сохранить поведение кеша"
+            },
+            {
+              "done": false,
+              "text": "Перенести проверки, снимки, эталоны, транзакции и очередь"
+            },
+            {
+              "done": false,
+              "text": "Разделить сессии, фоновые задания и резервное копирование по движкам"
+            },
+            {
+              "done": false,
+              "text": "Пройти E2E, миграцию из Git и обратное переключение"
+            },
+            {
+              "done": false,
+              "text": "Подключить App, Suite, Run, Test и Snapshot к серверным сервисам с сохранением валидации, значений по умолчанию и индексов"
+            }
+          ]
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "orm-pilot/catalog.test.mjs",
+        "orm-pilot/server-smoke.mjs",
+        "docs-src/adoption-2027/orm-migration.md"
+      ],
+      "id": 13,
+      "next": "Подключить чтение App и Suite, сравнить API обоих драйверов и проверить откат.",
+      "note": "AppSettings переключается при запуске. Проверены кеш, семь запусков через HTTP и 204 серверных теста. Пять следующих моделей пока в пилоте. Сервер требует MongoDB.",
+      "verdict": "pending",
+      "version": 3
     }
   ],
   "lang": "ru",
@@ -3890,9 +4039,19 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "target": 3,
       "unit": "сценария",
       "value": 3
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 12,
+      "name": "Контракты на двух движках",
+      "scope": "AppSettings, Baseline, Check",
+      "target": 3,
+      "unit": "сценария",
+      "value": 3
     }
   ],
-  "revision": 99,
+  "revision": 103,
   "schema": 1,
   "timeline": [
     {
@@ -3989,6 +4148,12 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "accepted": 1,
       "date": "2026-12-30",
       "session": 16,
+      "total": 13
+    },
+    {
+      "accepted": 2,
+      "date": "2026-12-30",
+      "session": 17,
       "total": 13
     }
   ],
