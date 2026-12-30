@@ -1,0 +1,1510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Project goals</title>
+<style>
+:root{color-scheme:light;--bg:#f5f7fb;--paper:#fff;--ink:#19273a;--dim:#516177;--edge:#e2e7ef;--accent:#4145a8;--active:#eeefff;--green:#11664d;--green-bg:#e8f7f1;--warn:#914024;--warn-bg:#fff1e8;font:14px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg)}
+main,.bar{max-width:1400px;margin:auto;padding-inline:clamp(14px,4vw,56px)}
+header{background:var(--paper);border-bottom:1px solid var(--edge)}
+.bar,.row,.filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar{justify-content:space-between;min-height:60px}
+.brand{font-weight:750;color:var(--accent)}
+main{padding-block:26px 48px}
+h1,h2,h3,p,dl,dd,figure{margin:0}
+h1{font-size:clamp(25px,4vw,37px);line-height:1.18;letter-spacing:-.035em;margin-bottom:20px}
+h2{font-size:19px;line-height:1.25}
+h3{font-size:14px;margin:18px 0 6px}
+a{color:var(--accent)}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+:focus-visible{outline:3px solid #6262cf;outline-offset:3px}
+button,input,select{padding:8px 12px;border:1px solid #ccd5e2;border-radius:8px;background:var(--paper);max-width:100%}
+button:hover,a:hover{color:var(--accent)}
+button[aria-pressed="true"]{color:var(--accent);background:var(--active);border-color:var(--accent)}
+.panel{background:var(--paper);border:1px solid var(--edge);border-radius:15px;padding:clamp(13px,2vw,23px);min-width:0}
+.overview{margin-bottom:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin-top:10px}
+.stat-grid b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.stat-grid span,.muted,dt,small,time{color:var(--dim);font-size:12px}
+progress{width:100%;height:8px;accent-color:var(--accent)}
+.waves{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px;margin:14px 0}
+.waves button{text-align:left;overflow-wrap:anywhere}
+.waves b{display:block;font-size:17px}
+.attention{margin-top:12px}
+.attention li{margin-top:6px}
+ul{padding-inline-start:20px;margin:6px 0}
+.trend{margin:14px 0}
+.between{justify-content:space-between}
+.trend svg{display:block;width:100%;max-height:225px;margin:8px 0;overflow:visible}
+.metric-numbers{margin-top:8px;gap:8px 20px}
+.metric-numbers b{font-variant-numeric:tabular-nums}
+details.trend-data{margin-top:12px}
+summary{cursor:pointer;color:var(--accent)}
+.layout{display:grid;grid-template-columns:215px minmax(0,1fr);gap:14px}
+aside{align-self:start;position:sticky;top:12px}
+aside nav{display:grid;gap:5px;margin-top:10px}
+nav button{display:flex;justify-content:space-between;gap:10px;text-align:left;overflow-wrap:anywhere;border-color:transparent}
+.filters{margin-bottom:10px}
+.filters input{flex:1;min-width:130px}
+.goals-head,.goal{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(100px,.27fr) minmax(90px,.19fr);gap:10px;align-items:start}
+.goals-head{padding:8px 12px;color:var(--dim);font-size:12px}
+.goal{margin:6px 0;padding:12px;border:1px solid var(--edge);border-radius:11px;background:var(--paper)}
+.goal.active{border-inline-start:3px solid var(--accent)}
+.goal .name{font-weight:700;overflow-wrap:anywhere}
+.goal p{margin-top:3px;overflow-wrap:anywhere}
+.pills{display:flex;gap:5px;flex-wrap:wrap}
+.pill{display:inline-block;padding:2px 7px;border-radius:6px;background:#eef2f8;color:#354760;font-size:12px;font-weight:650}
+.pill.active{color:var(--accent);background:var(--active)}
+.pill.good{color:var(--green);background:var(--green-bg)}
+.pill.warn,.warn{color:var(--warn);background:var(--warn-bg)}
+#journal{margin-top:20px;scroll-margin-top:10px}
+.entry{border-top:1px solid var(--edge);padding:12px 0;overflow-wrap:anywhere}
+.entry:first-child{margin-top:12px}
+.entry p{margin-top:5px}
+.entry .links{margin-top:6px}
+.links{overflow-wrap:anywhere}
+dialog{color:inherit;background:var(--paper);width:min(630px,100%);max-width:100%;height:100dvh;max-height:100dvh;margin:0 0 0 auto;border:0;padding:0;overflow-wrap:anywhere;box-shadow:-10px 0 40px #19274322}
+dialog::backdrop{background:#1524446b}
+.dialog-head{margin-bottom:12px}
+.dialog-content{padding:clamp(16px,4vw,30px)}
+.dialog-content dd,.entry p{white-space:pre-wrap}
+dl.fields{display:grid;gap:10px;margin-top:16px}
+.fields dt{font-weight:650}
+.commands{display:grid;gap:8px;margin-top:16px;padding:12px;background:var(--bg);border-radius:10px}
+.commands input{min-width:0;flex:1;font-family:ui-monospace,monospace;font-size:12px}
+.commands .row{flex-wrap:nowrap}
+.task-list{list-style:none;padding:0}
+.task-list li{display:flex;gap:9px;margin:4px 0}
+.mark{color:var(--green);font-weight:700}
+table{border-collapse:collapse;width:100%;margin-top:8px;text-align:left}
+th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
+[hidden]{display:none!important}
+@media(max-width:860px){
+  .layout{grid-template-columns:1fr}
+  aside{position:static}
+  aside nav{display:flex;flex-wrap:wrap}
+}
+@media(max-width:550px){
+  .overview{grid-template-columns:1fr}
+  .goals-head{display:none}
+  .goal{grid-template-columns:27px minmax(0,1fr)}
+  .goal>.pills,.goal>.tasks{grid-column:2}
+  .waves{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+</head>
+<body>
+<header><div class="bar"><span class="brand" id="brand"></span><nav class="row" aria-label="Project resources" id="resources"><a href="#journal" id="journal-link"></a></nav><small id="revision"></small></div></header>
+<main>
+<h1 id="title"></h1>
+<section class="overview">
+  <div class="panel" id="progress"></div>
+  <div class="panel" id="attention"></div>
+</section>
+<section class="overview" id="decisions">
+  <div class="panel" id="current"></div>
+  <div class="panel" id="misses"></div>
+</section>
+<section class="waves" id="waves"></section>
+<section class="panel trend" id="trend" hidden>
+  <div class="row between"><h2 id="trend-title"></h2><select id="metric"></select></div>
+  <figure id="metric-figure"></figure>
+</section>
+<div class="layout">
+  <aside class="panel"><h2 id="group-title"></h2><nav id="groups" aria-labelledby="group-title"></nav></aside>
+  <section aria-labelledby="goals-title">
+    <h2 id="goals-title"></h2>
+    <div class="filters">
+      <input type="search" id="query">
+      <select id="stage"></select>
+      <button id="attention-filter" type="button" aria-pressed="false"></button>
+      <button id="reset" type="button"></button>
+    </div>
+    <p class="muted" id="results" aria-live="polite"></p>
+    <div class="goals-head" id="goals-head" aria-hidden="true"></div>
+    <div id="goals"></div>
+  </section>
+</div>
+<section class="panel" id="journal" aria-labelledby="journal-title">
+  <div class="row between"><h2 id="journal-title"></h2><select id="journal-filter"></select></div>
+  <div id="journal-entries"></div>
+</section>
+</main>
+<dialog id="detail" aria-labelledby="detail-title">
+  <div class="dialog-content">
+    <div class="row between dialog-head"><h2 id="detail-title"></h2><button id="close" type="button"></button></div>
+    <div id="detail-content"></div>
+  </div>
+</dialog>
+<script type="application/json" id="goals-data">{
+  "goals": [
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "В примере SDK статус не проверяется",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Проверить чистую установку и контрольный дефект"
+        },
+        {
+          "done": false,
+          "text": "Провести пять независимых установок"
+        }
+      ],
+      "criterion": "4 из 5 новых участников за 15 минут получают красный CI на дефекте и зелёный после исправления",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "experiments": [],
+      "group": "Внедрение",
+      "id": 1,
+      "next": "Провести пять независимых установок",
+      "note": "Установка зависимостей 65 с. URL без слеша сломал сессию. Явная проверка статуса дала коды 1 и 0.",
+      "priority": 1,
+      "progress_at": 1,
+      "stage": "research",
+      "title": "Первый обнаруженный дефект за 15 минут",
+      "verdict": "partial",
+      "version": 3,
+      "wave": "2027 Q1"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "Нет воспроизводимой оценки на клиентском приложении",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Проверить один дефект и неизменённый контроль"
+        },
+        {
+          "done": false,
+          "text": "Повторить на 100–300 экранах пилота"
+        }
+      ],
+      "criterion": "Обнаружено ≥95 из 100 внесённых дефектов, ложных тревог \u003c2% на 500 повторах",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "experiments": [],
+      "group": "Качество",
+      "id": 2,
+      "next": "Сформировать 100 дефектов и 500 повторов в пилоте",
+      "note": "Обнаружены два из двух изменений при стабильном снимке. Генеральная выборка пока не проверена.",
+      "priority": 1,
+      "progress_at": 1,
+      "stage": "research",
+      "title": "Отличать дефекты от шума",
+      "verdict": "partial",
+      "version": 4,
+      "wave": "2027 Q1"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "База и снимки хранятся отдельно, Compose публикует порт базы",
+      "blocker": "",
+      "checks": [
+        {
+          "done": false,
+          "text": "Подготовить изолированную конфигурацию"
+        },
+        {
+          "done": false,
+          "text": "Восстановить тестовую копию на пустой машине"
+        }
+      ],
+      "criterion": "После восстановления доступны все 100 эталонов и их история, порт БД закрыт извне",
+      "evidence": [
+        "docs-src/adoption-2027/README.md"
+      ],
+      "experiments": [],
+      "group": "Эксплуатация",
+      "id": 3,
+      "next": "Подготовить конфигурацию общего стенда и восстановить копию",
+      "note": "Проверена только изоляция локального запуска. Восстановление и настройка общего стенда не проверены.",
+      "priority": 1,
+      "progress_at": 1,
+      "stage": "research",
+      "title": "Восстановить рабочий стенд",
+      "verdict": "pending",
+      "version": 2,
+      "wave": "2027 Q1"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "Накладные расходы на реальной сборке неизвестны",
+      "blocker": "",
+      "checks": [
+        {
+          "done": false,
+          "text": "Сравнить два запуска одинакового набора с SDK и без"
+        },
+        {
+          "done": false,
+          "text": "Повторить для 1, 4 и 8 исполнителей"
+        }
+      ],
+      "criterion": "Медиана длительности CI растёт \u003c20% на 20 парных прогонах, потерянных результатов 0",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "experiments": [],
+      "group": "Производительность",
+      "id": 4,
+      "next": "Сравнить 20 полных парных сборок и измерить потерю результатов",
+      "note": "20 пар без активного вывода модели. Время вызова SDK не измеряет длительность CI.",
+      "priority": 2,
+      "progress_at": 1,
+      "stage": "research",
+      "title": "Удержать время CI в пределах бюджета",
+      "verdict": "partial",
+      "version": 4,
+      "wave": "2027 Q2"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "Загрузки пакета не показывают число команд и готовность платить",
+      "blocker": "",
+      "checks": [
+        {
+          "done": false,
+          "text": "Проверить потребность у 10 команд"
+        },
+        {
+          "done": false,
+          "text": "Сравнить ценность поддержки и управляемого размещения"
+        }
+      ],
+      "criterion": "Из 10 целевых команд хотя бы 3 начинают пилот и 2 письменно подтверждают готовность платить по предложенной цене",
+      "evidence": [
+        "docs-src/adoption-2027/market.md"
+      ],
+      "experiments": [],
+      "group": "Рынок",
+      "id": 5,
+      "next": "Проверить сегмент на 10 интервью после согласования контактов",
+      "note": "Проверены предложения конкурентов. Подтверждений от покупателей пока нет.",
+      "priority": 1,
+      "progress_at": 1,
+      "stage": "research",
+      "title": "Подтвердить спрос на сопровождение",
+      "verdict": "pending",
+      "version": 2,
+      "wave": "2027 Q1"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "Точность и экономия времени не подтверждены",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Проверить подсказки локальной модели без автопринятия"
+        },
+        {
+          "done": false,
+          "text": "Сравнить слепой разбор с подсказками и без"
+        }
+      ],
+      "criterion": "На 200 размеченных расхождениях медиана времени разбора падает ≥30%, пропущено 0 критических дефектов",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "experiments": [],
+      "group": "AI",
+      "id": 6,
+      "next": "Провести слепую оценку на размеченных примерах",
+      "note": "Локальная модель увидела пропажу кнопки и ошибочно назвала её запланированной. Один пример, автопринятие выключено.",
+      "priority": 2,
+      "progress_at": 1,
+      "stage": "research",
+      "title": "Сократить ручной разбор без потери дефектов",
+      "verdict": "partial",
+      "version": 3,
+      "wave": "2027 Q3"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "Нет измерений повторного использования",
+      "blocker": "",
+      "checks": [
+        {
+          "done": false,
+          "text": "Согласовать добровольную обратную связь"
+        },
+        {
+          "done": false,
+          "text": "На восьмой неделе сверить использование и расходы"
+        }
+      ],
+      "criterion": "Из 3 пилотов минимум 2 команды запускают проверки еженедельно 8 недель и назначили владельца",
+      "evidence": [],
+      "experiments": [],
+      "group": "Удержание",
+      "id": 7,
+      "next": "Согласовать добровольную обратную связь",
+      "note": "Порог предложен для пилота. Требуется проверка на данных команды.",
+      "priority": 3,
+      "progress_at": 1,
+      "stage": "planned",
+      "title": "Удержать внедрение после пилота",
+      "verdict": "pending",
+      "version": 1,
+      "wave": "2027 Q4"
+    }
+  ],
+  "has_backlog": false,
+  "has_journal": false,
+  "history": [
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "В примере SDK статус не проверяется"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Проверить чистую установку и контрольный дефект"
+            },
+            {
+              "done": false,
+              "text": "Провести пять независимых установок"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "4 из 5 новых участников за 15 минут получают красный CI на дефекте и зелёный после исправления"
+        ],
+        "group": [
+          "General",
+          "Внедрение"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Первый обнаруженный дефект за 15 минут"
+        ],
+        "wave": [
+          "1",
+          "2027 Q1"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 1,
+      "next": "Проверить чистую установку и контрольный дефект",
+      "note": "Порог предложен для пилота. Требуется проверка на данных команды.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Нет воспроизводимой оценки на клиентском приложении"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Проверить один дефект и неизменённый контроль"
+            },
+            {
+              "done": false,
+              "text": "Повторить на 100–300 экранах пилота"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Обнаружено ≥95 из 100 внесённых дефектов, ложных тревог \u003c2% на 500 повторах"
+        ],
+        "group": [
+          "General",
+          "Качество"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Отличать дефекты от шума"
+        ],
+        "wave": [
+          "1",
+          "2027 Q1"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 2,
+      "next": "Проверить один дефект и неизменённый контроль",
+      "note": "Порог предложен для пилота. Требуется проверка на данных команды.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "База и снимки хранятся отдельно, Compose публикует порт базы"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Подготовить изолированную конфигурацию"
+            },
+            {
+              "done": false,
+              "text": "Восстановить тестовую копию на пустой машине"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "После восстановления доступны все 100 эталонов и их история, порт БД закрыт извне"
+        ],
+        "group": [
+          "General",
+          "Эксплуатация"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Восстановить рабочий стенд"
+        ],
+        "wave": [
+          "1",
+          "2027 Q1"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 3,
+      "next": "Подготовить изолированную конфигурацию",
+      "note": "Порог предложен для пилота. Требуется проверка на данных команды.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Накладные расходы на реальной сборке неизвестны"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Сравнить два запуска одинакового набора с SDK и без"
+            },
+            {
+              "done": false,
+              "text": "Повторить для 1, 4 и 8 исполнителей"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Медиана длительности CI растёт \u003c20% на 20 парных прогонах, потерянных результатов 0"
+        ],
+        "group": [
+          "General",
+          "Производительность"
+        ],
+        "title": [
+          null,
+          "Удержать время CI в пределах бюджета"
+        ],
+        "wave": [
+          "1",
+          "2027 Q2"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 4,
+      "next": "Сравнить два запуска одинакового набора с SDK и без",
+      "note": "Порог предложен для пилота. Требуется проверка на данных команды.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Загрузки пакета не показывают число команд и готовность платить"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Проверить потребность у 10 команд"
+            },
+            {
+              "done": false,
+              "text": "Сравнить ценность поддержки и управляемого размещения"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Из 10 целевых команд хотя бы 3 начинают пилот и 2 письменно подтверждают готовность платить по предложенной цене"
+        ],
+        "group": [
+          "General",
+          "Рынок"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Подтвердить спрос на сопровождение"
+        ],
+        "wave": [
+          "1",
+          "2027 Q1"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 5,
+      "next": "Проверить потребность у 10 команд",
+      "note": "Порог предложен для пилота. Требуется проверка на данных команды.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Точность и экономия времени не подтверждены"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Проверить подсказки локальной модели без автопринятия"
+            },
+            {
+              "done": false,
+              "text": "Сравнить слепой разбор с подсказками и без"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "На 200 размеченных расхождениях медиана времени разбора падает ≥30%, пропущено 0 критических дефектов"
+        ],
+        "group": [
+          "General",
+          "AI"
+        ],
+        "title": [
+          null,
+          "Сократить ручной разбор без потери дефектов"
+        ],
+        "wave": [
+          "1",
+          "2027 Q3"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 6,
+      "next": "Проверить подсказки локальной модели без автопринятия",
+      "note": "Порог предложен для пилота. Требуется проверка на данных команды.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Нет измерений повторного использования"
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Согласовать добровольную обратную связь"
+            },
+            {
+              "done": false,
+              "text": "На восьмой неделе сверить использование и расходы"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Из 3 пилотов минимум 2 команды запускают проверки еженедельно 8 недель и назначили владельца"
+        ],
+        "group": [
+          "General",
+          "Удержание"
+        ],
+        "priority": [
+          2,
+          3
+        ],
+        "title": [
+          null,
+          "Удержать внедрение после пилота"
+        ],
+        "wave": [
+          "1",
+          "2027 Q4"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [],
+      "id": 7,
+      "next": "Согласовать добровольную обратную связь",
+      "note": "Порог предложен для пилота. Требуется проверка на данных команды.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Проверить чистую установку и контрольный дефект"
+            },
+            {
+              "done": false,
+              "text": "Провести пять независимых установок"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Проверить чистую установку и контрольный дефект"
+            },
+            {
+              "done": false,
+              "text": "Провести пять независимых установок"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "research"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 1,
+      "next": "Провести пять независимых установок",
+      "note": "Установка зависимостей 65 с. URL без слеша сломал сессию. Явная проверка статуса дала коды 1 и 0.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "result",
+      "changes": {
+        "verdict": [
+          "pending",
+          "partial"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 1,
+      "next": "Провести пять независимых установок",
+      "note": "Установка зависимостей 65 с. URL без слеша сломал сессию. Явная проверка статуса дала коды 1 и 0.",
+      "verdict": "partial",
+      "version": 3
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Проверить один дефект и неизменённый контроль"
+            },
+            {
+              "done": false,
+              "text": "Повторить на 100–300 экранах пилота"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Проверить один дефект и неизменённый контроль"
+            },
+            {
+              "done": false,
+              "text": "Повторить на 100–300 экранах пилота"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "research"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 2,
+      "next": "Проверить 100 внесённых дефектов и 500 повторов",
+      "note": "Два дефекта обнаружены после стабилизации. Контроли и возвраты прошли. На первом снимке во время CSS-перехода кнопка ещё была видна.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "result",
+      "changes": {
+        "verdict": [
+          "pending",
+          "partial"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 2,
+      "next": "Проверить 100 внесённых дефектов и 500 повторов",
+      "note": "Два дефекта обнаружены после стабилизации. Контроли и возвраты прошли. На первом снимке во время CSS-перехода кнопка ещё была видна.",
+      "verdict": "partial",
+      "version": 3
+    },
+    {
+      "action": "update",
+      "changes": {
+        "stage": [
+          "planned",
+          "research"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/README.md"
+      ],
+      "id": 3,
+      "next": "Подготовить конфигурацию общего стенда и восстановить копию",
+      "note": "Проверена только изоляция локального запуска. Восстановление и настройка общего стенда не проверены.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {
+        "stage": [
+          "planned",
+          "research"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 4,
+      "next": "Измерить 20 пар CI с SDK и без него",
+      "note": "Без активного вывода модели медиана check составила 36,5 мс и 338,5 мс на 20 парах. Индексы сократили чтение. Длительность CI не измерялась.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "result",
+      "changes": {
+        "verdict": [
+          "pending",
+          "partial"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 4,
+      "next": "Измерить 20 пар CI с SDK и без него",
+      "note": "Без активного вывода модели медиана check составила 36,5 мс и 338,5 мс на 20 парах. Индексы сократили чтение. Длительность CI не измерялась.",
+      "verdict": "partial",
+      "version": 3
+    },
+    {
+      "action": "update",
+      "changes": {
+        "stage": [
+          "planned",
+          "research"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/market.md"
+      ],
+      "id": 5,
+      "next": "Проверить сегмент на 10 интервью после согласования контактов",
+      "note": "Проверены предложения конкурентов. Подтверждений от покупателей пока нет.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Проверить подсказки локальной модели без автопринятия"
+            },
+            {
+              "done": false,
+              "text": "Сравнить слепой разбор с подсказками и без"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Проверить подсказки локальной модели без автопринятия"
+            },
+            {
+              "done": false,
+              "text": "Сравнить слепой разбор с подсказками и без"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "research"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 6,
+      "next": "Провести слепую оценку на размеченных примерах",
+      "note": "Локальная модель увидела пропажу кнопки и ошибочно назвала её запланированной. Один пример, автопринятие выключено.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "result",
+      "changes": {
+        "verdict": [
+          "pending",
+          "partial"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 6,
+      "next": "Провести слепую оценку на размеченных примерах",
+      "note": "Локальная модель увидела пропажу кнопки и ошибочно назвала её запланированной. Один пример, автопринятие выключено.",
+      "verdict": "partial",
+      "version": 3
+    },
+    {
+      "action": "result",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 4,
+      "next": "Сравнить 20 полных парных сборок и измерить потерю результатов",
+      "note": "20 пар без активного вывода модели. Время вызова SDK не измеряет длительность CI.",
+      "verdict": "partial",
+      "version": 4
+    },
+    {
+      "action": "result",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 2,
+      "next": "Сформировать 100 дефектов и 500 повторов в пилоте",
+      "note": "Обнаружены два из двух изменений при стабильном снимке. Генеральная выборка пока не проверена.",
+      "verdict": "partial",
+      "version": 4
+    }
+  ],
+  "lang": "ru",
+  "metrics": [
+    {
+      "date": "2026-12-30",
+      "direction": "down",
+      "id": 4,
+      "name": "Медиана check, одинаковый PNG",
+      "scope": "20 пар, одна сессия без DOM",
+      "target": null,
+      "unit": "мс",
+      "value": 36.5
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "down",
+      "id": 4,
+      "name": "Медиана check, изменённый PNG",
+      "scope": "20 пар, одна сессия без DOM",
+      "target": null,
+      "unit": "мс",
+      "value": 338.5
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 2,
+      "name": "Обнаружено дефектов",
+      "scope": "2 внесённых изменения при отключённых анимациях",
+      "target": null,
+      "unit": "шт.",
+      "value": 2
+    }
+  ],
+  "revision": 21,
+  "schema": 1,
+  "title": "Syngrisi · Внедрение и развитие в 2027 году"
+}
+</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("goals-data").textContent);
+const ru = data.lang === "ru";
+const locale = ru ? "ru" : "en";
+const strings = {
+  brand: ["Project goals", "Цели проекта"], journal: ["Goal journal", "Журнал целей"], revision: ["Revision", "Версия данных"],
+  progress: ["Goal progress", "Прогресс по целям"], complete: ["Goals accepted", "Принято целей"],
+  active: ["In progress", "В работе"], measured: ["Measured outcomes", "Измеренные результаты"],
+  attention: ["Needs attention", "Требуют внимания"], noneAttention: ["No goals need attention.", "Нет целей, требующих внимания."],
+  trends: ["Measured changes", "Что изменилось по замерам"], groups: ["Groups", "Направления"], allGroups: ["All groups", "Все направления"],
+  waves: ["Waves", "Волны"], allWaves: ["All waves", "Все волны"], goals: ["Goals", "Цели"],
+  query: ["Search by goal, number, wave or criterion", "Поиск по цели, номеру, волне или критерию"],
+  stage: ["Stage", "Этап"], allStages: ["All stages", "Все этапы"], reset: ["Reset filters", "Сбросить фильтры"],
+  result: ["Shown", "Показано"], noGoals: ["No matching goals.", "Цели не найдены."], goal: ["Goal", "Цель"],
+  checklist: ["Checklist", "Подзадачи"], close: ["Close", "Закрыть"], allHistory: ["All goals", "Все цели"],
+  historyGoal: ["Filter journal by goal", "Фильтр журнала по цели"], noHistory: ["No journal entries.", "В журнале нет записей."],
+  priority: ["Priority", "Приоритет"], baseline: ["Baseline", "Исходное состояние"], criterion: ["Acceptance criterion", "Критерий приёмки"],
+  next: ["Next step", "Следующий шаг"], blocker: ["Blocker", "Препятствие"], verdict: ["Outcome", "Итог"], note: ["Notes", "Заметки"],
+  evidence: ["Evidence", "Доказательства"], version: ["Version", "Версия"], backlog: ["Backlog", "Бэклог"],
+  experiments: ["Experiments", "Эксперименты"], latest: ["Latest", "Последнее"], target: ["Target", "Цель"],
+  gap: ["Gap to target", "Разрыв до цели"], goalReached: ["Target reached", "Цель достигнута"], firstPoint: ["First measurement", "Первый замер"],
+  pointHistory: ["Measurements", "Замеры"], date: ["Date", "Дата"], value: ["Value", "Значение"],
+  scope: ["Scope", "Область измерения"], increase: ["Higher is better", "Выше - лучше"], decrease: ["Lower is better", "Ниже - лучше"],
+  planned: ["Planned", "Запланировано"], research: ["Research", "Исследование"], implementation: ["Implementation", "Реализация"],
+  verification: ["Verification", "Проверка"], accepted: ["Accepted", "Принято"], deferred: ["Deferred", "Отложено"],
+  retired: ["Retired", "Снято"], merged: ["Merged", "Объединено"],
+  pending: ["Pending", "Ожидается"], keep: ["Keep", "Сохранить"], partial: ["Partial", "Частично"],
+  negative: ["Negative", "Отрицательный"], infra: ["Infrastructure", "Инфраструктура"],
+  blocked: ["Blocked", "Заблокировано"], stale: ["Stale", "Нет обновлений"], rethink: ["Needs reconsideration", "Нужно пересмотреть"],
+  regression: ["Regression", "Регрессия"], review: ["Needs review", "Нужна проверка"], done: ["Done", "Готово"], open: ["Open", "Открыто"],
+  add: ["Added", "Добавлено"], revise: ["Revised", "Пересмотрено"], reopen: ["Reopened", "Возвращено в работу"], verify: ["Accepted", "Принято"],
+  measurement: ["Measurement", "Замер"], checks: ["Checklist", "Подзадачи"], successor: ["Successor", "Преемник"],
+  create: ["Created", "Создано"], update: ["Updated", "Обновлено"], review_action: ["Reviewed", "Проверено"],
+  accept: ["Accepted", "Принято"], defer: ["Deferred", "Отложено"], retire: ["Retired", "Снято"], merge: ["Merged", "Объединено"],
+  metric: ["Metric series", "Ряд измерений"], resources: ["Project resources", "Материалы проекта"],
+  experimentJournal: ["Experiment journal", "Журнал экспериментов"], changes: ["Changes", "Изменения"], readOnly: ["Read-only checklist", "Подзадачи только для чтения"],
+  commands: ["Terminal commands", "Команды для терминала"], getCommand: ["Show goal", "Показать цель"],
+  updateCommand: ["Prepare an update", "Подготовить изменение"], copy: ["Copy", "Копировать"],
+  copied: ["Copied", "Скопировано"], selected: ["Command selected for manual copy", "Команда выделена для копирования"]
+};
+const t = key => strings[key]?.[ru ? 1 : 0] ?? String(key ?? "");
+const $ = id => document.getElementById(id);
+const set = (id, text) => { $(id).textContent = text; };
+const formatNumber = new Intl.NumberFormat(locale, {maximumFractionDigits: 4}).format;
+const byId = new Map(data.goals.map(goal => [String(goal.id), goal]));
+const stages = ["planned", "research", "implementation", "verification", "accepted", "deferred", "retired", "merged"];
+const activeStages = new Set(["research", "implementation", "verification"]);
+const badVerdicts = new Set(["negative", "infra"]);
+const filters = {wave: "", group: "", attention: false};
+const sorted = [...data.goals].sort((a,b) => a.priority - b.priority || a.id - b.id);
+const needsAttention = goal => Boolean(goal.blocker || goal.alerts.length || badVerdicts.has(goal.verdict));
+const progress = goals => [goals.filter(goal => goal.stage === "accepted").length, goals.length];
+
+function node(tag, text = "", className = "") {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== "") element.textContent = text;
+  return element;
+}
+function option(value, label) {
+  const element = node("option", label);
+  element.value = value;
+  return element;
+}
+function pill(label, kind = "") {
+  return node("span", t(label), kind ? "pill " + kind : "pill");
+}
+function goalLink(goal, label = goal.title) {
+  const element = node("a", label);
+  element.href = "#goal-" + goal.id;
+  element.addEventListener("click", () => {
+    if (location.hash === element.hash) syncDetail();
+  });
+  return element;
+}
+function evidenceLink(text) {
+  // Accept conservative project-relative file paths. Other reference formats stay visible as text.
+  if (!/^[\p{L}\p{N}._ -]+(?:\/[\p{L}\p{N}._ -]+)*$/u.test(text) ||
+      !/\.[\p{L}\p{N}]+$/u.test(text) ||
+      text.split("/").some(segment => segment.trim() !== segment || /^\.+$/.test(segment))) {
+    return node("span", text);
+  }
+  const link = node("a", text);
+  link.href = "./" + text.split("/").map(encodeURIComponent).join("/");
+  return link;
+}
+function evidenceList(refs) {
+  const list = node("ul", "", "links");
+  for (const ref of refs) {
+    const item = node("li");
+    item.append(evidenceLink(ref));
+    list.append(item);
+  }
+  return list;
+}
+function filterButtons(container, key, title, wave) {
+  const all = node("button", title);
+  const fieldValues = [...new Set(data.goals.map(goal => goal[key]).filter(Boolean))].sort((a,b) => a.localeCompare(b,locale,{numeric:true}));
+  const buttons = [["", all], ...fieldValues.map(value => [value, node("button", value)])];
+  for (const [value, button] of buttons) {
+    const [done,total] = progress(value ? sorted.filter(goal => goal[key] === value) : sorted);
+    button.append(node(wave ? "b" : "small", done + "/" + total));
+    button.type = "button";
+    button.dataset.value = value;
+    button.addEventListener("click", () => {
+      filters[key] = filters[key] === value ? "" : value;
+      renderGoals();
+    });
+  }
+  container.replaceChildren(...buttons.map(([,button]) => button));
+}
+function renderProgress() {
+  const [done,total] = progress(data.goals);
+  const bar = node("progress");
+  bar.max = total || 1;
+  bar.value = done;
+  bar.setAttribute("aria-label", t("complete"));
+  const grid = node("div", "", "stat-grid");
+  for (const [key,value] of [
+    ["complete", done + "/" + total],
+    ["active", data.goals.filter(goal => activeStages.has(goal.stage)).length],
+    ["measured", new Set(data.metrics.map(metric => String(metric.id)).filter(id => byId.has(id))).size]
+  ]) {
+    const stat = node("div");
+    stat.append(node("b", String(value)), node("span", t(key)));
+    grid.append(stat);
+  }
+  const tasks = data.goals.flatMap(g => g.checks);
+  $("progress").append(node("h2", t("progress")), grid, bar,
+    node("small", t("checklist") + " · " + tasks.filter(c => c.done).length + "/" + tasks.length));
+  const lead = sorted.find(g => data.metrics.some(m => m.id === g.id && m.target !== null));
+  if (lead) {
+    const measures = new Map();
+    for (const m of data.metrics.filter(v => v.id === lead.id && v.target !== null)) {
+      measures.set(JSON.stringify([m.name,m.scope,m.unit,m.direction]),m);
+    }
+    $("progress").append(node("h3", ru ? "Ключевые показатели" : "Key measurements"));
+    for (const m of [...measures.values()].slice(0,2)) {
+      const line = node("p");
+      line.append(goalLink(lead, m.name),node("strong", " · " + formatNumber(m.value) + " " + m.unit),
+        node("small", " · " + t("target") + " " + (m.direction === "down" ? "≤ " : "≥ ") + formatNumber(m.target) + " " + m.unit));
+      $("progress").append(line);
+    }
+  }
+  const attention = sorted.filter(needsAttention);
+  $("attention").append(node("h2", t("attention") + " · " + attention.length));
+  if (!attention.length) {
+    $("attention").append(node("p", t("noneAttention")));
+    return;
+  }
+  const list = node("ul", "", "attention");
+  for (const goal of attention.slice(0, 4)) {
+    const item = node("li");
+    item.append(goalLink(goal, "#" + goal.id + " " + goal.title));
+    const reason = goal.blocker || [...goal.alerts.map(t), ...(badVerdicts.has(goal.verdict) ? [t(goal.verdict)] : [])].join(", ");
+    item.append(node("small", " · " + reason));
+    list.append(item);
+  }
+  $("attention").append(list);
+  if (attention.length > 4) {
+    const more = node("button", t("attention") + " · " + attention.length);
+    more.type = "button";
+    more.addEventListener("click", () => {
+      clearFilters();
+      filters.attention = true;
+      renderGoals();
+      $("attention-filter").focus();
+    });
+    $("attention").append(more);
+  }
+}
+function decisions(id, title, rows) {
+  const box = $(id);
+  box.append(node("h2", title + " · " + rows.length));
+  if (!rows.length) box.append(node("p", ru ? "Пока нет записей." : "No entries yet."));
+  const more = node("details");
+  more.append(node("summary", ru ? "Остальные записи" : "More entries"));
+  rows.forEach(([goal, line], i) => {
+    const item = node("p");
+    item.append(goalLink(goal, "#" + goal.id + " " + goal.title), node("small", " · " + line));
+    (i < 3 ? box : more).append(item);
+  });
+  if (rows.length > 3) box.append(more);
+}
+decisions("current", ru ? "В работе сейчас" : "Current work", sorted
+  .filter(g => activeStages.has(g.stage) && !g.blocker).map(g => [g, g.next]));
+decisions("misses", ru ? "Что не сработало" : "Misses and infrastructure failures",
+  [...data.history].reverse().filter(e => badVerdicts.has(e.verdict) && !["update","merge","retire","defer"].includes(e.action))
+    .map(e => [byId.get(String(e.id)), e.date + " · " + t(e.verdict) + " · " + e.note]));
+function renderGoals() {
+  const query = $("query").value.trim().toLocaleLowerCase(locale);
+  const visible = sorted.filter(goal =>
+    (!filters.wave || goal.wave === filters.wave) && (!filters.group || goal.group === filters.group) &&
+    (!$("stage").value || goal.stage === $("stage").value) && (!filters.attention || needsAttention(goal)) &&
+    [goal.id, "#" + goal.id, goal.title, goal.group, goal.wave, goal.criterion].some(value =>
+      String(value).toLocaleLowerCase(locale).includes(query))
+  );
+  for (const [id, key] of [["waves", "wave"], ["groups", "group"]]) {
+    for (const button of $(id).querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.value === filters[key]));
+    }
+  }
+  $("attention-filter").setAttribute("aria-pressed", String(filters.attention));
+  set("results", t("result") + " " + visible.length + "/" + sorted.length);
+  $("goals-head").hidden = !visible.length;
+  $("goals").replaceChildren(...(visible.length ? visible.map(renderGoal) : [node("p", t("noGoals"), "panel")]));
+}
+function renderGoal(goal) {
+  const active = activeStages.has(goal.stage);
+  const card = node("article", "", active ? "goal active" : "goal");
+  const title = node("div");
+  const link = goalLink(goal);
+  link.className = "name";
+  title.append(link, node("p", [goal.wave, goal.group, "P" + goal.priority].filter(Boolean).join(" · "), "muted"));
+  if (goal.criterion) title.append(node("p", goal.criterion));
+  if (goal.blocker) title.append(node("p", goal.blocker, "warn"));
+  else if (active && goal.next) title.append(node("p", t("next") + " · " + goal.next, "muted"));
+  const stages = node("div", "", "pills");
+  stages.append(pill(goal.stage, active ? "active" : goal.stage === "accepted" ? "good" : ""));
+  if (goal.verdict !== "pending") stages.append(pill(goal.verdict, badVerdicts.has(goal.verdict) ? "warn" : ""));
+  for (const alert of goal.alerts) stages.append(pill(alert, "warn"));
+  const tasks = node("div", "", "tasks muted");
+  if (goal.checks.length) tasks.textContent = t("checklist") + " " + goal.checks.filter(check => check.done).length + "/" + goal.checks.length;
+  card.append(node("small", "#" + goal.id), title, stages, tasks);
+  return card;
+}
+function clearFilters() {
+  filters.wave = "";
+  filters.group = "";
+  filters.attention = false;
+  $("query").value = "";
+  $("stage").value = "";
+}
+function historyEntries(id) {
+  const entries = [...data.history].reverse().filter(entry => !id || String(entry.id) === id).sort((a,b) => b.date.localeCompare(a.date));
+  if (!entries.length) return [node("p", t("noHistory"), "muted")];
+  return entries.map(entry => {
+    const article = node("article", "", "entry");
+    const time = node("time", entry.date);
+    time.dateTime = entry.date;
+    const row = node("div", "", "row");
+    row.append(time);
+    const goal = byId.get(String(entry.id));
+    if (goal) row.append(goalLink(goal, "#" + goal.id));
+    row.append(node("strong", t(entry.action === "result" ? "measurement" : entry.action === "review" ? "review_action" : entry.action)));
+    if (entry.verdict) row.append(pill(entry.verdict, badVerdicts.has(entry.verdict) ? "warn" : ""));
+    article.append(row);
+    if (entry.note) article.append(node("p", entry.note));
+    const changes = Object.entries(entry.changes || {}).filter(([key]) => !["metric_start","progress_at"].includes(key));
+    if (changes.length) {
+      const list = node("ul");
+      for (const [field, [before, after]] of changes) {
+        const value = item => item == null || item === "" ? "·" :
+          field === "stage" || field === "verdict" ? t(item) :
+          field === "checks" ? item.map(c => (c.done ? "✓ " : "○ ") + c.text).join(" · ") :
+          typeof item === "object" ? JSON.stringify(item) : String(item);
+        list.append(node("li", t(field) + " · " + value(before) + " → " + value(after)));
+      }
+      article.append(node("h3", t("changes")), list);
+    }
+    if (entry.evidence.length) article.append(evidenceList(entry.evidence));
+    if (entry.next) article.append(node("p", t("next") + " · " + entry.next));
+    return article;
+  });
+}
+function renderJournal() {
+  $("journal-entries").replaceChildren(...historyEntries($("journal-filter").value));
+}
+function commandPanel(goal) {
+  const panel = node("div", "", "commands");
+  panel.append(node("strong", t("commands")));
+  const status = node("small");
+  status.setAttribute("role", "status");
+  const commands = [["getCommand", "goals --here get " + goal.id]];
+  if (Number.isSafeInteger(goal.version)) {
+    const key = "goal-" + goal.id + "-update-v" + goal.version;
+    if (activeStages.has(goal.stage) || goal.stage === "planned") commands.push(["updateCommand",
+      "goals --here update " + goal.id + " --version " + goal.version + " --key " + key + " --note '...' --next '...'"]);
+
+  }
+  for (const [label,command] of commands) {
+    const row = node("div", "", "row");
+    const input = node("input");
+    input.value = command;
+    input.readOnly = true;
+    input.setAttribute("aria-label", t(label));
+    const copy = node("button", t("copy"));
+    copy.type = "button";
+    copy.setAttribute("aria-label", t("copy") + " · " + t(label));
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(command);
+        status.textContent = t("copied");
+      } catch {
+        input.focus();
+        input.select();
+        status.textContent = t("selected");
+      }
+    });
+    row.append(input, copy);
+    panel.append(row);
+  }
+  panel.append(status);
+  return panel;
+}
+function syncDetail() {
+  const dialog = $("detail");
+  const goal = byId.get(location.hash.match(/^#goal-(\d+)$/)?.[1]);
+  if (!goal) {
+    if (dialog.open) dialog.close();
+    return;
+  }
+  const heading = "#" + goal.id + " · " + goal.title;
+  set("detail-title", heading);
+  const states = node("div", "", "pills");
+  states.append(pill(goal.stage, activeStages.has(goal.stage) ? "active" : goal.stage === "accepted" ? "good" : ""));
+  states.append(pill(goal.verdict, badVerdicts.has(goal.verdict) ? "warn" : ""));
+  for (const alert of goal.alerts) states.append(pill(alert, "warn"));
+  const fields = node("dl", "", "fields");
+  for (const [key,value] of [
+    ["groups", goal.group], ["waves", goal.wave], ["priority", goal.priority],
+    ["version", goal.version], ["baseline", goal.baseline], ["criterion", goal.criterion],
+    ["next", goal.next], ["blocker", goal.blocker], ["note", goal.note],
+    ["backlog", goal.backlog.join(", ")], ["experiments", goal.experiments.join(", ")]
+  ]) {
+    if (value === "" || value == null) continue;
+    const field = node("div");
+    field.append(node("dt", t(key)), node("dd", String(value)));
+    fields.append(field);
+  }
+  const container = $("detail-content");
+  container.replaceChildren(states, fields);
+  if (goal.checks.length) {
+    const tasks = node("ul", "", "task-list");
+    for (const check of goal.checks) {
+      const item = node("li");
+      item.append(node("span", check.done ? "✓" : "○", check.done ? "mark" : "muted"),
+        node("span", t(check.done ? "done" : "open") + " · " + check.text));
+      item.firstElementChild.setAttribute("aria-hidden", "true");
+      tasks.append(item);
+    }
+    container.append(node("h3", t("readOnly")), tasks);
+  }
+  container.append(commandPanel(goal));
+  if (goal.evidence.length) container.append(node("h3", t("evidence")), evidenceList(goal.evidence));
+  container.append(node("h3", t("journal")), ...historyEntries(String(goal.id)));
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+function svgNode(tag, attributes) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key,value] of Object.entries(attributes)) element.setAttribute(key, value);
+  return element;
+}
+function renderMetric(points) {
+  const first = points[0];
+  const last = points.at(-1);
+  const show = value => formatNumber(value) + (last.unit ? " " + last.unit : "");
+  const gap = last.target === null ? null : Math.max(0, last.direction === "down" ? last.value - last.target : last.target - last.value);
+  const values = points.flatMap(point => point.target === null ? [point.value] : [point.value, point.target]);
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const x = index => points.length === 1 ? 340 : 20 + index / (points.length - 1) * 640;
+  const y = value => lo === hi ? 68 : 120 - (value - lo) / (hi - lo) * 104;
+  const svg = svgNode("svg", {viewBox:"0 0 680 136", role:"img", "aria-label": last.name + " · " + last.scope});
+  for (const rule of [16, 68, 120]) svg.append(svgNode("path", {d: "M20 " + rule + "H660", stroke: "#e2e7ef"}));
+  for (let index = 1; index < points.length; index++) {
+    const a = points[index - 1];
+    const b = points[index];
+    if (a.target !== null && b.target !== null) {
+      svg.append(svgNode("line", {x1: x(index - 1), x2: x(index), y1:y(a.target), y2:y(b.target), stroke:"#96612d", "stroke-dasharray":"4 5"}));
+    }
+  }
+  svg.append(svgNode("polyline", {points:points.map((point,index) => x(index) + "," + y(point.value)).join(" "), fill:"none", stroke:"#4145a8", "stroke-width":"2.5"}));
+  points.forEach((point,index) => {
+    if (point.target !== null) {
+      svg.append(svgNode("circle", {cx:x(index), cy:y(point.target), r:4, fill:"#fff", stroke:"#96612d"}));
+    }
+    const dot = svgNode("circle", {cx:x(index), cy:y(point.value), r:3.5, fill:"#4145a8"});
+    const title = svgNode("title", {});
+    title.textContent = point.date + " · " + show(point.value);
+    dot.append(title);
+    svg.append(dot);
+  });
+  const caption = node("figcaption");
+  caption.append(node("p", [last.scope, t(last.direction === "down" ? "decrease" : "increase")].filter(Boolean).join(" · "), "muted"));
+  const numbers = node("div", "", "row metric-numbers");
+  for (const [label,value] of [
+    ["firstPoint", show(first.value)], ["latest", show(last.value)],
+    ["target", last.target === null ? "·" : show(last.target)],
+    ["gap", gap === null ? "·" : gap === 0 ? t("goalReached") : show(gap)]
+  ]) {
+    const text = node("span");
+    text.append(node("small", t(label) + " "), node("b", value));
+    numbers.append(text);
+  }
+  caption.append(numbers);
+  const details = node("details", "", "trend-data");
+  const table = node("table");
+  const head = table.createTHead().insertRow();
+  for (const label of ["#", t("date"), t("value"), t("target"), t("goal")]) {
+    const cell = node("th", label);
+    cell.scope = "col";
+    head.append(cell);
+  }
+  const body = table.createTBody();
+  points.forEach((point,index) => {
+    const row = body.insertRow();
+    for (const value of [String(index + 1), point.date, show(point.value), point.target === null ? "·" : show(point.target)]) {
+      row.insertCell().textContent = value;
+    }
+    const goal = byId.get(String(point.id));
+    const cell = row.insertCell();
+    if (goal) cell.append(goalLink(goal, "#" + goal.id));
+  });
+  details.append(node("summary", t("pointHistory")), table);
+  $("metric-figure").replaceChildren(svg, caption);
+  $("metric-figure").after(details);
+}
+function mountMetrics() {
+  const grouped = new Map();
+  for (const point of data.metrics) {
+    const key = JSON.stringify([point.id, point.name, point.scope, point.unit, point.direction]);
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(point);
+  }
+  const series = [...grouped.values()].sort((a,b) => byId.get(String(a[0].id)).priority - byId.get(String(b[0].id)).priority);
+  if (!series.length) return;
+  $("trend").hidden = false;
+  series.forEach((points,index) => {
+    points.sort((a,b) => a.date.localeCompare(b.date));
+    const [point] = points;
+    const label = ["#" + point.id, point.name, point.scope, point.unit, point.direction === "down" ? "↓" : "↑"].filter(Boolean).join(" · ");
+    $("metric").append(option(index, label));
+  });
+  function refresh() {
+    $("trend").querySelector(".trend-data")?.remove();
+    renderMetric(series[Number($("metric").value)]);
+  }
+  $("metric").addEventListener("change", refresh);
+  refresh();
+}
+
+document.documentElement.lang = locale;
+document.title = data.title;
+set("title", data.title);
+for (const [id,key] of [
+  ["brand","brand"], ["journal-link","journal"], ["journal-title","journal"], ["trend-title","trends"],
+  ["group-title","groups"], ["goals-title","goals"], ["attention-filter","attention"], ["reset","reset"], ["close","close"]
+]) set(id,t(key));
+$("resources").setAttribute("aria-label", t("resources"));
+for (const [available,href,label] of [
+  [data.has_journal, "./EXPERIMENTS.html", "experimentJournal"],
+  [data.has_backlog, "./BACKLOG.md", "backlog"]
+]) {
+  if (available) {
+    const link = node("a", t(label));
+    link.href = href;
+    $("resources").append(link);
+  }
+}
+if (data.revision) set("revision", t("revision") + " · " + data.revision);
+$("waves").setAttribute("aria-label", t("waves"));
+$("metric").setAttribute("aria-label", t("metric"));
+$("stage").setAttribute("aria-label", t("stage"));
+$("query").setAttribute("aria-label", t("query"));
+$("query").placeholder = t("query");
+$("journal-filter").setAttribute("aria-label", t("historyGoal"));
+$("stage").append(option("", t("allStages")), ...stages.map(stage => option(stage, t(stage))));
+$("journal-filter").append(option("", t("allHistory")), ...sorted.map(goal => option(goal.id, "#" + goal.id + " · " + goal.title)));
+for (const label of ["#", t("goal"), t("stage"), t("checklist")]) $("goals-head").append(node("span", label));
+filterButtons($("groups"), "group", t("allGroups"), false);
+filterButtons($("waves"), "wave", t("allWaves"), true);
+$("waves").hidden = $("waves").children.length === 1;
+$("query").addEventListener("input", renderGoals);
+$("stage").addEventListener("change", renderGoals);
+$("attention-filter").addEventListener("click", () => { filters.attention = !filters.attention; renderGoals(); });
+$("reset").addEventListener("click", () => { clearFilters(); renderGoals(); });
+$("journal-filter").addEventListener("change", renderJournal);
+$("close").addEventListener("click", () => $("detail").close());
+$("detail").addEventListener("close", () => {
+  if (/^#goal-\d+$/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
+});
+window.addEventListener("hashchange", syncDetail);
+renderProgress();
+mountMetrics();
+renderGoals();
+renderJournal();
+syncDetail();
+</script>
+</body>
+</html>
