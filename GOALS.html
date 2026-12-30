@@ -116,6 +116,41 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
 #load-state{max-width:620px;margin:10vh auto;overflow-wrap:anywhere}
 #load-state p,#load-state input{margin:12px 0}
 .trend-data{overflow:auto}
+
+#marks{margin-bottom:14px;align-items:stretch}
+#marks .panel{overflow-wrap:anywhere}
+#marks select{font-size:14px;padding:3px 7px}
+#marks h2{font-size:17px}
+#marks .legend{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--dim);font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{height:10px;width:10px;display:inline-block;border-radius:50%;background:var(--tone)}
+#mark-controls{margin:9px 0 12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#mark-controls select{border-color:transparent;background:#f5f7fb;font-size:13px}
+#mark-controls i{border-radius:2px}
+#mark-caption{font-size:14px;color:var(--dim)}
+#mark-bars{display:flex;gap:5px;overflow-x:auto;padding:5px 4px;margin:6px -4px;scroll-snap-type:x proximity}
+#mark-bars button{flex:1 0 40px;max-width:25%;display:grid;grid-template-rows:22px 74px 22px;padding:0;border:0;gap:1px;font-size:12px;color:var(--dim);scroll-snap-align:start;align-items:center}
+#mark-bars button[aria-pressed=true]{outline:2px solid #5357d5;outline-offset:1px;background:white;color:#262b89;font-weight:700}
+#mark-bars button:hover{background:var(--active)}
+#mark-bars button:focus-visible{box-shadow:inset 0 0 0 2px var(--ink)}
+.stack{height:100%;display:flex;flex-direction:column;justify-content:end;border-radius:5px 5px 0 0;overflow:hidden;background:#f0f3fa}
+.stack i{background:#a5b8f0}
+.stack i:last-child{background:#18816b}
+#mark-detail{min-height:42px;font-size:14px}
+#stage-card{display:flex;flex-direction:column;justify-content:center;gap:16px}
+#stage-card h2{text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-size:13px}
+#stage-count{font-size:30px;line-height:1;font-weight:750}
+#stage-count small{font-size:22px;color:#8493ab}
+#stage-cells{display:flex;gap:3px;flex-wrap:wrap}
+#stage-cells a{flex:1 0 10px;min-width:10px;height:26px;background:var(--tone);border-radius:4px}
+#stage-cells a:hover,#stage-cells a:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+#stage-hint{min-height:40px}
+#group-tabs{display:flex;gap:4px;padding:8px;margin-bottom:14px;overflow:auto}
+#group-tabs button{flex:none;border-color:transparent;display:flex;align-items:center;gap:9px;font-weight:650}
+#group-tabs button[aria-pressed=true]{background:#eeefff}
+#group-tabs small{font-weight:500}
+@media(max-width:900px){#marks{grid-template-columns:1fr}}
+@media(max-width:550px){#mark-bars button{min-width:38px}#marks .between{gap:6px}}
 </style>
 </head>
 <body>
@@ -129,6 +164,22 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
 <header><div class="bar"><span class="brand" id="brand"></span><nav class="row" aria-label="Project resources" id="resources"><a href="#journal" id="journal-link"></a></nav><small id="revision"></small></div></header>
 <main>
 <h1 id="title"></h1>
+<section id="marks" class="overview">
+  <div class="panel">
+    <div class="row between"><h2 id="mark-title"></h2><select id="mark-mode"></select></div>
+    <div class="legend" id="mark-controls"><select id="mark-scope"></select></div>
+    <p id="mark-caption"></p>
+    <div id="mark-bars"></div>
+    <p id="mark-detail" aria-live="polite"></p>
+  </div>
+  <div class="panel" id="stage-card">
+    <div class="row between"><h2 id="stage-label"></h2><div id="stage-count"></div></div>
+    <div id="stage-cells"></div>
+    <div id="stage-key" class="legend"></div>
+    <small id="stage-hint" aria-live="polite"></small>
+  </div>
+</section>
+<nav id="group-tabs" class="panel"></nav>
 <section class="overview">
   <div class="panel" id="progress"></div>
   <div class="panel" id="attention"></div>
@@ -178,7 +229,9 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
 <script type="application/json" id="goals-data">{
   "goals": [
     {
-      "alerts": [],
+      "alerts": [
+        "stale"
+      ],
       "backlog": [],
       "baseline": "В примере SDK статус не проверяется",
       "blocker": "",
@@ -242,7 +295,9 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "wave": "2027 Q1"
     },
     {
-      "alerts": [],
+      "alerts": [
+        "stale"
+      ],
       "backlog": [],
       "baseline": "База и снимки хранятся отдельно, Compose публикует порт базы",
       "blocker": "",
@@ -338,7 +393,9 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "wave": "2027 Q1"
     },
     {
-      "alerts": [],
+      "alerts": [
+        "stale"
+      ],
       "backlog": [],
       "baseline": "Точность и экономия времени не подтверждены",
       "blocker": "",
@@ -1138,7 +1195,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "value": 100
     }
   ],
-  "revision": 25,
+  "revision": 26,
   "schema": 1,
   "timeline": [
     {
@@ -1151,6 +1208,12 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "accepted": 0,
       "date": "2026-12-30",
       "session": 2,
+      "total": 7
+    },
+    {
+      "accepted": 0,
+      "date": "2026-12-30",
+      "session": 3,
       "total": 7
     }
   ],
@@ -1336,6 +1399,139 @@ function distribution(id, title, field, keys, label) {
     if (count) box.append(barRow(label(key), String(count), count / data.goals.length));
   }
 }
+function legendItem(label, color) {
+  const item = node("span");
+  const dot = node("i");
+  dot.style.setProperty("--tone", color);
+  item.append(dot, label);
+  return item;
+}
+function stageHistory() {
+  // Undo recorded transitions to recover the starting stages of existing goals.
+  const state = new Map(data.goals.map(g => [g.id,g.stage]));
+  for (const entry of [...data.history].reverse()) {
+    if (entry.action === "add") state.delete(entry.id);
+    else if (entry.changes?.stage) state.set(entry.id, entry.changes.stage[0]);
+  }
+  const rows = [];
+  function save(entry) {
+    const counts = [...state.values()];
+    rows.push({date:entry?.date, id:entry?.id, total:state.size,
+      review:counts.filter(s => s === "verification").length,
+      active:counts.filter(s => activeStages.has(s)).length,
+      accepted:counts.filter(s => s === "accepted").length});
+  }
+  if (state.size) save();
+  for (const entry of data.history) {
+    if (entry.action === "add") {
+      state.set(entry.id,entry.changes?.stage?.[1] || "planned");
+      if (rows.length < 2 && !rows[0]?.id) {
+        // Initial goal creation forms the baseline, not a sequence of progress events.
+        rows.length = 0;
+        save();
+      }
+      else save(entry);
+    } else if (entry.changes?.stage) {
+      if (!rows.length) save();
+      state.set(entry.id, entry.changes.stage[1]);
+      save(entry);
+    }
+  }
+  if (!rows.length) save();
+  return rows;
+}
+function mountMarks() {
+  if (!data.goals.length) { $("marks").hidden = $("group-tabs").hidden = true; return; }
+  const palette = {planned:"#bdc8dc",research:"#a885dc",implementation:"#6385eb",
+    verification:"#e7a233",accepted:"#24a981",deferred:"#9e846c",merged:"#637083",retired:"#475569"};
+  const goals = [...data.goals].sort((a,b) => a.id-b.id);
+  const label = stage => stage === "planned" && ru ? "В плане" : t(stage);
+  set("stage-label", t("accepted"));
+  $("stage-count").append(String(progress(goals)[0]), node("small", "/" + goals.length));
+  const hint = ru ? "Выберите ячейку, чтобы открыть цель." : "Select a cell to open its goal.";
+  set("stage-hint", hint);
+  for (const goal of goals) {
+    const cell = goalLink(goal, "");
+    const detail = "#" + goal.id + " · " + label(goal.stage) + " · " + goal.title;
+    cell.title = detail;
+    cell.setAttribute("aria-label", detail);
+    cell.style.setProperty("--tone", palette[goal.stage]);
+    for (const event of ["focus","mouseenter"]) cell.addEventListener(event, () => set("stage-hint",detail));
+    for (const event of ["blur","mouseleave"]) cell.addEventListener(event, () => set("stage-hint",hint));
+    $("stage-cells").append(cell);
+  }
+  for (const stage of stages) {
+    const count = goals.filter(g => g.stage === stage).length;
+    if (count) $("stage-key").append(legendItem(label(stage) + "  " + count,palette[stage]));
+  }
+  $("group-tabs").setAttribute("aria-label",t("groups"));
+  for (const source of $("groups").querySelectorAll("button")) {
+    const tab = node("button",source.dataset.value || (ru ? "Все цели" : "All goals"));
+    tab.dataset.value = source.dataset.value;
+    tab.append(node("small",String(goals.filter(g => !tab.dataset.value || g.group === tab.dataset.value).length)));
+    tab.onclick = () => {
+      filters.group = tab.dataset.value;
+      renderGoals();
+      $("goals-title").scrollIntoView({block:"start"});
+    };
+    $("group-tabs").append(tab);
+  }
+  const history = stageHistory();
+  const mode = $("mark-mode"), scope = $("mark-scope");
+  set("mark-title", ru ? "Динамика отметок" : "Stage history");
+  mode.setAttribute("aria-label",ru ? "Группировка по времени" : "Time grouping");
+  mode.append(option("steps",ru ? "По изменениям" : "By change"),option("days",ru ? "По дням" : "By day"));
+  scope.setAttribute("aria-label",ru ? "Показатель динамики" : "Stage measure");
+  scope.append(option("review",ru ? "На проверке или принято" : "In review or accepted"),
+    option("active",ru ? "В работе или принято" : "Active or accepted"));
+  if (!history.some(p => p.review || p.accepted) && history.some(p => p.active)) scope.value = "active";
+  const swatch = node("i");
+  swatch.style.setProperty("--tone","#a5b8f0");
+  $("mark-controls").prepend(swatch);
+  $("mark-controls").append(legendItem(t("accepted"),"#18816b"));
+  function draw() {
+    const byDay = mode.value === "days";
+    const rows = byDay ? [...new Map(history.map(p => [p.date,p])).values()] : history;
+    const count = p => p[scope.value] + p.accepted;
+    const peak = rows.reduce((n,p) => Math.max(n,count(p)),1);
+    const bars = $("mark-bars");
+    bars.replaceChildren();
+    const last = rows.at(-1);
+    set("mark-caption", count(rows[0]) + " → " + count(last) + " " + scope.selectedOptions[0].textContent.toLocaleLowerCase(locale)
+      + " · " + rows[0].accepted + " → " + last.accepted + (ru ? " принято" : " accepted"));
+    let selected;
+    rows.forEach((point,index) => {
+      const date = point.date ? new Date(point.date+"T00:00:00Z").toLocaleDateString(locale,{timeZone:"UTC"}) : "";
+      const name = index === 0 && !point.id ? (ru ? "Старт" : "Start") :
+        byDay ? date : (ru ? "Шаг " : "Step ") + index;
+      const detail = [byDay ? "" : date, name, point[scope.value] +
+        (scope.value === "review" ? (ru ? " на проверке" : " in review") : (ru ? " в работе" : " active")) +
+        ", " + point.accepted + (ru ? " принято из " : " accepted of ") + point.total,
+        byId.get(String(point.id))?.title].filter(Boolean).join(" · ");
+      const button = node("button");
+      button.setAttribute("aria-label",detail);
+      button.setAttribute("aria-pressed","false");
+      const stack = node("span","","stack");
+      for (const value of [point[scope.value],point.accepted]) {
+        const segment = node("i");
+        segment.style.height = 100*value/peak + "%";
+        stack.append(segment);
+      }
+      button.append(node("span",String(count(point))),stack,node("span",byDay && date ? point.date.slice(5) : index ? String(index) : name));
+      button.onclick = () => {
+        selected?.setAttribute("aria-pressed","false");
+        selected = button;
+        button.setAttribute("aria-pressed","true");
+        set("mark-detail",detail);
+      };
+      bars.append(button);
+    });
+    bars.lastChild.click();
+    requestAnimationFrame(() => { bars.scrollLeft = bars.scrollWidth; });
+  }
+  mode.onchange = scope.onchange = draw;
+  draw();
+}
 function renderCharts() {
   if (!data.goals.length) { $("charts").hidden = true; return; }
   distribution("priorities", ru ? "Приоритеты" : "Priorities", "priority", [1,2,3], n => "P" + n);
@@ -1446,7 +1642,7 @@ function renderGoals() {
     [goal.id, "#" + goal.id, goal.title, goal.group, goal.wave, goal.criterion].some(value =>
       String(value).toLocaleLowerCase(locale).includes(query))
   );
-  for (const [id, key] of [["waves", "wave"], ["groups", "group"]]) {
+  for (const [id, key] of [["waves", "wave"], ["groups", "group"], ["group-tabs", "group"]]) {
     for (const button of $(id).querySelectorAll("button")) {
       button.setAttribute("aria-pressed", String(button.dataset.value === filters[key]));
     }
@@ -1762,6 +1958,7 @@ $("detail").addEventListener("close", () => {
 });
 window.addEventListener("hashchange", syncDetail);
 renderProgress();
+mountMarks();
 renderCharts();
 mountMetrics();
 renderGoals();

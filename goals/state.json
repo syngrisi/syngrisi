@@ -1091,6 +1091,12 @@
       "request": "ca4a4e9b23e4d8ff5177065457412544da1b2fbf25106656a03ea6fb13915530",
       "revision": 24
     },
+    "stage-charts-20261230": {
+      "date": "2026-12-30",
+      "id": null,
+      "request": "152f3df4cddd33727cb785d3cb8d55d71e3a06b69b320b620b37c44b599a82cf",
+      "revision": 26
+    },
     "sy2027": {
       "date": "2026-12-30",
       "id": null,
@@ -1104,12 +1110,13 @@
       "revision": 21
     }
   },
-  "revision": 25,
+  "revision": 26,
   "schema": 1,
-  "seal": "0cca4696e6d11ec4736f4cc1f6af65f4852c00db4ffed00a48281067fe8648be",
+  "seal": "92691a72c2a2835329bca646efea66c77d680e2d422825a289f6afd58c788c1f",
   "sessions": [
     "adoption-20261230",
-    "improve-charts-20261230"
+    "improve-charts-20261230",
+    "stage-charts-20261230"
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"
 }
