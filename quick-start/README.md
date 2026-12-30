@@ -19,13 +19,13 @@ Approved images and the JSON manifest live in `.syngrisi/` under the working dir
 Copy the standalone archive into your application directory and keep it available for reinstalls. With Yarn Classic, run
 
 ```sh
-yarn add --dev file:./syngrisi-quick-start-0.1.0.tgz
+yarn add --dev file:./syngrisi-quick-start-0.1.1.tgz
 yarn syngrisi https://example.com
 ```
 
 ## From a Syngrisi checkout
 
-To give another project a standalone archive, run `corepack yarn --cwd quick-start pack:standalone` from the repository root. The archive is written to `quick-start/dist/`. Verify it with `node quick-start/package-smoke.cjs quick-start/dist/syngrisi-quick-start-0.1.0.tgz`.
+To give another project a standalone archive, run `corepack yarn --cwd quick-start pack:standalone` from the repository root. The archive is written to `quick-start/dist/`. Verify it with `node quick-start/package-smoke.cjs quick-start/dist/syngrisi-quick-start-0.1.1.tgz`.
 
 From the application repository, run the launcher in your Syngrisi checkout. Use Node.js 22.19+ and Corepack. Replace the example path with your own.
 
