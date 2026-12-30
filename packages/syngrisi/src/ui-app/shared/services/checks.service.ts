@@ -17,6 +17,13 @@ export const ChecksService = {
         return resp.json();
     },
 
+    async markBug(id: string) {
+        const response = await http.put(
+            `${config.baseUri}/v1/checks/${id}`, { markedAs: 'bug' }, {}, 'ChecksService.markBug',
+        );
+        return response.json();
+    },
+
     async removeCheck({ id, apikey }: { id: string, apikey?: string }) {
         const headers: Record<string, string> = {};
         if (apikey) {

@@ -44,8 +44,24 @@ The optional [adapter example](sdk.test.cjs) uses the real SDK with an ephemeral
 
 Existing name-only references remain available through the CLI. The SDK reports `new` until it has a reference for the full set of fields. Review the capture, then run the adapter with `seed: true` to approve a missing SDK reference. This upgrades the manifest to version 2, so use the current CLI version to read or update it. SDK requests carry less metadata than direct capture. Advanced comparison options and the web dashboard require the full server.
 
-This mode is for one local user and short trials. Keep the working directory on local disk. The manifest is the source of approved references and SQLite stores disposable history. A crash after manifest replacement can lose the corresponding history event. There is no automatic MongoDB migration. For shared access, use the [server setup](../README.md#-quick-start).
+This mode is for one local user and short trials. Keep the working directory on local disk. The manifest is the source of approved references and SQLite stores disposable history. A crash after manifest replacement can lose the corresponding history event. For shared access, use the [server setup](../README.md#-quick-start).
+
+## Replay a baseline on the server
+
+Use a reviewed SDK baseline from a version 2 manifest and verify the PNG against its SHA-256. Submit the PNG with the Playwright SDK using the manifest's check name, viewport, browser name, OS, app and branch. On a clean server, the result is `new`. Review that check, then approve it in the UI or call the SDK's `acceptCheck` with the check ID and its `actualSnapshotId` as the baseline ID. The server assigns its own IDs and starts its own history. The replay carries the PNG and SDK identity. Quick Start history, capture diagnostics and name-only entries stay local.
+
+The [integration check](mongo.test.cjs) verifies ten distinct approved PNGs in a fresh Git clone, after restarting the local adapter, and after replaying them into an isolated MongoDB-backed server. Each MongoDB check must use the snapshot ID approved for its own baseline. An unchanged screenshot passes, a visibly changed one fails, and a restored one passes on both targets. Changing any of the six identity fields gives a new check in both modes with the server's default settings. Comparison settings, masks, branch fallback and server-only features can change the outcome on other inputs.
 
 ## Verify
 
 Run `yarn --cwd quick-start test` for the portable checks. With Playwright, Chromium and @syngrisi/playwright-sdk available, run `node --test quick-start/capture.test.cjs quick-start/sdk.test.cjs` from the root.
+
+To run the optional handoff check with the same published SDK and server versions, install its test dependencies in a temporary directory and run from the repository root. MongoDB's test launcher needs a compatible `mongod` binary and downloads it if necessary. You can use an existing binary by setting `MONGOMS_SYSTEM_BINARY`.
+
+```sh
+deps="$(mktemp -d)"
+yarn --cwd "$deps" init -y
+yarn --cwd "$deps" add @syngrisi/playwright-sdk@3.19.1 @syngrisi/syngrisi@3.19.1 playwright@1.66.1 mongodb-memory-server-core@12.1.0
+yarn --cwd "$deps" playwright install chromium
+NODE_PATH="$deps/node_modules" node --test quick-start/mongo.test.cjs
+```

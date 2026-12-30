@@ -271,6 +271,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
     },
     {
       "alerts": [
+        "stale",
         "review"
       ],
       "backlog": [],
@@ -644,19 +645,21 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "criterion": "У пяти ревьюеров на двух наборах по 12 проверок медиана экономии времени ≥30%, критических пропусков и ошибочных принятий эталона нет.",
       "evidence": [
         "docs-src/adoption-2027/positioning.md",
-        "docs-src/adoption-2027/review.html"
+        "docs-src/adoption-2027/review.html",
+        "docs-src/adoption-2027/review-queue.md",
+        "docs-src/adoption-2027/queue-smoke.cjs"
       ],
       "experiments": [],
       "group": "Разбор изменений",
       "id": 10,
-      "next": "Подготовить контрольный набор для сравнения с текущим интерфейсом и проверить доступ к ссылкам на сервере.",
-      "note": "В автономном прототипе 12 проверок. Проверены переходы между похожими экранами, принятие с подтверждением, отмена и выбор следующей проверки. Связи заданы заранее.",
+      "next": "Сравнить время и ошибки в очереди и обычном просмотрщике на парных наборах с пятью ревьюерами.",
+      "note": "Review Queue встроена в Syngrisi. Проверены фильтры статуса, J/K, отметка бага и принятие с переходом к следующему тесту. При ошибке записи сравнение остаётся открытым.",
       "priority": 1,
       "progress_at": 9,
       "stage": "implementation",
       "title": "Разбирать повторяющиеся изменения на 30% быстрее",
       "verdict": "pending",
-      "version": 2,
+      "version": 3,
       "wave": "2027 Q2"
     },
     {
@@ -678,7 +681,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить чистый клон, перезапуск, конфликт эталона, целостность и исключения Git на десяти примерах"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Проверить перенос в командный режим с MongoDB без потери эталонов"
         }
       ],
@@ -687,19 +690,21 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "docs-src/adoption-2027/quick-storage.md",
         "docs-src/adoption-2027/storage-smoke.cjs",
         "quick-start/README.md",
-        "docs-src/adoption-2027/independent-engine-review.md"
+        "docs-src/adoption-2027/independent-engine-review.md",
+        "quick-start/mongo.test.cjs"
       ],
       "experiments": [],
       "group": "Первое знакомство",
       "id": 11,
-      "next": "Сверить сценарий утверждения и повторного запуска с MongoDB, включая резервную ветку и отображение имени приложения в ID.",
-      "note": "Сравнили встроенные базы с MongoDB. SQLite остаётся для локальной истории. SDK различает эталоны по шести полям, устранены пять ложных совпадений.",
+      "next": "При изменении формата или SDK повторить тест. Для заполненной базы отдельно проверить конфликты.",
+      "note": "10 из 10 эталонов прошли после клона, перезапуска и переноса через SDK на чистый сервер 3.19.1 с MongoDB. Смена каждого из шести полей даёт new. Восстановление изображения даёт passed.",
       "priority": 1,
-      "progress_at": 10,
-      "stage": "implementation",
+      "progress_at": 12,
+      "regression": false,
+      "stage": "accepted",
       "title": "Запустить локальную проверку из Git без службы базы данных",
-      "verdict": "pending",
-      "version": 4,
+      "verdict": "keep",
+      "version": 6,
       "wave": "2027 Q1"
     }
   ],
@@ -3153,6 +3158,102 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "В просмотрщике показаны подсказки для неудачных сравнений. Проверены размеры, версии браузера, CSS шрифта, порог и ошибки. Escape оставляет сравнение открытым.",
       "verdict": "partial",
       "version": 12
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-30",
+      "evidence": [
+        "docs-src/adoption-2027/review-queue.md",
+        "docs-src/adoption-2027/queue-smoke.cjs"
+      ],
+      "id": 10,
+      "next": "Сравнить время и ошибки в очереди и обычном просмотрщике на парных наборах с пятью ревьюерами.",
+      "note": "Review Queue встроена в Syngrisi. Проверены фильтры статуса, J/K, отметка бага и принятие с переходом к следующему тесту. При ошибке записи сравнение остаётся открытым.",
+      "verdict": "pending",
+      "version": 3
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Сравнить ORM и проверить перенос эталона JSON + PNG через Git в чистую SQLite"
+            },
+            {
+              "done": true,
+              "text": "Реализовать минимальный режим только для Quick Start и проверить совместимость SDK"
+            },
+            {
+              "done": true,
+              "text": "Проверить чистый клон, перезапуск, конфликт эталона, целостность и исключения Git на десяти примерах"
+            },
+            {
+              "done": false,
+              "text": "Проверить перенос в командный режим с MongoDB без потери эталонов"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Сравнить ORM и проверить перенос эталона JSON + PNG через Git в чистую SQLite"
+            },
+            {
+              "done": true,
+              "text": "Реализовать минимальный режим только для Quick Start и проверить совместимость SDK"
+            },
+            {
+              "done": true,
+              "text": "Проверить чистый клон, перезапуск, конфликт эталона, целостность и исключения Git на десяти примерах"
+            },
+            {
+              "done": true,
+              "text": "Проверить перенос в командный режим с MongoDB без потери эталонов"
+            }
+          ]
+        ],
+        "stage": [
+          "implementation",
+          "verification"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "quick-start/mongo.test.cjs"
+      ],
+      "id": 11,
+      "next": "Повторить проверку при изменении формата манифеста или версии SDK.",
+      "note": "После Git-клона и перезапуска восстановлены 10 разных SDK-эталонов. На чистом сервере каждый повтор использовал свой утверждённый снимок. В Git только JSON, 10 PNG и .gitignore.",
+      "verdict": "pending",
+      "version": 5
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-30",
+      "evidence": [
+        "quick-start/mongo.test.cjs"
+      ],
+      "id": 11,
+      "next": "При изменении формата или SDK повторить тест. Для заполненной базы отдельно проверить конфликты.",
+      "note": "10 из 10 эталонов прошли после клона, перезапуска и переноса через SDK на чистый сервер 3.19.1 с MongoDB. Смена каждого из шести полей даёт new. Восстановление изображения даёт passed.",
+      "verdict": "keep",
+      "version": 6
     }
   ],
   "lang": "ru",
@@ -3316,9 +3417,19 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "target": null,
       "unit": "%",
       "value": 0
+    },
+    {
+      "date": "2026-12-30",
+      "direction": "up",
+      "id": 11,
+      "name": "Перенесено эталонов",
+      "scope": "10 SDK-эталонов из чистого клона в пустую MongoDB",
+      "target": 10,
+      "unit": "шт.",
+      "value": 10
     }
   ],
-  "revision": 80,
+  "revision": 84,
   "schema": 1,
   "timeline": [
     {
@@ -3385,6 +3496,12 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "accepted": 0,
       "date": "2026-12-30",
       "session": 11,
+      "total": 11
+    },
+    {
+      "accepted": 1,
+      "date": "2026-12-30",
+      "session": 12,
       "total": 11
     }
   ],

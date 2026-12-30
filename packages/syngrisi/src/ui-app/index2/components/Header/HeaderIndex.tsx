@@ -119,7 +119,12 @@ export default function HeaderIndex({ breadCrumbs, toolbar }: Props) {
         setCurrentProjectLS(() => value);
     };
 
-    const { setQuery } = useParams();
+    const { query, setQuery } = useParams();
+    const reviewParams = new URLSearchParams();
+    if (currentProjectLS) reviewParams.set('app', currentProjectLS);
+    const runs = query.base_filter?.run?.$in;
+    if (runs?.length === 1) reviewParams.set('run', runs[0]);
+    else if (typeof query.filter?.run === 'string') reviewParams.set('run', query.filter.run);
     useEffect(() => {
         setQuery({ app: currentProjectLS });
     }, [currentProjectLS]);
@@ -140,6 +145,9 @@ export default function HeaderIndex({ breadCrumbs, toolbar }: Props) {
                     <Group>
                         {/* <Burger opened={opened} onClick={toggle} size="sm" /> */}
                         <HeaderLogo />
+                        <Button component="a" variant="light" size="xs" href={`/review-queue?${reviewParams}`}>
+                            Review Queue
+                        </Button>
                     </Group>
 
                 </Group>

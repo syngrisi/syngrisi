@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fabric } from 'fabric';
-import { Group, Loader, Stack, Box } from '@mantine/core';
+import { Button, Text, Group, Loader, Stack, Box } from '@mantine/core';
 import { useDisclosure, useDocumentTitle, useHotkeys } from '@mantine/hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MainView } from '@index/components/Tests/Table/Checks/CheckDetails/Canvas/mainView';
@@ -18,6 +18,8 @@ import { Canvas } from '@index/components/Tests/Table/Checks/CheckDetails/Canvas
 import { log } from '@shared/utils/Logger';
 import { RCAPanel, useRCA } from '@index/components/Tests/Table/Checks/CheckDetails/RCA';
 
+import type { ReviewSession } from '../CheckModal';
+
 const inlineStyles = {
     zoomButtonsWrapper: {
         // Note: media query handled via CSS or responsive props
@@ -30,6 +32,7 @@ const inlineStyles = {
 };
 
 interface Props {
+    review?: ReviewSession,
     initCheckData: any, // initially open check by clicking from table (not from related panel)
     checkQuery: any,
     closeHandler: any,
@@ -40,6 +43,7 @@ interface Props {
 }
 
 export function CheckDetails({
+    review,
     initCheckData,
     checkQuery,
     closeHandler,
@@ -265,7 +269,7 @@ export function CheckDetails({
             },
             'sibling_checks_for_nav'
         ),
-        enabled: !!currentCheck?.test?._id && !hasInitialSiblingChecks,
+        enabled: !review && !!currentCheck?.test?._id && !hasInitialSiblingChecks,
         refetchOnWindowFocus: false,
         initialData: hasInitialSiblingChecks
             ? {
@@ -280,6 +284,7 @@ export function CheckDetails({
         staleTime: hasInitialSiblingChecks ? 10 * 1000 : 0,
     });
     const siblingChecks = useMemo(() => {
+        if (review) return review.items;
         const checks = siblingChecksQuery.data?.results || [];
         const getTimestamp = (item: any) => {
             const value = item?.createdDate ?? item?.CreatedDate;
@@ -299,7 +304,7 @@ export function CheckDetails({
             }
             return timeA - timeB;
         });
-    }, [siblingChecksQuery.data?.results]);
+    }, [review, siblingChecksQuery.data?.results]);
     const currentCheckIndex = siblingChecks.findIndex((c: any) => c._id === currentCheck._id);
     const currentTestId = String(currentCheck?.test?._id || currentCheck?.test?.id || currentCheck?.test || '');
     const currentTestIndex = testList.findIndex((t: any) => {
@@ -308,7 +313,7 @@ export function CheckDetails({
     });
 
     const handleNavigateCheck = (direction: 'prev' | 'next') => {
-        if (!siblingChecks.length) return;
+        if (review?.pending || !siblingChecks.length || currentCheckIndex < 0) return;
 
         if (mainView?.isDirty() && !window.confirm('You have unsaved changes. Are you sure you want to leave?')) {
             return;
@@ -318,6 +323,17 @@ export function CheckDetails({
         if (targetIndex >= 0 && targetIndex < siblingChecks.length) {
             setQuery({ checkId: siblingChecks[targetIndex]._id });
         }
+    };
+
+    useHotkeys(review ? [
+        ['j', () => handleNavigateCheck('next')],
+        ['k', () => handleNavigateCheck('prev')],
+    ] : []);
+
+    const decide = (action: 'accepted' | 'bug') => {
+        if (!review || review.pending || currentCheckIndex < 0 || currentCheck.markedAs) return;
+        if (mainView?.isDirty() && !window.confirm('Discard unsaved region edits and continue?')) return;
+        review.decide(currentCheck._id, action, currentCheck.actualSnapshotId?._id);
     };
 
     const handleNavigateTest = async (direction: 'prev' | 'next') => {
@@ -676,6 +692,19 @@ export function CheckDetails({
         <Group style={{ width: '96vw' }} gap={4}>
             <style>{`.syngrisi-rca-resize-handle:hover { background-color: var(--mantine-color-blue-5) !important; }`}</style>
             <Stack style={{ width: '100%' }}>
+                {review && (
+                    <Group gap="sm" mr={36} data-review-id={currentCheck._id}>
+                        <Text size="sm" fw={600}>Review Queue · {currentCheckIndex + 1} / {siblingChecks.length}</Text>
+                        <Button size="xs" variant="default" disabled={review.pending || currentCheckIndex <= 0}
+                            onClick={() => handleNavigateCheck('prev')}>Previous · K</Button>
+                        <Button size="xs" variant="default" disabled={review.pending || currentCheckIndex >= siblingChecks.length - 1}
+                            onClick={() => handleNavigateCheck('next')}>Skip · J</Button>
+                        <Button size="xs" color="red" variant="light" disabled={!mainView || review.pending || !!currentCheck.markedAs}
+                            onClick={() => decide('bug')}>Mark as bug</Button>
+                        <Button size="xs" color="teal" disabled={!mainView || review.pending || !!currentCheck.markedAs || !currentCheck.actualSnapshotId?._id}
+                            onClick={() => decide('accepted')}>Accept baseline</Button>
+                    </Group>
+                )}
                 {/* Header */}
                 <Header
                     classes={classes}
@@ -690,6 +719,7 @@ export function CheckDetails({
                 />
                 {/* Toolbar */}
                 <Toolbar
+                    inReview={!!review}
                     mainView={mainView}
                     checkQuery={checkQuery}
                     curCheck={currentCheckSafe}
@@ -704,7 +734,7 @@ export function CheckDetails({
                     isFirstCheck={currentCheckIndex <= 0}
                     isLastCheck={currentCheckIndex === siblingChecks.length - 1}
                     isFirstTest={currentTestIndex <= 0}
-                    isLastTest={currentTestIndex === testList.length - 1}
+                    isLastTest={!!review || currentTestIndex === testList.length - 1}
                     navigationReady={!siblingChecksQuery.isLoading && siblingChecks.length > 0 && currentCheckIndex >= 0}
                     rcaEnabled={rca.state.isEnabled}
                     isRCAFeatureEnabled={isRCAEnabled}
