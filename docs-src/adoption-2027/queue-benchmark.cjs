@@ -146,13 +146,19 @@ async function run() {
             pairs.push(pair)
             console.log(JSON.stringify(pair))
         }
+        const transitions = pairs.flatMap(pair => pair.resultsSteps.slice(1))
+        const stalls = transitions.filter(step => step.renderWaitMs > 1000)
         const reduction = median(pairs.map(pair => 1 - pair.queue / pair.results))
         console.log(JSON.stringify({
+            resultsTransitions: transitions.length,
+            resultsStalls: stalls.length,
+            maxResultsWaitMs: Math.max(...transitions.map(step => step.renderWaitMs)),
             medianResultsMs: median(pairs.map(pair => pair.results)),
             medianQueueMs: median(pairs.map(pair => pair.queue)),
             medianPairedReduction: reduction,
             verdict: reduction >= 0.2 ? 'keep' : 'negative',
         }))
+        assert.equal(stalls.length, 0, 'Test Results took over one second after a navigation action')
     } finally {
         await browser.close()
     }

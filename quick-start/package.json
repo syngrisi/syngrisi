@@ -8,11 +8,12 @@
   },
   "scripts": {
     "start": "node demo.cjs",
-    "test": "node --test cli.test.cjs local.test.cjs ../scripts/adoption-diagnose.test.cjs"
+    "test": "node --test cli.test.cjs local.test.cjs report.test.cjs ../scripts/adoption-diagnose.test.cjs"
   },
   "dependencies": {
     "@syngrisi/core-api": "3.19.1",
     "drizzle-orm": "1.0.0-rc.6",
+    "playwright": "1.66.1",
     "pngjs": "7.0.0"
   }
 }

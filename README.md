@@ -153,6 +153,13 @@ With Node.js 22.19+ and Corepack, run this from the Syngrisi checkout. From anot
 
 The launcher installs dependencies in the Syngrisi checkout on first use and initializes `.syngrisi/` in the current directory. The [local trial](quick-start/README.md) detects a one-pixel change, shows a diagnostic hint and verifies the restored image. It uses SQLite for local history. You can share approved PNGs and a JSON manifest via Git.
 
+To review your own page, run the following commands separately. The first check downloads headless Chromium if needed and returns `new` until you approve a baseline. Open the local link printed by the second command.
+
+```sh
+./quick-start/syngrisi check https://example.com
+./quick-start/syngrisi report
+```
+
 ### Scaffold a new project (recommended)
 
 ```bash

@@ -1,5 +1,5 @@
 // Sample the main document immediately before asking Playwright for the screenshot.
-async function capture(page) {
+async function capture(page, screenshotOptions = {}) {
     const browser = page.context().browser()
     const documentMetadata = await page.evaluate(() => {
         let pendingImages = 0
@@ -28,7 +28,7 @@ async function capture(page) {
             brokenImages,
         }
     })
-    const png = await page.screenshot({ type: 'png' })
+    const png = await page.screenshot({ ...screenshotOptions, type: 'png' })
 
     return {
         png,

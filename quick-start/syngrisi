@@ -10,7 +10,7 @@ if (major < 22 || (major === 22 && minor < 19)) {
 }
 
 const command = process.argv[2]
-const needsStorage = command === undefined || ['demo', 'check', 'approve', 'history', 'migrate'].includes(command)
+const needsStorage = command === undefined || ['demo', 'report', 'approve-report', 'check', 'approve', 'history', 'migrate'].includes(command)
 if (needsStorage && !Object.entries(dependencies).every(([name, version]) => {
     try {
         return require(join(__dirname, 'node_modules', name, 'package.json')).version === version

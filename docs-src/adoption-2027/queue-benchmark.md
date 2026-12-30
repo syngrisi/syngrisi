@@ -10,7 +10,7 @@ The task is to open the same 12 unmarked failed comparisons from the seeded Demo
 
 The browser drive is automated. The interval ends with the last rendered diff. It measures comparison navigation and rendering without reviewer dwell time or decision saves.
 
-## Results
+## Before the router change
 
 On 30 December 2026, headless Chromium 161.0.8219.4 (Playwright 1.66.1, Node 22.23.1) ran against the local demo on an Apple M5. The build used `c68e57b0` plus the Review Queue filter update for failed checks that inherit baseline approval. Every route reached all 12 expected diffs and passed the background gate.
 
@@ -27,9 +27,25 @@ On 30 December 2026, headless Chromium 161.0.8219.4 (Playwright 1.66.1, Node 22.
 
 An exploratory comparison of the 44 matching transitions with waits under one second on both routes put the median time from navigation action to rendered diff at 134 ms for Test Results and 67 ms for Review Queue. The first open and the 11 slower transitions are outside this secondary comparison.
 
-An extra diagnostic pair reproduced four waits of about five seconds on Test Results. No individual completed HTTP request in that pair took over one second. The source of the stalls remains undetermined. This diagnostic pair is outside the five measured pairs.
+An extra diagnostic pair reproduced four waits of about five seconds on Test Results. No individual completed HTTP request in that pair took over one second. This pair alone could not isolate the cause. This diagnostic pair is outside the five measured pairs.
 
 The result covers one local fixture under browser automation. Fresh contexts and request interception affect caching. The large variation in Test Results makes the exact percentage sensitive to multi-second stalls. Human review time, accuracy and decisions remain unmeasured.
+
+## After the router change
+
+The diagnostic trace showed the URL changing after both navigation requests completed. On slow steps the next viewer mounted about five seconds later. We changed only the index application's BrowserRouter to use synchronous route updates (`useTransitions={false}`). Admin and authentication routes retain their previous settings. We required zero post-action waits above one second across 55 Test Results transitions, excluding the initial open, plus the same rendering and identity checks.
+
+| # | Test Results | Review Queue | Longest Test Results transition wait |
+|---:|---:|---:|---:|
+| 1 | 3.526 s | 1.985 s | 737 ms |
+| 2 | 2.734 s | 1.923 s | 148 ms |
+| 3 | 2.534 s | 1.974 s | 148 ms |
+| 4 | 3.092 s | 1.918 s | 351 ms |
+| 5 | 2.207 s | 1.900 s | 98 ms |
+
+**Verdict — keep.** The five paired runs yielded medians of 2.734 s and 1.923 s. Review Queue's median paired reduction was 29.7%. None of the 55 Test Results waits exceeded one second. The benchmark now fails on such a stall. For a control we removed the single router option in the served bundle for three additional Test Results runs. Three waits of 5.136–5.148 s returned across 33 transitions. This isolates the router scheduling change on this fixture. It does not identify the precise component causing React to defer the update.
+
+A second series with the regression assertion enabled produced another 55 transitions with no waits over one second (maximum 751 ms). Median times were 2.504 s and 1.968 s, a 22.7% median paired reduction. The two independent series show variation even after the five-second pauses disappeared.
 
 ## Reproduce
 

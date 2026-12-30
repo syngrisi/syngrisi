@@ -17,7 +17,7 @@ const sdkIdentityFields = ['viewport', 'browserName', 'os', 'app', 'branch']
 
 function atomicWrite(path, data) {
     const temp = path + '.' + randomUUID() + '.tmp'
-    fs.writeFileSync(temp, data, { flag: 'wx' })
+    fs.writeFileSync(temp, data, { flag: 'wx', mode: 0o600 })
     fs.renameSync(temp, path)
 }
 
@@ -89,7 +89,7 @@ function decode(png) {
     return PNG.sync.read(png)
 }
 
-function check({ root = process.cwd(), name, png, metadata = {}, approve = false, sdkIdentity }) {
+function check({ root = process.cwd(), name, png, metadata = {}, approve = false, sdkIdentity, expectedBaseline }) {
     if (typeof name !== 'string' || !name.trim() || name.length > 500) throw Error('Expected a check name of 1–500 characters')
     const key = baselineKey(name, sdkIdentity)
     const current = decode(png)
@@ -100,16 +100,21 @@ function check({ root = process.cwd(), name, png, metadata = {}, approve = false
         const file = join(dir, 'baselines.json')
         const { version, baselines } = readManifest(file)
         const previous = baselines.find(item => baselineKey(item.name, item.sdkIdentity) === key)
+        if (expectedBaseline !== undefined && (previous?.sha256 || null) !== expectedBaseline) {
+            throw Error('The approved baseline changed. Run the comparison again.')
+        }
         const images = join(dir, 'baselines')
         directory(images)
         const sha256 = digest(png)
         const findings = previous ? diagnose(previous.metadata, capture) : []
         let status = 'new'
+        let baselinePng = null
         if (previous) {
             const source = join(images, previous.sha256 + '.png')
             if (!fs.lstatSync(source).isFile()) throw Error('Expected a local baseline PNG')
             const bytes = fs.readFileSync(source)
             if (digest(bytes) !== previous.sha256) throw Error('Baseline checksum mismatch')
+            baselinePng = bytes
             const original = decode(bytes)
             const sameSize = current.width === original.width && current.height === original.height
             if (!sameSize) findings.unshift({ code: 'image-size', message: 'PNG dimensions differ. Compare viewport and device scale.' })
@@ -129,6 +134,7 @@ function check({ root = process.cwd(), name, png, metadata = {}, approve = false
         }
         const row = { name, status, findings, time: new Date().toISOString() }
         db.insert(runs).values(row).run()
+        Object.defineProperty(row, 'baselinePng', { value: baselinePng })
         return row
     })
 }
@@ -137,4 +143,4 @@ function history(root = process.cwd()) {
     return withStorage(root, (_, db) => db.select().from(runs).orderBy(desc(runs.id)).limit(100).all())
 }
 
-module.exports = { check, history, readManifest, decode, digest }
+module.exports = { check, history, readManifest, decode, digest, atomicWrite, directory }
