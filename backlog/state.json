@@ -13,15 +13,29 @@
       "date": "2026-12-30",
       "priority": "P3",
       "criterion": "Согласованы публичный адрес, изоляция демо и разрешение на публикацию"
+    },
+    "R-002": {
+      "status": "deferred",
+      "version": 2,
+      "title": "Бенчмарк компактных локальных vision-моделей (1.6–4.5 GB) на 200 UI-диффах",
+      "goal": "Последовательно прогнать Qwen3-VL 2B/4B, Gemma 3 4B, Gemma 4 E2B (QAT), Ministral 3 3B, Bonsai 2 4B, MolmoWeb 2 4B и Molmo 3 4B против базы Qwen 3.5 2B на наборе из 200 задач (scripts/adoption-vision-pack.cjs, scripts/adoption-vision.cjs, scripts/adoption-score.py --index)",
+      "note": "Возврат при По решению пользователя при наличии стабильных >= 8 GiB свободного места на локальном диске для поочерёдной загрузки весов 1.6–4.5 GB. Отложено по решению пользователя после скачка заполнения системного диска во время базового прогона",
+      "kind": "idea",
+      "owner": null,
+      "date": "2026-12-31",
+      "priority": "P2",
+      "hypothesis": "Компактные UI/VLM 2B–4B дают более высокую парную точность (both_correct > 3/100) и лучше отделяют целевое изменение Scope от дефекта в режиме ассистивной подсказки",
+      "criterion": "Получены полные 200/200 ответов с парным скорингом (--index) для всех совместимых моделей списка, временные веса удалены после каждого замера, результаты занесены в docs-src/adoption-2027/load-vision.md и цель #6"
     }
   },
   "edges": [],
   "reviews": [
+    "## 2026-12-31 · Компактные vision-модели\n\nДобавлена и отложена задача R-002 (P2) на сравнительный прогон компактных локальных VLM (1.6–4.5 GB: Qwen3-VL 2B/4B, Gemma 3 4B, Gemma 4 E2B QAT, Ministral 3 3B, Bonsai 2 4B, MolmoWeb 2 4B, Molmo 3 4B) на едином синтетическом наборе из 200 UI-диффов (`scripts/adoption-vision-pack.cjs`) против уже измеренной базы Qwen 3.5 2B (97/200, 3/100 пар). R-001 остаётся отложенной (P3).\n\nСледующих проверок нет. Вернуться к R-002 по решению пользователя при стабильном запасе свободного места `>= 8 GiB` для последовательной загрузки и автоочистки весов в Ollama.",
     "## 2026-12-30 · Локальный запуск\n\nR-001 остаётся отложенной с приоритетом P3 по выбору пользователя. Локальный пример доступен без публикации.\n\nСледующих проверок нет. Вернуться к публикации после проверки локального запуска и разбора с пользователями по отдельному решению."
   ],
   "map": false,
   "schema": 1,
-  "revision": 3,
+  "revision": 6,
   "receipts": {
     "public-demo-later": {
       "command": "add",
@@ -67,6 +81,52 @@
       },
       "revision": 3,
       "date": "2026-12-30"
+    },
+    "vision-compact-models-2027": {
+      "command": "add",
+      "digest": "74b374bcfda689183277f8ba9aebb01fd6c2559f17aa990e8c56d9ea8e49b34a",
+      "result": {
+        "id": "R-002",
+        "version": 1,
+        "priority": "P2",
+        "status": "queue"
+      },
+      "revision": 4,
+      "date": "2026-12-31"
+    },
+    "vision-compact-models-defer": {
+      "command": "defer",
+      "digest": "bf3062f086eca6dc0fca25d1a6e14bdb019e452a6057883d705ea368fd189063",
+      "result": {
+        "id": "R-002",
+        "version": 2,
+        "priority": "P2",
+        "status": "deferred"
+      },
+      "revision": 5,
+      "date": "2026-12-31",
+      "previous": {
+        "status": "queue",
+        "version": 1,
+        "title": "Бенчмарк компактных локальных vision-моделей (1.6–4.5 GB) на 200 UI-диффах",
+        "goal": "Последовательно прогнать Qwen3-VL 2B/4B, Gemma 3 4B, Gemma 4 E2B (QAT), Ministral 3 3B, Bonsai 2 4B, MolmoWeb 2 4B и Molmo 3 4B против базы Qwen 3.5 2B на наборе из 200 задач (scripts/adoption-vision-pack.cjs, scripts/adoption-vision.cjs, scripts/adoption-score.py --index)",
+        "note": "Воспроизводимый генератор 100 пар / 200 задач сохранён в scripts/adoption-vision-pack.cjs. Базовый замер Qwen 3.5 2B (3.12 GB) завершён: 97/200 (48.5%), both_correct 3/100, detected 17, missed 83, false_alarms 20, p50/p95 491/1267 мс.",
+        "kind": "idea",
+        "owner": null,
+        "date": "2026-12-31",
+        "priority": "P2",
+        "hypothesis": "Компактные UI/VLM 2B–4B дают более высокую парную точность (both_correct > 3/100) и лучше отделяют целевое изменение Scope от дефекта в режиме ассистивной подсказки",
+        "criterion": "Получены полные 200/200 ответов с парным скорингом (--index) для всех совместимых моделей списка, временные веса удалены после каждого замера, результаты занесены в docs-src/adoption-2027/load-vision.md и цель #6"
+      }
+    },
+    "vision-compact-models-revise-20261231": {
+      "command": "revise",
+      "digest": "9063b89c4d442ad4c3b3e96bda1b4ed937b8e55a9f9b88994b1792da123271e1",
+      "result": {
+        "reviews": 2
+      },
+      "revision": 6,
+      "date": "2026-12-31"
     }
   }
 }

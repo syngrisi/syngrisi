@@ -461,7 +461,9 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "alerts": [
         "stale"
       ],
-      "backlog": [],
+      "backlog": [
+        "R-002"
+      ],
       "baseline": "Точность и экономия времени не подтверждены",
       "blocker": "",
       "checks": [
@@ -490,19 +492,20 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "evidence": [
         "docs-src/adoption-2027/pilot.md",
         "docs-src/adoption-2027/fieldwork.md",
-        "docs-src/adoption-2027/load-vision.md"
+        "docs-src/adoption-2027/load-vision.md",
+        "scripts/adoption-vision-pack.cjs"
       ],
       "experiments": [],
       "group": "AI",
       "id": 6,
-      "next": "После снижения нагрузки завершить последние 3 задания и прогон Gemma 3 4B, затем сравнить результаты.",
-      "note": "Из-за нагрузки вычисления приостановлены. Сохранены 197 из 200 ответов Qwen3-VL Instruct. Оценка проводится только по полным наборам.",
+      "next": "Вернуться к R-002 по решению пользователя и прогнать линейку компактных VLM (1.6–4.5 GB) на наборе scripts/adoption-vision-pack.cjs.",
+      "note": "Подготовлен воспроизводимый генератор 100 пар / 200 задач (scripts/adoption-vision-pack.cjs) и выполнен контрольный замер Qwen 3.5 2B (97/200, обе задачи пары: 3/100, p50/p95: 491/1267 мс). Сравнение линейки компактных моделей 1.6–4.5 GB (включая Qwen3-VL 2B и Gemma 3 4B) зафиксировано и отложено в бэклоге R-002 по решению пользователя.",
       "priority": 2,
       "progress_at": 7,
       "stage": "implementation",
       "title": "Сократить ручной разбор без потери дефектов",
       "verdict": "negative",
-      "version": 10,
+      "version": 11,
       "wave": "2027 Q3"
     },
     {
@@ -8471,6 +8474,26 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "На 20 чередующихся парах полного локального CI-конвейера (tsc --noEmit + модульные тесты + 4 параллельных воркера Playwright по 2 визуальные проверки в общем Run на MongoDB Replica Set) медиана выросла с 1226,39 до 1401,28 мс (+14,26%, +168,45 мс на 8 проверок), потеряно 0 из 184 проверок, ложных тревог 0 из 160, обнаружено 8 из 8 дефектов.",
       "verdict": "keep",
       "version": 19
+    },
+    {
+      "action": "update",
+      "changes": {
+        "backlog": [
+          [],
+          [
+            "R-002"
+          ]
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "scripts/adoption-vision-pack.cjs"
+      ],
+      "id": 6,
+      "next": "Вернуться к R-002 по решению пользователя и прогнать линейку компактных VLM (1.6–4.5 GB) на наборе scripts/adoption-vision-pack.cjs.",
+      "note": "Подготовлен воспроизводимый генератор 100 пар / 200 задач (scripts/adoption-vision-pack.cjs) и выполнен контрольный замер Qwen 3.5 2B (97/200, обе задачи пары: 3/100, p50/p95: 491/1267 мс). Сравнение линейки компактных моделей 1.6–4.5 GB (включая Qwen3-VL 2B и Gemma 3 4B) зафиксировано и отложено в бэклоге R-002 по решению пользователя.",
+      "verdict": "negative",
+      "version": 11
     }
   ],
   "lang": "ru",
@@ -8966,7 +8989,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "value": 0
     }
   ],
-  "revision": 213,
+  "revision": 214,
   "schema": 1,
   "timeline": [
     {
