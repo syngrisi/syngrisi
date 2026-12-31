@@ -139,3 +139,34 @@ curl -X POST http://localhost:3000/v1/client/createCheck \
 ```
 
 If a baseline already exists for the same ident, this request applies the threshold to that baseline before comparison.
+
+---
+
+## Verification & Quality Checks
+
+From the monorepo root:
+
+```bash
+yarn verify              # build all packages + create-sy unit tests + syngrisi server unit tests
+yarn test:visual-smoke   # fast visual comparison smoke check
+yarn test:mcp-e2e        # MCP server end-to-end verification
+yarn goals:check         # adoption/goals contract checks
+```
+
+---
+
+## Concurrent Baseline-Accept Guard (`expectedBaselineId`)
+
+`PUT /v1/checks/:id/accept` accepts an optional `expectedBaselineId` field in the request body. When supplied, the server verifies that the active accepted baseline (or the check's expected/actual snapshot if no accepted baseline exists yet) still matches `expectedBaselineId` before accepting. If another reviewer advanced the baseline in the meantime, the server rejects the request with **`HTTP 409 Conflict`** instead of silently overwriting the newer baseline.
+
+---
+
+## Check Details Capture Hints
+
+Failed checks surface actionable capture diagnostics in Check Details via `src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.ts` (`captureHints()`). It inspects comparison metadata, baseline vs. check environment fields, and RCA DOM changes to flag:
+
+- vertical shift stabilization (`vOffset` / `stabMethod`)
+- image dimension mismatches (`wrong_dimensions` / `dimensionDifference`)
+- viewport, OS, browser, or browser version changes between baseline and check
+- fallback-branch baseline comparison (`baseline.branch !== check.branch`)
+- missing font/DOM metadata when the capture environment changed without a DOM snapshot

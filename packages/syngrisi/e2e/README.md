@@ -21,27 +21,27 @@ This directory contains the Playwright BDD e2e test framework for Syngrisi.
 1. Install dependencies:
 
 ```bash
-npm install
+yarn install
 ```
 
 2. Build the Syngrisi server (if not already built):
 
 ```bash
 cd ../..
-npm run build
+yarn build
 ```
 
 ## Running Tests
 
 ```bash
-# Run all e2e tests
-npm run test:e2e
+# Run all e2e tests (from packages/syngrisi/e2e; or root: yarn test:e2e)
+yarn test
 
-# Run smoke tests
-npm run test:e2e:smoke
+# Run smoke tests (or root: yarn test:smoke)
+yarn test:smoke
 
 # Run in headed mode (see browser)
-npm run test:e2e:headed
+yarn test:headed
 ```
 
 ## Configuration
@@ -55,4 +55,4 @@ Environment variables can be set in `.env` file or passed directly:
 -   `SYNGRISI_COVERAGE` - Enable coverage collection (default: false)
 -   `DOCKER` - Run in Docker mode (default: 0)
 -   `PLAYWRIGHT_HEADED` - Run in headed mode (default: false)
--   `PLAYWRIGHT_WORKERS` - Number of parallel workers (default: 1)
+-   `PLAYWRIGHT_WORKERS` - Number of parallel workers (default: 4)

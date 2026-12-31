@@ -168,7 +168,7 @@ Resolution field "bson@7.0.0" is incompatible with requested version "bson@^6.10
 **Tasks:**
 - [ ] Document why these resolutions are needed
 - [ ] Check if newer versions of @wdio/logger support chalk v4
-- [ ] Monitor mongoose updates for bson compatibility
+- [x] Monitor mongoose updates for bson compatibility *(obsolete / superseded by full MikroORM migration, mongoose removed)*
 
 ---
 
@@ -176,7 +176,7 @@ Resolution field "bson@7.0.0" is incompatible with requested version "bson@^6.10
 **Impact:** Low | **Effort:** Low
 
 **Tasks:**
-- [ ] Remove `packages/syngrisi/src/server/server_old.ts`
+- [x] Remove `packages/syngrisi/src/server/server_old.ts`
 - [ ] Remove `tests_old/` directories if present
 - [ ] Audit and remove unused dependencies
 - [ ] Clean up TODO/FIXME comments

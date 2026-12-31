@@ -1,7 +1,7 @@
 # AI Triage (AI-сортировка диффов) — Beta
 
 > Статус: Beta (реализовано) — фича доступна, по умолчанию выключена и включается отдельно для каждого проекта.
-> Связано: [AI_FEATURES.md](./AI_FEATURES.md), [RCA.md](./RCA.md)
+> Связано: [AI_FEATURES.md](./docs/AI_FEATURES.md), [RCA.md](./docs/RCA.md)
 
 ## Обзор
 
@@ -301,7 +301,7 @@ ollama serve   # OpenAI-совместимый эндпоинт: http://localhos
    `AI_TRIAGE`), покрывающие сценарии ниже. Прогнать `npx bddgen` — тесты падают (нет
    реализации).
 2. **Шаги (steps)** в `e2e/steps/` — переиспользуя существующие шаги (bootstrap БД/сервера,
-   создание чеков, навигация, ассерты) по [common steps cheatsheet](./agent/guides/common_steps_cheatsheet.md).
+   создание чеков, навигация, ассерты) по [common steps cheatsheet](./docs/agent/guides/common_steps_cheatsheet.md).
    Провайдер модели в тестах — мок/фейк (детерминированный вердикт), чтобы тесты не
    зависели от реального LLM. Отдельный «живой» прогон против локального Qwen3-VL — вручную.
 3. **Реализация** (модель данных, фоновый job, эндпоинты, UI) до зелёных тестов.
@@ -366,7 +366,7 @@ Feature: AI Triage filtering
 
 > Это черновик: финальные шаги/формулировки выравниваются под существующие steps и
 > правила селекторов (ARIA roles > Labels > Text > TestID > CSS/XPath), см.
-> [run_test guide](./agent/guides/run_test.md).
+> [run_test guide](./docs/agent/guides/run_test.md).
 
 ## Вне рамок этой фичи
 

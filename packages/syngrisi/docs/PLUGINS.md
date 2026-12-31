@@ -480,7 +480,7 @@ interface PluginContext {
         User: typeof User;
         Check: typeof Check;
         Baseline: typeof Baseline;
-    };
+    }; // ModelDescriptor objects from src/server/models/ (used with MikroORM VisualStore / requireVisual() in src/server/lib/visual.ts, supporting mikro-mongo and mikro-sqlite)
 
     pluginConfig: Record<string, unknown>; // Effective config (merged DB + ENV)
 }

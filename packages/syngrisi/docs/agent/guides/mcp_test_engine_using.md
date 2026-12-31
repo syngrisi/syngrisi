@@ -19,7 +19,7 @@ If a helper ever becomes genuinely isolated and hard to validate through integra
 Use this as the default debugging sequence:
 
 ```bash
-cd /Users/a1/Project/syngrisi/packages/syngrisi/e2e
+cd packages/syngrisi/e2e
 npx bddgen
 yarn kill
 export SYSTEM_THREAD=manual-browser
@@ -49,12 +49,12 @@ Important runtime caveats:
 - Headed, keep-alive (good for debugging):  
   ```bash
   cd packages/syngrisi/e2e
-  npm run test:mcp:headed
+  yarn test:mcp:headed
   ```
 - Headless, stop when spec ends:  
   ```bash
   cd packages/syngrisi/e2e
-  MCP_KEEP_ALIVE=0 E2E_HEADLESS=1 npm run test:mcp
+  MCP_KEEP_ALIVE=0 E2E_HEADLESS=1 yarn test:mcp
   ```
 The server prints `🚀 MCP server listening at http://localhost:<port>` and logs under `support/mcp/logs/`.
 

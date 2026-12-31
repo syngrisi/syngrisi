@@ -63,9 +63,9 @@ Command-line interfaces for each task with argument parsing and help text.
 Before running CLI tasks, you must build the project:
 
 ```bash
-npm run build
+yarn build
 # or just build server
-npm run build:server
+yarn build:server
 ```
 
 ### CLI Mode
@@ -74,25 +74,25 @@ Tasks can be executed from the command line:
 
 ```bash
 # Handle database consistency (dry run)
-npm run task:consistency
+yarn task:consistency
 
 # Handle database consistency (actually clean)
-npm run task:consistency -- --clean
+yarn task:consistency -- --clean
 
 # Handle old checks (dry run)
-npm run task:old-checks
+yarn task:old-checks
 
 # Handle old checks with specific days threshold
-npm run task:old-checks -- --days 90
+yarn task:old-checks -- --days 90
 
 # Handle old checks (actually remove)
-npm run task:old-checks -- --days 180 --remove
+yarn task:old-checks -- --days 180 --remove
 
 # Remove old logs (dry run)
-npm run task:old-logs
+yarn task:old-logs
 
 # Remove old logs (actually remove)
-npm run task:old-logs -- --days 30 --remove
+yarn task:old-logs -- --days 30 --remove
 ```
 
 #### CLI Help
@@ -100,9 +100,9 @@ npm run task:old-logs -- --days 30 --remove
 Each CLI script has a built-in help:
 
 ```bash
-npm run task:consistency -- --help
-npm run task:old-checks -- --help
-npm run task:old-logs -- --help
+yarn task:consistency -- --help
+yarn task:old-checks -- --help
+yarn task:old-logs -- --help
 ```
 
 ### HTTP API Mode
@@ -144,10 +144,10 @@ curl "http://localhost:3000/v1/tasks/task_remove_old_logs?days=30&dryRun=false"
 **Example**:
 ```bash
 # Dry run (statistics only)
-npm run task:consistency
+yarn task:consistency
 
 # Actually clean
-npm run task:consistency -- --clean
+yarn task:consistency -- --clean
 ```
 
 **Recommendation**: Run this task before and after removing old checks.
@@ -173,16 +173,16 @@ npm run task:consistency -- --clean
 **Example**:
 ```bash
 # Dry run for 180 days
-npm run task:old-checks
+yarn task:old-checks
 
 # Dry run for 90 days
-npm run task:old-checks -- --days 90
+yarn task:old-checks -- --days 90
 
 # Actually remove checks older than 180 days
-npm run task:old-checks -- --days 180 --remove
+yarn task:old-checks -- --days 180 --remove
 
 # Using positional arguments
-npm run task:old-checks -- 90 true
+yarn task:old-checks -- 90 true
 ```
 
 **Warning**: We strongly recommend running the `task:consistency` task before and after this operation.
@@ -207,7 +207,7 @@ yarn task:old-baselines -- --days 90 --keep-last 3
 yarn task:old-baselines -- --days 120 --keep-last 5 --remove
 ```
 
-See also [RETENTION.md](../docs/RETENTION.md).
+See also [RETENTION.md](../../docs/RETENTION.md).
 
 ### 3. Remove Old Logs
 
@@ -225,16 +225,16 @@ See also [RETENTION.md](../docs/RETENTION.md).
 **Example**:
 ```bash
 # Dry run for 30 days
-npm run task:old-logs
+yarn task:old-logs
 
 # Dry run for 60 days
-npm run task:old-logs -- --days 60
+yarn task:old-logs -- --days 60
 
 # Actually remove logs older than 30 days
-npm run task:old-logs -- --remove
+yarn task:old-logs -- --remove
 
 # Using positional arguments
-npm run task:old-logs -- 60 false
+yarn task:old-logs -- 60 false
 ```
 
 ## Testing
@@ -248,7 +248,7 @@ E2E tests for CLI tasks are located in:
 Run tests:
 ```bash
 cd e2e
-npm test -- --grep "CLI Tasks"
+yarn test -- --grep "CLI Tasks"
 ```
 
 ### HTTP API Tests

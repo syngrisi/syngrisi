@@ -47,7 +47,7 @@ For manual browser work, follow these rules exactly:
 Before any scenario-oriented manual flow:
 
 ```bash
-cd /Users/a1/Project/syngrisi/packages/syngrisi/e2e
+cd packages/syngrisi/e2e
 npx bddgen
 export SYSTEM_THREAD=manual-browser
 npx tsx support/mcp/test-engine-cli.ts help
@@ -209,7 +209,7 @@ STEP_CREATE_USER_ARGS=("step" "I create via http user as:\"Test\" with params:" 
 npx tsx support/mcp/test-engine-cli.ts "${STEP_CREATE_USER_ARGS[@]}"
 ```
 
-More patterns are in [step-patterns.md](step-patterns.md).
+More patterns are in [Quoting & Docstring Rules](#quoting--docstring-rules).
 
 ## Recipes
 
@@ -321,7 +321,7 @@ Do not default to unit tests for the orchestration layer. The real contract is c
 
 Use this as the default headed debugging recipe:
 
-1. `cd /Users/a1/Project/syngrisi/packages/syngrisi/e2e`
+1. `cd packages/syngrisi/e2e`
 2. `npx bddgen`
 3. `yarn kill`
 4. `export SYSTEM_THREAD=manual-browser`
@@ -358,13 +358,13 @@ If a flow breaks:
 8. For docstrings, switch to `--docstring-base64`
 9. For quote-heavy steps, either prebuild shell variables/argv arrays or execute one `step` at a time as separate CLI invocations
 
-See [troubleshooting-guide.md](troubleshooting-guide.md) for symptom-based diagnosis.
+See [Troubleshooting Workflow](#troubleshooting-workflow) for symptom-based diagnosis.
 
 ## Files to read when needed
 
-- [step-patterns.md](step-patterns.md) — quoting, docstrings, and command composition
-- [flow-recipes.md](flow-recipes.md) — reusable headed flows and setup snippets
-- [troubleshooting-guide.md](troubleshooting-guide.md) — failure symptoms and fixes
+- [Quoting & Docstring Rules](#quoting--docstring-rules) — quoting, docstrings, and command composition
+- [Recipes](#recipes) — reusable headed flows and setup snippets
+- [Troubleshooting Workflow](#troubleshooting-workflow) — failure symptoms and fixes
 
 ## Reporting Back
 

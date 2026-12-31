@@ -2,7 +2,7 @@
 
 - `GET /v1/baselines`
   - Параметры: `filter` (JSON-string), `sortBy`, `limit`, `page`, `populate`, `includeUsage` (строковый bool).
-  - Поведение: авторизация через `ensureLoggedInOrApiKey`, для роли `user` фильтр дополняется `markedByUsername=req.user.username`. После стандартного paginate при `includeUsage=true` собираются `snapshootId` текущей страницы (включая `_id` из `populate`) и через `Check.aggregate` формируется `usageCount` для каждого элемента (если id невалиден/отсутствует — 0). Без флага отвечает как раньше.
+  - Поведение: авторизация через `ensureLoggedInOrApiKey`, для роли `user` фильтр дополняется `markedByUsername=req.user.username`. После стандартного `genericService.get('VRSBaseline', ...)` (через MikroORM `VisualStore` / `requireVisual()`, с пагинацией из `paginate.plugin.ts`) при `includeUsage=true` собираются `snapshootId` текущей страницы (включая `_id` из `populate`) и через `getUsageCountsBySnapshotIds` (`requireVisual().many(Check, ...)`) формируется `usageCount` для каждого элемента (если id невалиден/отсутствует — 0). Без флага отвечает как раньше.
 
 - `GET /v1/tests`
   - Параметры: прежние пагинации и фильтры + новый `baselineSnapshotId`.

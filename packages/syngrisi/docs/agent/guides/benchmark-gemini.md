@@ -4,8 +4,8 @@
 
 ## Подготовка окружения
 - Запусти MCP сервер в отдельном терминале:
-  - Headed: `cd packages/syngrisi/e2e && npm run test:mcp:headed`
-  - Headless: `cd packages/syngrisi/e2e && MCP_KEEP_ALIVE=0 E2E_HEADLESS=1 npm run test:mcp`
+  - Headed: `cd packages/syngrisi/e2e && yarn test:mcp:headed`
+  - Headless: `cd packages/syngrisi/e2e && MCP_KEEP_ALIVE=0 E2E_HEADLESS=1 yarn test:mcp`
 - Убедись, что CLI `gemini` доступен и поддерживает вызов MCP через `--yolo`.
 - Перед каждой новой сессией очищай старые процессы при необходимости: `cd packages/syngrisi/e2e/support/mcp && ./kill-mcp.sh`.
 

@@ -14,15 +14,19 @@ are managed via the REST API described below, or via the admin UI at
 | `check.created` | A new visual check is created | The created check document |
 | `check.updated` | A check is updated (accepted, rejected, recompared, ...) | The updated check document |
 | `test.finished` | A test session ends (`endSession`) | The updated test document (`status`, `blinking`, `app`, `run`, `branch`, ...) |
+| `run.finished` | The last test in a run finishes (is no longer `Running`) | Run summary payload with the run's tests/counts |
 
 `test.finished` fires once per test session (when the SDK/client ends the
-session), not once per check.
+session), not once per check. `run.finished` fires once all tests in the run
+have left the `Running` state.
 
 ## Delivery
 
-For every fired event, Syngrisi looks up all enabled webhooks subscribed to
-that event (`Webhook.find({ events: event, enabled: { $ne: false } })`) and
-sends, for each one:
+For every fired event, Syngrisi queries the `vrswebhooks` collection for
+enabled webhooks subscribed to that event
+(`{ events: event, enabled: { $ne: false } }`) — note that webhook delivery is
+skipped in single-user `SYNGRISI_LOCAL_DIR` local SQLite mode — and sends, for
+each one:
 
 ```
 POST <webhook.url>
@@ -37,12 +41,23 @@ X-Syngrisi-Secret: <webhook.secret or empty string>
 }
 ```
 
-Delivery is fire-and-forget with a single attempt and a 5s timeout. Delivery
-failures are logged, not retried, and never affect the triggering request
-(check/test API calls always succeed regardless of webhook delivery outcome).
+Delivery is fire-and-forget with a single attempt, a 5s timeout, and
+`redirect: 'error'`. Delivery failures are logged, not retried, and never affect
+the triggering request (check/test API calls always succeed regardless of
+webhook delivery outcome).
 
 Use the `X-Syngrisi-Secret` header to verify the request came from your
 Syngrisi instance (simple shared-secret check; there is no HMAC signature).
+
+### SSRF Protection
+
+- `SYNGRISI_WEBHOOK_SSRF_PROTECTION` (default `false`): off by default because
+  Syngrisi is self-hosted and webhooks to `localhost` or internal HTTP services
+  are commonly used. Set to `true` on internet-exposed deployments to enforce
+  `https://` only and reject private, loopback, and link-local targets.
+- `SYNGRISI_WEBHOOK_ALLOWED_HOSTS` (default empty): comma-separated hostname
+  allowlist permitted to use plain `http://` and bypass private/loopback/link-local
+  IP checks when `SYNGRISI_WEBHOOK_SSRF_PROTECTION=true`.
 
 ## Management API
 

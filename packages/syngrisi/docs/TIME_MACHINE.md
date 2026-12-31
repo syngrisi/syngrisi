@@ -27,7 +27,7 @@ Baseline docs (accepted, sorted by createdDate) ──► GET  /v1/baselines/his
                                    (cached on the newer Baseline's `historySummary` field)
 ```
 
-- History is just `Baseline.find({...ident, markedAs: 'accepted'}).sort({createdDate: 1})` -
+- History queries `requireVisual().page(Baseline, {...ident, markedAs: 'accepted'}, { sortBy: 'createdDate:asc', limit: 0, populate: 'snapshootId' })` via the MikroORM `VisualStore` (`src/server/lib/visual.ts`, supporting `mikro-mongo` and `mikro-sqlite`, using `ModelDescriptor` from `src/server/models/` and `paginate.plugin.ts` helpers) -
   no new storage, no schedulers.
 - The summary reuses the existing AI triage provider abstraction
   (`services/triage/factory.ts` `createProvider(cfg)` + `services/triage/config.ts`

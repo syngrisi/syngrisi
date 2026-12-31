@@ -22,7 +22,7 @@ This monorepo uses **Changesets** for version management and automated releases 
    git add .changeset/ && git commit -m "chore: add changeset" && git push
    ```
 
-3. **Wait for CI** (build + unit tests) → Release workflow automatically creates a PR titled "chore(release): version packages"
+3. **Wait for CI** (build + unit tests + `yarn goals:check` + `yarn test:visual-smoke`) → Release workflow automatically creates a PR titled "chore(release): version packages"
 
 4. **Merge the PR locally** and push (no admin rights needed):
    ```bash
@@ -51,7 +51,7 @@ git commit -m "chore: some change [run-e2e]"
 # or trigger the manual "E2E Tests" workflow from the Actions tab (workflow_dispatch)
 ```
 
-Without `[run-e2e]`, CI runs only build, unit tests and the release workflow.
+Without `[run-e2e]`, CI `verify` runs build, unit/server tests, `yarn goals:check`, and `yarn test:visual-smoke` on every push, while the full Playwright BDD E2E suite remains opt-in via `[run-e2e]` (or manual `workflow_dispatch`).
 
 > **Warning**: Do NOT use `[skip ci]` in commit messages — this blocks ALL workflows including the release workflow!
 
@@ -101,6 +101,7 @@ Packages with `@syngrisi/` scope are published via npm OIDC:
 - `@syngrisi/wdio-sdk` - WebdriverIO integration
 - `@syngrisi/core-api` - Core API client
 - `@syngrisi/node-resemble.js` - Image comparison library
+- `@syngrisi/mcp` - MCP server for AI agents
 
 Other published packages (require NPM_TOKEN for publishing):
 - `create-sy` - CLI tool for scaffolding new Syngrisi projects (`npm create sy`)

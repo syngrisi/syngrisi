@@ -1,5 +1,7 @@
 # Один файловый движок для Syngrisi
 
+> **Статус на 31 декабря 2026:** это проектное сравнение от 30 декабря предшествовало полной реализации. С тех пор в `packages/syngrisi` завершён полный переход на MikroORM (`mongoose` удалён, работают `mikro-mongo`, `mikro-sqlite` и `start:local`, см. [orm-migration.md](orm-migration.md)), а в `@syngrisi/quick-start` `0.1.2` выпущены автономный срез Drizzle SQLite без peer-зависимостей и команда `syngrisi status` (цели №13, №19, №22–№29, №33 приняты).
+
 **Решение — два движка всего.** В [Quick Start](../../quick-start/README.md) используется SQLite. Для командного сервера остаются MongoDB и Mongoose. JSON и PNG служат переносимым форматом эталонов. SQLite хранит локальную историю.
 
 [Независимая проверка совместимости с MongoDB и выбора эталона](independent-engine-review.md)

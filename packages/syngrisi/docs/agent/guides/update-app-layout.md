@@ -50,7 +50,7 @@ Short guide for adding semantics so Playwright BDD steps use roles/labels instea
 4. Quick check of the scenario:  
 ```bash
 cd packages/syngrisi/e2e
-npm run bddgen && npx playwright test --grep "New project"
+yarn bddgen && npx playwright test --grep "New project"
 ```
 
 ## Checklist before submit
