@@ -78,6 +78,8 @@ The check compares decoded RGBA values exactly, up to 4 megapixels and 16 MB. No
 
 ## Hand off a baseline
 
+Run `npx @syngrisi/quick-start status` (or `"$sy" status`) before staging files in Git. It prints a JSON summary without modifying local state: `stageFiles` and `totalGitBytes` list the exact `.syngrisi/baselines.json` and referenced `.syngrisi/baselines/<sha256>.png` files to commit, `unreferencedPngFiles` highlights superseded local PNGs to leave unstaged, and `recommendServer` turns `true` once the repository reaches 50 baselines or 5 MiB of baseline assets.
+
 Inspect `.syngrisi/baselines.json` and the corresponding `.syngrisi/baselines/<sha256>.png` before committing them with `.syngrisi/.gitignore`. Only use non-sensitive images and names. The tool never runs Git. Previous PNGs may still exist after an update. Stage only referenced images. Keep `state.sqlite*` and run artifacts local. On a fresh checkout, the same name selects the committed reference. The local history starts empty and shows the latest 100 events. A malformed manifest or a checksum mismatch stops the check.
 
 ## Diagnose with Playwright

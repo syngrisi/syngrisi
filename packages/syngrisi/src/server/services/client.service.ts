@@ -1,6 +1,6 @@
 import { ObjectId } from '@mikro-orm/mongodb';
-import { requireVisual, visualWrite } from '../lib/visual';
-import { CheckDocument, Test } from '@models';
+import { visualWrite } from '../lib/visual';
+import { CheckDocument } from '@models';
 import { buildIdentObject, ident, errMsg, ApiError, prettyCheckParams } from '@utils';
 import log from '@logger';
 import { LogOpts, RequestUser } from '@types';
@@ -52,22 +52,15 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
         return { status: 'needFiles' };
     }
 
-    return visualWrite(async () => {
-        const store = requireVisual();
-        const newCheckParams = createCheckParams(checkParam, suite, app, test, currentUser);
-        const checkIdent = buildIdentObject(newCheckParams);
-        const totalCheckHandleTime = 0;
+    try {
+        return await visualWrite(async () => {
+            const newCheckParams = createCheckParams(checkParam, suite, app, test, currentUser);
+            const checkIdent = buildIdentObject(newCheckParams);
+            const totalCheckHandleTime = 0;
 
-        try {
-            // Update test with suite and creator as part of the write transaction.
-            test.suite = suite._id;
-            test.creatorId = typeof currentUser._id === 'string' && ObjectId.isValid(currentUser._id)
+            const creatorId = typeof currentUser._id === 'string' && ObjectId.isValid(currentUser._id)
                 ? new ObjectId(currentUser._id)
                 : (currentUser._id as ObjectId);
-            test.creatorUsername = currentUser.username;
-            await store.patch(Test, test._id, {
-                suite: test.suite, creatorId: test.creatorId, creatorUsername: test.creatorUsername,
-            });
 
             const actualSnapshot = await prepareActualSnapshot(checkParam, snapshotFoundedByHashcode, logOpts);
             newCheckParams.actualSnapshotId = actualSnapshot.id;
@@ -89,7 +82,11 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
             log.debug(`the check with id: '${savedCheck.id}', was created, will updated with data during creating process`, logOpts);
             logOpts.ref = String(savedCheck.id);
 
-            await updateTestAfterCheck(test, savedCheck, logOpts);
+            await updateTestAfterCheck(test, savedCheck, logOpts, {
+                suite: suite._id,
+                creatorId,
+                creatorUsername: currentUser.username,
+            });
 
             // Save DOM snapshot if provided (for RCA feature)
             const domDump = checkParam.domDump;
@@ -127,14 +124,15 @@ const createCheck = async (checkParam: CreateCheckParams, test: TestDocument, su
             };
 
             return result;
-        } catch (e: unknown) {
-            log.error(`operation failed, rolling back... error: ${errMsg(e)}`, logOpts);
-            throw new ApiError(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                `Failed to create check: ${errMsg(e)}`
-            );
-        }
-    });
+        });
+    } catch (e: unknown) {
+        log.error(`operation failed, rolling back... error: ${errMsg(e)}`, logOpts);
+        if (e instanceof ApiError) throw e;
+        throw new ApiError(
+            HttpStatus.INTERNAL_SERVER_ERROR,
+            `Failed to create check: ${errMsg(e)}`
+        );
+    }
 };
 
 const getIdent = () => ident;

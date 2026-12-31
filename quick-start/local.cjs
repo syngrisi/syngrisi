@@ -141,4 +141,81 @@ function history(root = process.cwd()) {
     return withStorage(root, (_, db) => db.select().from(runs).orderBy(desc(runs.id)).limit(100).all())
 }
 
-module.exports = { check, history, readManifest, decode, digest, atomicWrite, directory }
+function status(root = process.cwd(), thresholds = {}) {
+    const maxBaselines = thresholds.maxBaselines ?? 50
+    const maxGitBytes = thresholds.maxGitBytes ?? (5 * 1024 * 1024)
+    const dir = join(root, '.syngrisi')
+    const ignoreFile = join(dir, '.gitignore')
+    const manifestFile = join(dir, 'baselines.json')
+    const imagesDir = join(dir, 'baselines')
+
+    const manifestExists = fs.existsSync(manifestFile)
+    const { baselines } = readManifest(manifestFile)
+    const manifestBytes = manifestExists ? fs.statSync(manifestFile).size : 0
+
+    const referencedFilenames = [...new Set(baselines.map(item => item.sha256 + '.png'))].sort()
+    const referencedSet = new Set(referencedFilenames)
+    let referencedPngCount = 0
+    let referencedPngBytes = 0
+    const existingReferencedFiles = []
+    const missingPngFiles = []
+
+    for (const filename of referencedFilenames) {
+        const fullPath = join(imagesDir, filename)
+        const stat = fs.lstatSync(fullPath, { throwIfNoEntry: false })
+        if (stat && stat.isFile()) {
+            referencedPngCount++
+            referencedPngBytes += stat.size
+            existingReferencedFiles.push(`.syngrisi/baselines/${filename}`)
+        } else {
+            missingPngFiles.push(`.syngrisi/baselines/${filename}`)
+        }
+    }
+
+    const unreferencedPngFiles = []
+    let unreferencedPngBytes = 0
+    const imagesStat = fs.lstatSync(imagesDir, { throwIfNoEntry: false })
+    if (imagesStat && imagesStat.isDirectory()) {
+        for (const entry of fs.readdirSync(imagesDir, { withFileTypes: true })) {
+            if (entry.isFile() && entry.name.endsWith('.png') && !referencedSet.has(entry.name)) {
+                unreferencedPngFiles.push(`.syngrisi/baselines/${entry.name}`)
+                unreferencedPngBytes += fs.statSync(join(imagesDir, entry.name)).size
+            }
+        }
+        unreferencedPngFiles.sort()
+    }
+
+    const stageFiles = []
+    const hasManifestOrBaselines = baselines.length > 0 || manifestExists
+    const ignoreStat = fs.lstatSync(ignoreFile, { throwIfNoEntry: false })
+    let ignoreBytes = 0
+    if (hasManifestOrBaselines) {
+        if (ignoreStat && ignoreStat.isFile()) {
+            stageFiles.push('.syngrisi/.gitignore')
+            ignoreBytes = ignoreStat.size
+        }
+        if (manifestExists) {
+            stageFiles.push('.syngrisi/baselines.json')
+        }
+        stageFiles.push(...existingReferencedFiles)
+    }
+
+    const totalGitBytes = manifestBytes + referencedPngBytes + ignoreBytes
+    const recommendServer = baselines.length >= maxBaselines || totalGitBytes >= maxGitBytes
+
+    return {
+        baselineCount: baselines.length,
+        referencedPngCount,
+        manifestBytes,
+        referencedPngBytes,
+        totalGitBytes,
+        stageFiles,
+        unreferencedPngFiles,
+        unreferencedPngBytes,
+        missingPngFiles,
+        recommendServer,
+        thresholds: { maxBaselines, maxGitBytes },
+    }
+}
+
+module.exports = { check, history, status, readManifest, decode, digest, atomicWrite, directory }

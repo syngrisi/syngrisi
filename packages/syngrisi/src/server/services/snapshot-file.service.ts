@@ -23,6 +23,20 @@ export interface SnapshotRequestPayload {
     files?: { file: UploadedFile };
 }
 
+const activeStagingSnapshotFiles = new Set<string>();
+
+export function isStagingSnapshotFile(filename: string): boolean {
+    return activeStagingSnapshotFiles.has(filename);
+}
+
+export function markStagingSnapshotFile(filename: string): void {
+    activeStagingSnapshotFiles.add(filename);
+}
+
+export function unmarkStagingSnapshotFile(filename: string): void {
+    activeStagingSnapshotFiles.delete(filename);
+}
+
 const snapshotExists = async (hash?: string): Promise<SnapshotDocument | null> => {
     if (!hash) return null;
     return requireVisual().one(Snapshot, { imghash: hash });
@@ -55,12 +69,15 @@ export async function createSnapshot(parameters: CreateSnapshotParameters) {
         if (error.code !== 'ENOENT') log.warn(`Cannot remove snapshot file '${imagePath}': ${String(error)}`, logOpts);
     });
     let savedSnapshot: SnapshotDocument;
+    activeStagingSnapshotFiles.add(filename);
     try {
         await fsp.writeFile(imagePath, fileData);
         savedSnapshot = await store.insert(Snapshot, data);
     } catch (error) {
         await cleanup();
         throw error;
+    } finally {
+        activeStagingSnapshotFiles.delete(filename);
     }
     store.afterRollback(cleanup);
 

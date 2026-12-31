@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { setTimeout as delay } from 'node:timers/promises';
 import { localDir } from './localMode';
 import { isAbsolute, join } from 'node:path';
 import type { EntityManager, MikroORM } from '@mikro-orm/core';
@@ -110,6 +111,24 @@ export function visualWrite<T>(fn: () => Promise<T>): Promise<T> {
     return visual ? visual.write(fn) : fn();
 }
 
+export function isRetryableTransactionError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') return false;
+    const err = error as {
+        hasErrorLabel?: (label: string) => boolean;
+        code?: unknown;
+        retryableEnsure?: boolean;
+    };
+    if (
+        typeof err.hasErrorLabel === 'function'
+        && (err.hasErrorLabel('TransientTransactionError') || err.hasErrorLabel('UnknownTransactionCommitResult'))
+    ) {
+        return true;
+    }
+    if (err.code === 112) return true;
+    if (err.code === 11000 && err.retryableEnsure === true) return true;
+    return false;
+}
+
 export class VisualStore {
     private readonly scope = new AsyncLocalStorage<Scope>();
     constructor(private orm: MikroORM, private mongo: boolean, private transactions: boolean) {}
@@ -147,19 +166,36 @@ export class VisualStore {
 
     async write<T>(fn: () => Promise<T>): Promise<T> {
         if (this.scope.getStore()) return fn();
-        const effects: Effect[] = [];
-        const rollback: Effect[] = [];
-        const run = (em: EntityManager) => this.scope.run({ em, effects, rollback }, fn);
-        const em = this.orm.em.fork();
-        let result: T;
-        try {
-            result = this.transactions ? await em.transactional(run) : await run(em);
-        } catch (error) {
-            if (this.transactions) await Promise.allSettled(rollback.map(async cleanup => cleanup()));
-            throw error;
+        if (!this.transactions) {
+            const effects: Effect[] = [];
+            const rollback: Effect[] = [];
+            const em = this.orm.em.fork();
+            const run = (txEm: EntityManager) => this.scope.run({ em: txEm, effects, rollback }, fn);
+            const result = await run(em);
+            for (const effect of effects) await effect();
+            return result;
         }
-        for (const effect of effects) await effect();
-        return result;
+        const maxAttempts = Math.max(1, Number(process.env.SYNGRISI_TX_MAX_RETRIES) || 20);
+        for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+            const effects: Effect[] = [];
+            const rollback: Effect[] = [];
+            const em = this.orm.em.fork();
+            const run = (txEm: EntityManager) => this.scope.run({ em: txEm, effects, rollback }, fn);
+            try {
+                const result = await em.transactional(run);
+                for (const effect of effects) await effect();
+                return result;
+            } catch (error) {
+                await Promise.allSettled(rollback.map(async cleanup => cleanup()));
+                if (attempt + 1 < maxAttempts && this.mongo && isRetryableTransactionError(error)) {
+                    const backoffMs = Math.min(120, Math.round(4 * Math.pow(1.5, attempt) + Math.random() * 12));
+                    await delay(backoffMs);
+                    continue;
+                }
+                throw error;
+            }
+        }
+        throw new Error('Transaction retry loop exited unexpectedly');
     }
 
     afterRollback(fn: Effect) {
@@ -306,8 +342,15 @@ export class VisualStore {
         const em = this.manager();
         if (this.mongo) {
             const where = visualReadFilter(model.modelName, filter);
-            await (em as MongoEntityManager).getCollection(model.modelName)
-                .updateOne(where, { $setOnInsert: row }, { upsert: true, session: em.getTransactionContext() });
+            try {
+                await (em as MongoEntityManager).getCollection(model.modelName)
+                    .updateOne(where, { $setOnInsert: row }, { upsert: true, session: em.getTransactionContext() });
+            } catch (error) {
+                if (error && typeof error === 'object' && (error as { code?: unknown }).code === 11000) {
+                    (error as { retryableEnsure?: boolean }).retryableEnsure = true;
+                }
+                throw error;
+            }
         } else {
             await em.upsert(em.getMetadata().getByClassName(model.modelName).class, JSON.parse(JSON.stringify(row)),
                 { onConflictFields: Object.keys(filter), onConflictAction: 'ignore' });

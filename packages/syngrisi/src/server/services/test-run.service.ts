@@ -157,15 +157,24 @@ export const endSession = async (testId: string, username: string) => {
     return result;
 };
 
-export const updateTestAfterCheck = async (test: TestDocument, check: CheckDocument, logOpts: LogOpts) => {
+export const updateTestAfterCheck = async (
+    test: TestDocument,
+    check: CheckDocument,
+    logOpts: LogOpts,
+    extraTestFields: Record<string, unknown> = {},
+) => {
     const store = requireVisual();
     log.debug(`update test with check id: '${check.id}'`, logOpts);
     const markedAs = await calculateAcceptedStatus(check.test);
     const updatedDate = new Date();
     await store.append(Test, test._id, 'checks', check._id);
-    await store.patch(Test, test._id, { markedAs, updatedDate });
+    await store.patch(Test, test._id, { ...extraTestFields, markedAs, updatedDate });
 
+    // Refresh shared Suite/Run activity timestamps right after the Check/Test transaction commits
+    // (still awaited before visualWrite returns) so parallel sessions in one Run do not contend.
     log.debug('update suite and run', logOpts);
-    if (check.suite != null) await store.patch(Suite, check.suite, { updatedDate });
-    if (check.run != null) await store.patch(Run, check.run, { updatedDate });
+    await store.afterCommit(async () => {
+        if (check.suite != null) await store.patch(Suite, check.suite, { updatedDate });
+        if (check.run != null) await store.patch(Run, check.run, { updatedDate });
+    });
 };

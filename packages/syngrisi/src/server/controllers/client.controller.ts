@@ -100,7 +100,7 @@ const createCheck = catchAsync(async (req: ExtRequest, res: Response) => {
         const suite = await getSuiteByName(params.suitename);
         if (!suite) throw new ApiError(HttpStatus.NOT_FOUND, `cannot get the suite: ${params.suitename}`);
 
-        const result = await visualWrite(() => clientService.createCheck(
+        const result = await clientService.createCheck(
             {
                 branch: params.branch,
                 hashCode: params.hashcode,
@@ -120,7 +120,7 @@ const createCheck = catchAsync(async (req: ExtRequest, res: Response) => {
             suite,
             app,
             currentUser
-        ));
+        );
         if (result.status === 'needFiles') {
             res.status(206).json({
                 status: 'requiredFileData',

@@ -69,3 +69,25 @@ Worker выносит пиксельную работу из event loop. На к
 | 7 | SQLite `EXPLAIN QUERY PLAN` (`imghash`, `test`, `ident+updatedDate`) | `SCAN` + `USE TEMP B-TREE` | `SEARCH ... USING INDEX` | Все 3 запроса идут по индексам без временной сортировки |
 
 **Вердикт — keep (цель №28 принята).** Модульные тесты [hotpath.test.ts](../../packages/syngrisi/src/server/lib/__tests__/hotpath.test.ts) и полный регрессионный набор `orm-pilot/regression.mjs` проходят на Node.js 22.19.0 и 24.19.0.
+
+## Устранение `WriteConflict` на MongoDB Replica Set и гонки GC сиротских PNG · 31 декабря 2026
+
+Воспроизведение пунктов **P1 #1** и **P1 #2** на одноузловом наборе реплик `MongoMemoryReplSet` ([orm-pilot/replicaset-contention-benchmark.mjs](../../orm-pilot/replicaset-contention-benchmark.mjs)) подтвердило критический сбой при реальном шаблоне параллельного CI, когда несколько воркеров Playwright используют общий `Run` (`runident`) и `Suite`: на сборке `cea71d6e` из-за конкурентных `ensure(App/Run/Suite)` и двойного обновления `Test`/`Suite`/`Run` внутри транзакции без повтора падали с **HTTP 500** 3 из 4 параллельных `startSession` (4 воркера), 7 из 8 (8 воркеров) и 15 из 16 (16 воркеров — потеряно **60 из 64** проверок), а при 8 параллельных `createCheck` в одной сессии падали **7 из 8** запросов.
+
+Внесены четыре целевых изменения:
+
+1. **Ограниченный повтор транзиентных транзакций с откатом артефактов попытки** ([visual.ts](../../packages/syngrisi/src/server/lib/visual.ts)): `VisualStore.write` повторяет транзакцию MongoDB до `SYNGRISI_TX_MAX_RETRIES` раз (по умолчанию `20`, джиттерный экспоненциальный backoff до `120` мс) при `TransientTransactionError`, `UnknownTransactionCommitResult`, `WriteConflict` (`code: 112`) и помеченной гонке `E11000` в `ensure()`, выполняя `afterRollback` (удаление временных PNG/DOM неудавшейся попытки) перед каждым повтором. Прямые ошибки уникальности `insert()` не повторяются.
+2. **Вынос `HTTP 206 needFiles` и `Suite`/`Run.updatedDate` из окна блокировки транзакции** ([client.controller.ts](../../packages/syngrisi/src/server/controllers/client.controller.ts), [client.service.ts](../../packages/syngrisi/src/server/services/client.service.ts), [test-run.service.ts](../../packages/syngrisi/src/server/services/test-run.service.ts)): проверка `isNeedFiles` выполняется до открытия транзакции записи, два патча `Test` объединены в один после сравнения снимков, а обновление `updatedDate` общих документов `Suite` и `Run` перенесено в синхронно ожидаемый `store.afterCommit(...)` сразу после фиксации транзакции `Check`/`Test` (при только retry без выноса `Suite`/`Run` хвост `p95` на 16 воркерах составлял `379,90` мс и оставался 1 конфликт из 16; после выноса `p95` снизился в **3,4×** до `111,38` мс при `0` ошибок).
+3. **Защита `handleOrphanFilesTask` от удаления активных загрузок (TOCTOU)** ([snapshot-file.service.ts](../../packages/syngrisi/src/server/services/snapshot-file.service.ts), [handle-orphan-files.task.ts](../../packages/syngrisi/src/tasks/core/handle-orphan-files.task.ts)): сохраняя прежний отчёт `--dry-run` и границу хранилищ, этап удаления (`STAGE #2`) пропускает файлы из активного множества `activeStagingSnapshotFiles`, свежие файлы моложе `minAgeMs` (`SYNGRISI_ORPHAN_MIN_AGE_MS`, по умолчанию `60 000` мс) и файлы, для которых запись в `vrssnapshots` появилась перед самым `unlink`.
+
+| # | Сценарий на `MongoMemoryReplSet` | До (`cea71d6e`): проверок / HTTP 500 | После: проверок / HTTP 500 | Задержка `p50 / p95` после, мс |
+|---|---|---|---|---:|
+| 1 | 4 воркера · общий `Run` и `Suite` | 4 из 16 / **3× 500** | **16 из 16 / 0× 500** | 43,91 / 55,57 |
+| 2 | 8 воркеров · общий `Run` и `Suite` | 4 из 32 / **7× 500** | **32 из 32 / 0× 500** | 54,35 / 78,02 |
+| 3 | 16 воркеров · общий `Run` и `Suite` | 4 из 64 / **15× 500** | **64 из 64 / 0× 500** | 69,18 / 111,38 |
+| 4 | 16 воркеров · раздельные `Run` и `Suite` (контроль) | 64 из 64 / 0× 500 | **64 из 64 / 0× 500** | 68,78 / 87,71 |
+| 5 | 8 параллельных `createCheck` внутри одной `Test`-сессии | 1 из 8 / **7× 500** | **8 из 8 / 0× 500** | — |
+| 6 | 16 параллельных `createCheck` (8 совпадений + 8 diff) в готовом общем `Run` | — (блокировалось на старте) | **16 из 16 / 0× 500** | — |
+| 7 | Сиротские PNG в `SYNGRISI_IMAGES_PATH` после всех серий и откатов | — | **0 файлов** | — |
+
+**Вердикт — keep (цели №32 и №33 приняты).** Покрыто тестами [replicaset-concurrency.test.ts](../../packages/syngrisi/src/server/lib/__tests__/replicaset-concurrency.test.ts) и [handle-orphan-files.race.test.ts](../../packages/syngrisi/src/tasks/core/__tests__/handle-orphan-files.race.test.ts) и проверено на Node.js 22.19.0 и 24.19.0.

@@ -7,7 +7,7 @@ if (major < 22 || (major === 22 && minor < 19)) {
     process.exit(2)
 }
 
-const usage = `Usage: syngrisi [demo | history | check NAME FILE.png [metadata.json] | approve NAME FILE.png [metadata.json]]
+const usage = `Usage: syngrisi [demo | status | history | check NAME FILE.png [metadata.json] | approve NAME FILE.png [metadata.json]]
        syngrisi URL [--name NAME] [--viewport WxH] [--no-open]
        syngrisi check URL [--name NAME] [--viewport WxH]
        syngrisi report [ID] | approve-report ID
@@ -50,6 +50,9 @@ async function main() {
         history()
         console.log('Local storage is ready in .syngrisi/. Demo images and history use a temporary directory.')
         require('./demo.cjs')
+    } else if (command === 'status' && args.length === 1) {
+        const { status } = require('./local.cjs')
+        console.log(JSON.stringify(status(), null, 2))
     } else if (command === 'history' && args.length === 1) {
         const { history } = require('./local.cjs')
         console.log(JSON.stringify(history(), null, 2))

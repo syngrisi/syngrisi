@@ -60,3 +60,42 @@ test('migration rejects ambiguous target names and damaged PNGs before contactin
     assert.equal(corrupt.status, 2)
     assert.match(corrupt.stderr, /checksum mismatch/)
 })
+
+test('cli status outputs JSON footprint with stageFiles and unreferencedPngFiles', t => {
+    const { check } = require('./local.cjs')
+    const { PNG } = require('pngjs')
+    const root = mkdtempSync(join(tmpdir(), 'syngrisi status '))
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    const makePng = (value) => {
+        const image = new PNG({ width: 2, height: 2 })
+        image.data.fill(255)
+        image.data[0] = value
+        return PNG.sync.write(image)
+    }
+
+    const empty = spawnSync(process.execPath, [join(__dirname, 'cli.cjs'), 'status'], { cwd: root, encoding: 'utf8' })
+    assert.equal(empty.status, 0, empty.stderr)
+    const emptyJson = JSON.parse(empty.stdout)
+    assert.equal(emptyJson.baselineCount, 0)
+    assert.deepEqual(emptyJson.stageFiles, [])
+    assert.deepEqual(emptyJson.unreferencedPngFiles, [])
+
+    check({ root, name: 'hero', png: makePng(1), approve: true })
+    const manifestPath = join(root, '.syngrisi', 'baselines.json')
+    const v1Sha = JSON.parse(readFileSync(manifestPath, 'utf8')).baselines[0].sha256
+    check({ root, name: 'hero', png: makePng(2), approve: true })
+    const v2Sha = JSON.parse(readFileSync(manifestPath, 'utf8')).baselines[0].sha256
+
+    const res = spawnSync(process.execPath, [join(__dirname, 'cli.cjs'), 'status'], { cwd: root, encoding: 'utf8' })
+    assert.equal(res.status, 0, res.stderr)
+    const json = JSON.parse(res.stdout)
+    assert.equal(json.baselineCount, 1)
+    assert.equal(json.referencedPngCount, 1)
+    assert.deepEqual(json.stageFiles, [
+        '.syngrisi/.gitignore',
+        '.syngrisi/baselines.json',
+        `.syngrisi/baselines/${v2Sha}.png`,
+    ])
+    assert.deepEqual(json.unreferencedPngFiles, [`.syngrisi/baselines/${v1Sha}.png`])
+    assert.ok(json.unreferencedPngBytes > 0)
+})

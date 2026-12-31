@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 const { PNG } = require('pngjs')
-const { check, history } = require('./local.cjs')
+const { check, history, status } = require('./local.cjs')
 
 function fixture(t) {
     const root = fs.mkdtempSync(join(tmpdir(), 'syngrisi-quick-'))
@@ -81,4 +81,44 @@ test('corruption and unresolved Git conflicts stop the check', t => {
     fs.writeFileSync(manifest, '<<<<<<< HEAD')
     assert.throws(() => check(args), SyntaxError)
     assert.equal(history(root).length, 1)
+})
+
+test('status inspects baseline footprint and superseded PNGs without initializing storage', t => {
+    const emptyRoot = fixture(t)
+    const emptyStatus = status(emptyRoot)
+    assert.equal(fs.existsSync(join(emptyRoot, '.syngrisi')), false)
+    assert.equal(emptyStatus.baselineCount, 0)
+    assert.equal(emptyStatus.referencedPngCount, 0)
+    assert.equal(emptyStatus.totalGitBytes, 0)
+    assert.deepEqual(emptyStatus.stageFiles, [])
+    assert.deepEqual(emptyStatus.unreferencedPngFiles, [])
+    assert.equal(emptyStatus.unreferencedPngBytes, 0)
+    assert.deepEqual(emptyStatus.missingPngFiles, [])
+    assert.equal(emptyStatus.recommendServer, false)
+
+    const root = fixture(t)
+    assert.equal(check({ root, name: 'checkout', png: sample(1), approve: true }).status, 'approved')
+    const manifestPath = join(root, '.syngrisi', 'baselines.json')
+    const v1Sha = JSON.parse(fs.readFileSync(manifestPath, 'utf8')).baselines[0].sha256
+
+    assert.equal(check({ root, name: 'checkout', png: sample(2), approve: true }).status, 'approved')
+    const v2Sha = JSON.parse(fs.readFileSync(manifestPath, 'utf8')).baselines[0].sha256
+    assert.notEqual(v1Sha, v2Sha)
+
+    const report = status(root)
+    assert.equal(report.baselineCount, 1)
+    assert.equal(report.referencedPngCount, 1)
+    assert.ok(report.totalGitBytes > 0)
+    assert.deepEqual(report.stageFiles, [
+        '.syngrisi/.gitignore',
+        '.syngrisi/baselines.json',
+        `.syngrisi/baselines/${v2Sha}.png`,
+    ])
+    assert.deepEqual(report.unreferencedPngFiles, [`.syngrisi/baselines/${v1Sha}.png`])
+    assert.ok(report.unreferencedPngBytes > 0)
+    assert.deepEqual(report.missingPngFiles, [])
+    assert.equal(report.recommendServer, false)
+
+    assert.equal(status(root, { maxBaselines: 1 }).recommendServer, true)
+    assert.equal(status(root, { maxGitBytes: report.totalGitBytes }).recommendServer, true)
 })

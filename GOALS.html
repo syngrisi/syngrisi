@@ -402,19 +402,20 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "docs-src/adoption-2027/performance.md",
         "docs-src/adoption-2027/load-vision.md",
         "scripts/adoption-suite-budget.cjs",
-        "orm-pilot/hotpath-benchmark.mjs"
+        "orm-pilot/hotpath-benchmark.mjs",
+        "orm-pilot/replicaset-contention-benchmark.mjs"
       ],
       "experiments": [],
       "group": "Производительность",
       "id": 4,
       "next": "Измерить 20 пар полных сборок реального CI на одинаковых коммитах.",
-      "note": "После добавления индексов и точечных запросов на базе в 10 000 записей медиана hash-hit createCheck снизилась с 60,38 до 8,73 мс (−85,5%). Для приёмки цели №4 остаётся измерить 20 пар полных сборок реального CI.",
+      "note": "На базе в 10 000 записей медиана hash-hit createCheck снизилась до 8,73 мс (−85,5%), а на MongoDB Replica Set устранены все ошибки HTTP 500 WriteConflict при 1–16 параллельных воркерах на общем Run и Suite (140/140 проверок, p95 = 111,38 мс на 16 воркерах). Остаётся измерить 20 пар полных сборок реального CI.",
       "priority": 2,
       "progress_at": 25,
       "stage": "verification",
       "title": "Удержать время CI в пределах бюджета",
       "verdict": "partial",
-      "version": 17,
+      "version": 18,
       "wave": "2027 Q2"
     },
     {
@@ -1530,6 +1531,93 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "title": "Расширить диагностику сдвигов и веток и проверить точность AI Match и RCA на 200 экранах",
       "verdict": "keep",
       "version": 3,
+      "wave": "2027 Q1"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "На MongoDB Replica Set при общем Run и Suite падают с HTTP 500 3 из 4 параллельных startSession (теряется 12/16 проверок), 7 из 8 при 8 воркерах (28/32) и 15 из 16 при 16 воркерах (60/64), а при 8 параллельных createCheck внутри одной сессии падают 7 из 8 запросов.",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Добавить ограниченный повтор транзакций VisualStore.write при TransientTransactionError, WriteConflict (112) и гонке E11000 с выполнением rollback-очистки попытки"
+        },
+        {
+          "done": true,
+          "text": "Вынести проверку isNeedFiles (HTTP 206) из транзакции записи и сохранить проброс кодов ошибок MongoDB до внешнего обработчика createCheck"
+        },
+        {
+          "done": true,
+          "text": "Прогнать orm-pilot/replicaset-contention-benchmark.mjs (1, 4, 8, 16 воркеров) и полный регрессионный набор orm-pilot на Node.js 22 и 24"
+        }
+      ],
+      "criterion": "На матрице 1, 4, 8 и 16 параллельных воркеров с общим Run/Suite, 16 параллельных createCheck в общем Run и 8 параллельных createCheck в одной сессии на MongoDB Replica Set число ошибок HTTP 500 равно 0, сохранены 100% проверок, запросы HTTP 206 не открывают транзакцию записи, а откаты повторов не оставляют сиротских PNG/DOM.",
+      "evidence": [
+        "orm-pilot/replicaset-contention-benchmark.mjs",
+        "docs-src/adoption-2027/architecture.md",
+        "packages/syngrisi/src/server/lib/visual.ts",
+        "packages/syngrisi/src/server/controllers/client.controller.ts",
+        "packages/syngrisi/src/server/services/client.service.ts",
+        "packages/syngrisi/src/server/services/test-run.service.ts",
+        "packages/syngrisi/src/server/lib/__tests__/replicaset-concurrency.test.ts"
+      ],
+      "experiments": [],
+      "group": "Производительность",
+      "id": 32,
+      "next": "Поддерживать короткое окно транзакции при изменениях createCheck.",
+      "note": "На MongoMemoryReplSet во всех сериях с общим Run/Suite (1, 4, 8 и 16 воркеров), 16 параллельных createCheck с diff и 8 параллельных createCheck в одной сессии выполнено 140 из 140 проверок, HTTP 500 сократились с 32 до 0, сиротских PNG после откатов — 0.",
+      "priority": 1,
+      "progress_at": 26,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Устранить ошибки HTTP 500 WriteConflict при параллельных сессиях и проверках на MongoDB Replica Set",
+      "verdict": "keep",
+      "version": 3,
+      "wave": "2027 Q2"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "Задача handleOrphanFilesTask удаляет файлы без учёта активных записей staging, окна возраста и повторной сверки с vrssnapshots перед unlink (окно гонки с загрузкой из architecture.md P1 #2), а в Quick Start нет команды оценки размера эталонов и лишних PNG перед git add (user-pains.md п. 8).",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Защитить STAGE #2 в handleOrphanFilesTask реестром активных staging-файлов, окном возраста minAgeMs и финальной перепроверкой vrssnapshots перед unlink с сохранением dry-run"
+        },
+        {
+          "done": true,
+          "text": "Добавить функцию status() и команду CLI syngrisi status в Quick Start с подсчётом размера эталонов для Git, сиротских локальных PNG и порога перехода на сервер"
+        },
+        {
+          "done": true,
+          "text": "Проверить гонку загрузки против GC и команду syngrisi status модульными тестами и сборкой архива 0.1.2 на Node.js 22 и 24"
+        }
+      ],
+      "criterion": "handleOrphanFilesTask сохраняет формат dry-run и границу хранилищ, а при удалении защищает in-flight загрузки (activeStagingSnapshotFiles), свежие файлы моложе minAgeMs и файлы с появившейся записью в vrssnapshots перед unlink (0 удалённых активных загрузок); команда syngrisi status в Quick Start 0.1.2 показывает число и байты эталонов для Git, список неиспользуемых локальных PNG и рекомендацию перехода на сервер.",
+      "evidence": [
+        "packages/syngrisi/src/tasks/core/handle-orphan-files.task.ts",
+        "docs-src/adoption-2027/user-pains.md",
+        "packages/syngrisi/src/server/services/snapshot-file.service.ts",
+        "packages/syngrisi/src/tasks/core/__tests__/handle-orphan-files.race.test.ts",
+        "quick-start/local.cjs",
+        "quick-start/cli.cjs",
+        "quick-start/README.md"
+      ],
+      "experiments": [],
+      "group": "Эксплуатация",
+      "id": 33,
+      "metric_start": 45,
+      "next": "Использовать syngrisi status перед фиксацией эталонов в Git.",
+      "note": "Тесты гонок подтвердили 0 удалённых активных/свежих/поздно закоммиченных PNG при сохранении отчёта dry-run и границы хранилищ; команда syngrisi status в упакованном архиве 0.1.2 показывает stageFiles, totalGitBytes, unreferencedPngFiles и recommendServer.",
+      "priority": 1,
+      "progress_at": 26,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Защитить очистку сиротских PNG от гонки TOCTOU с загрузкой и показать объём эталонов Quick Start до Git",
+      "verdict": "keep",
+      "version": 4,
       "wave": "2027 Q1"
     }
   ],
@@ -8007,6 +8095,355 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "На 200 экранах (50 шаблонов x 4 разрешения) получено 0/500 ложных тревог (0%) и 100/100 обнаруженных дефектов (100%); Top-5 recall межразмерного AI Match составил 100% (20/20 запросов, 60/60 пар), точность RCA (diffDOMTrees) на 30 размеченных мутациях — 30/30 (100%).",
       "verdict": "keep",
       "version": 3
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "На MongoDB Replica Set при общем Run и Suite падают с HTTP 500 3 из 4 параллельных startSession (теряется 12/16 проверок), 7 из 8 при 8 воркерах (28/32) и 15 из 16 при 16 воркерах (60/64), а при 8 параллельных createCheck внутри одной сессии падают 7 из 8 запросов."
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Добавить ограниченный повтор транзакций VisualStore.write при TransientTransactionError, WriteConflict (112) и гонке E11000 с выполнением rollback-очистки попытки"
+            },
+            {
+              "done": false,
+              "text": "Вынести проверку isNeedFiles (HTTP 206) из транзакции записи и сохранить проброс кодов ошибок MongoDB до внешнего обработчика createCheck"
+            },
+            {
+              "done": false,
+              "text": "Прогнать orm-pilot/replicaset-contention-benchmark.mjs (1, 4, 8, 16 воркеров) и полный регрессионный набор orm-pilot на Node.js 22 и 24"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "На матрице 1, 4, 8 и 16 параллельных воркеров с общим Run/Suite, 16 параллельных createCheck в общем Run и 8 параллельных createCheck в одной сессии на MongoDB Replica Set число ошибок HTTP 500 равно 0, сохранены 100% проверок, запросы HTTP 206 не открывают транзакцию записи, а откаты повторов не оставляют сиротских PNG/DOM."
+        ],
+        "group": [
+          "General",
+          "Производительность"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Устранить ошибки HTTP 500 WriteConflict при параллельных сессиях и проверках на MongoDB Replica Set"
+        ],
+        "wave": [
+          "1",
+          "2027 Q2"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "orm-pilot/replicaset-contention-benchmark.mjs",
+        "docs-src/adoption-2027/architecture.md"
+      ],
+      "id": 32,
+      "next": "Реализовать retry транзакций в visual.ts и разделение фаз в client.controller.ts / client.service.ts.",
+      "note": "Воспроизведён и измерен сбой P1 #1 из architecture.md на сборке cea71d6e.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Задача handleOrphanFilesTask обращается напрямую к requireMongoDb() (падает в режиме SQLite) и удаляет файлы без окна возраста и повторной сверки со снимками перед unlink, а в Quick Start нет команды оценки размера эталонов и лишних PNG перед git add."
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Перевести handleOrphanFilesTask на поддержку MongoDB и SQLite с окном возраста minAgeMs и финальной перепроверкой ссылки перед удалением файла"
+            },
+            {
+              "done": false,
+              "text": "Добавить функцию status() и команду CLI syngrisi status в Quick Start с подсчётом размера эталонов для Git, сиротских локальных PNG и порога перехода на сервер"
+            },
+            {
+              "done": false,
+              "text": "Проверить конкурентную загрузку против GC и команду syngrisi status модульными тестами и сборкой архива 0.1.2 на Node.js 22 и 24"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "handleOrphanFilesTask работает на mikro-mongo и mikro-sqlite, пропускает свежие файлы моложе minAgeMs и перепроверяет ссылку в vrssnapshots перед unlink (0 удалённых активных загрузок); команда syngrisi status в Quick Start 0.1.2 показывает число и байты эталонов для Git, список неиспользуемых локальных PNG и рекомендацию перехода на сервер при превышении порога."
+        ],
+        "group": [
+          "General",
+          "Эксплуатация"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Защитить очистку сиротских PNG от гонки с загрузкой на обоих драйверах и показать объём эталонов Quick Start до Git"
+        ],
+        "wave": [
+          "1",
+          "2027 Q1"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "packages/syngrisi/src/tasks/core/handle-orphan-files.task.ts",
+        "docs-src/adoption-2027/user-pains.md"
+      ],
+      "id": 33,
+      "next": "Обновить handle-orphan-files.task.ts и добавить syngrisi status в quick-start.",
+      "note": "Зафиксированы пробелы P1 #2 из architecture.md и п. 8 из user-pains.md.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "revise",
+      "changes": {
+        "baseline": [
+          "Задача handleOrphanFilesTask обращается напрямую к requireMongoDb() (падает в режиме SQLite) и удаляет файлы без окна возраста и повторной сверки со снимками перед unlink, а в Quick Start нет команды оценки размера эталонов и лишних PNG перед git add.",
+          "Задача handleOrphanFilesTask удаляет файлы без учёта активных записей staging, окна возраста и повторной сверки с vrssnapshots перед unlink (окно гонки с загрузкой из architecture.md P1 #2), а в Quick Start нет команды оценки размера эталонов и лишних PNG перед git add (user-pains.md п. 8)."
+        ],
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Перевести handleOrphanFilesTask на поддержку MongoDB и SQLite с окном возраста minAgeMs и финальной перепроверкой ссылки перед удалением файла"
+            },
+            {
+              "done": false,
+              "text": "Добавить функцию status() и команду CLI syngrisi status в Quick Start с подсчётом размера эталонов для Git, сиротских локальных PNG и порога перехода на сервер"
+            },
+            {
+              "done": false,
+              "text": "Проверить конкурентную загрузку против GC и команду syngrisi status модульными тестами и сборкой архива 0.1.2 на Node.js 22 и 24"
+            }
+          ],
+          [
+            {
+              "done": false,
+              "text": "Защитить STAGE #2 в handleOrphanFilesTask реестром активных staging-файлов, окном возраста minAgeMs и финальной перепроверкой vrssnapshots перед unlink с сохранением dry-run"
+            },
+            {
+              "done": false,
+              "text": "Добавить функцию status() и команду CLI syngrisi status в Quick Start с подсчётом размера эталонов для Git, сиротских локальных PNG и порога перехода на сервер"
+            },
+            {
+              "done": false,
+              "text": "Проверить гонку загрузки против GC и команду syngrisi status модульными тестами и сборкой архива 0.1.2 на Node.js 22 и 24"
+            }
+          ]
+        ],
+        "criterion": [
+          "handleOrphanFilesTask работает на mikro-mongo и mikro-sqlite, пропускает свежие файлы моложе minAgeMs и перепроверяет ссылку в vrssnapshots перед unlink (0 удалённых активных загрузок); команда syngrisi status в Quick Start 0.1.2 показывает число и байты эталонов для Git, список неиспользуемых локальных PNG и рекомендацию перехода на сервер при превышении порога.",
+          "handleOrphanFilesTask сохраняет формат dry-run и границу хранилищ, а при удалении защищает in-flight загрузки (activeStagingSnapshotFiles), свежие файлы моложе minAgeMs и файлы с появившейся записью в vrssnapshots перед unlink (0 удалённых активных загрузок); команда syngrisi status в Quick Start 0.1.2 показывает число и байты эталонов для Git, список неиспользуемых локальных PNG и рекомендацию перехода на сервер."
+        ],
+        "metric_start": [
+          null,
+          45
+        ],
+        "stage": [
+          "planned",
+          "research"
+        ],
+        "title": [
+          "Защитить очистку сиротских PNG от гонки с загрузкой на обоих драйверах и показать объём эталонов Quick Start до Git",
+          "Защитить очистку сиротских PNG от гонки TOCTOU с загрузкой и показать объём эталонов Quick Start до Git"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "packages/syngrisi/src/tasks/core/handle-orphan-files.task.ts",
+        "docs-src/adoption-2027/user-pains.md"
+      ],
+      "id": 33,
+      "next": "Дождаться параллельной реализации целей №32 и №33 и прогнать верификацию.",
+      "note": "Уточнена формулировка с учётом сохранения намеренной границы хранилищ в housekeeping-smoke.mjs и формата dry-run.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-31",
+      "evidence": [
+        "orm-pilot/replicaset-contention-benchmark.mjs"
+      ],
+      "id": 4,
+      "next": "Измерить 20 пар полных сборок реального CI на одинаковых коммитах.",
+      "note": "На базе в 10 000 записей медиана hash-hit createCheck снизилась до 8,73 мс (−85,5%), а на MongoDB Replica Set устранены все ошибки HTTP 500 WriteConflict при 1–16 параллельных воркерах на общем Run и Suite (140/140 проверок, p95 = 111,38 мс на 16 воркерах). Остаётся измерить 20 пар полных сборок реального CI.",
+      "verdict": "partial",
+      "version": 18
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Добавить ограниченный повтор транзакций VisualStore.write при TransientTransactionError, WriteConflict (112) и гонке E11000 с выполнением rollback-очистки попытки"
+            },
+            {
+              "done": false,
+              "text": "Вынести проверку isNeedFiles (HTTP 206) из транзакции записи и сохранить проброс кодов ошибок MongoDB до внешнего обработчика createCheck"
+            },
+            {
+              "done": false,
+              "text": "Прогнать orm-pilot/replicaset-contention-benchmark.mjs (1, 4, 8, 16 воркеров) и полный регрессионный набор orm-pilot на Node.js 22 и 24"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Добавить ограниченный повтор транзакций VisualStore.write при TransientTransactionError, WriteConflict (112) и гонке E11000 с выполнением rollback-очистки попытки"
+            },
+            {
+              "done": true,
+              "text": "Вынести проверку isNeedFiles (HTTP 206) из транзакции записи и сохранить проброс кодов ошибок MongoDB до внешнего обработчика createCheck"
+            },
+            {
+              "done": true,
+              "text": "Прогнать orm-pilot/replicaset-contention-benchmark.mjs (1, 4, 8, 16 воркеров) и полный регрессионный набор orm-pilot на Node.js 22 и 24"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/visual.ts",
+        "packages/syngrisi/src/server/controllers/client.controller.ts",
+        "packages/syngrisi/src/server/services/client.service.ts",
+        "packages/syngrisi/src/server/services/test-run.service.ts",
+        "packages/syngrisi/src/server/lib/__tests__/replicaset-concurrency.test.ts"
+      ],
+      "id": 32,
+      "next": "Зафиксировать приёмку цели №32.",
+      "note": "Добавлен повтор транзиентных транзакций с откатом попытки, вынесены HTTP 206 isNeedFiles и afterCommit-обновление Suite/Run.updatedDate; матрица 1–16 воркеров и регрессия на Node 22.19.0 и 24.19.0 зелёные.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "orm-pilot/replicaset-contention-benchmark.mjs",
+        "docs-src/adoption-2027/architecture.md"
+      ],
+      "id": 32,
+      "next": "Поддерживать короткое окно транзакции при изменениях createCheck.",
+      "note": "На MongoMemoryReplSet во всех сериях с общим Run/Suite (1, 4, 8 и 16 воркеров), 16 параллельных createCheck с diff и 8 параллельных createCheck в одной сессии выполнено 140 из 140 проверок, HTTP 500 сократились с 32 до 0, сиротских PNG после откатов — 0.",
+      "verdict": "keep",
+      "version": 3
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Защитить STAGE #2 в handleOrphanFilesTask реестром активных staging-файлов, окном возраста minAgeMs и финальной перепроверкой vrssnapshots перед unlink с сохранением dry-run"
+            },
+            {
+              "done": false,
+              "text": "Добавить функцию status() и команду CLI syngrisi status в Quick Start с подсчётом размера эталонов для Git, сиротских локальных PNG и порога перехода на сервер"
+            },
+            {
+              "done": false,
+              "text": "Проверить гонку загрузки против GC и команду syngrisi status модульными тестами и сборкой архива 0.1.2 на Node.js 22 и 24"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Защитить STAGE #2 в handleOrphanFilesTask реестром активных staging-файлов, окном возраста minAgeMs и финальной перепроверкой vrssnapshots перед unlink с сохранением dry-run"
+            },
+            {
+              "done": true,
+              "text": "Добавить функцию status() и команду CLI syngrisi status в Quick Start с подсчётом размера эталонов для Git, сиротских локальных PNG и порога перехода на сервер"
+            },
+            {
+              "done": true,
+              "text": "Проверить гонку загрузки против GC и команду syngrisi status модульными тестами и сборкой архива 0.1.2 на Node.js 22 и 24"
+            }
+          ]
+        ],
+        "stage": [
+          "research",
+          "verification"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "packages/syngrisi/src/server/services/snapshot-file.service.ts",
+        "packages/syngrisi/src/tasks/core/handle-orphan-files.task.ts",
+        "packages/syngrisi/src/tasks/core/__tests__/handle-orphan-files.race.test.ts",
+        "quick-start/local.cjs",
+        "quick-start/cli.cjs",
+        "quick-start/README.md"
+      ],
+      "id": 33,
+      "next": "Зафиксировать приёмку цели №33.",
+      "note": "STAGE #2 очистки сиротских PNG защищён activeStagingSnapshotFiles, окном minAgeMs и перепроверкой vrssnapshots перед unlink; в Quick Start 0.1.2 добавлена команда syngrisi status; проверки прошли на Node 22.19.0 и 24.19.0.",
+      "verdict": "pending",
+      "version": 3
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "packages/syngrisi/src/tasks/core/__tests__/handle-orphan-files.race.test.ts",
+        "docs-src/adoption-2027/user-pains.md"
+      ],
+      "id": 33,
+      "next": "Использовать syngrisi status перед фиксацией эталонов в Git.",
+      "note": "Тесты гонок подтвердили 0 удалённых активных/свежих/поздно закоммиченных PNG при сохранении отчёта dry-run и границы хранилищ; команда syngrisi status в упакованном архиве 0.1.2 показывает stageFiles, totalGitBytes, unreferencedPngFiles и recommendServer.",
+      "verdict": "keep",
+      "version": 4
     }
   ],
   "lang": "ru",
@@ -8460,9 +8897,29 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "target": 95,
       "unit": "defects",
       "value": 100
+    },
+    {
+      "date": "2026-12-31",
+      "direction": "down",
+      "id": 32,
+      "name": "replicaset_shared_run_http500",
+      "scope": "1-to-16-workers-140-checks",
+      "target": 0,
+      "unit": "errors",
+      "value": 0
+    },
+    {
+      "date": "2026-12-31",
+      "direction": "down",
+      "id": 33,
+      "name": "inflight_uploads_deleted_by_gc",
+      "scope": "staging-recent-and-late-commit",
+      "target": 0,
+      "unit": "files",
+      "value": 0
     }
   ],
-  "revision": 204,
+  "revision": 212,
   "schema": 1,
   "timeline": [
     {
@@ -8616,10 +9073,10 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "total": 27
     },
     {
-      "accepted": 21,
+      "accepted": 23,
       "date": "2026-12-31",
       "session": 26,
-      "total": 31
+      "total": 33
     }
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"
