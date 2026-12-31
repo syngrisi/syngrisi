@@ -20,13 +20,13 @@ Syngrisi uses a fairly direct request/response architecture:
 3. The Express backend routes the request.
 4. A controller parses request parameters and applies request-level rules.
 5. A domain service performs business logic.
-6. Mongoose models and plugins query MongoDB.
+6. The MikroORM storage layer (`VisualStore` / `requireVisual()` in `src/server/lib/visual.ts`, supporting `mikro-mongo` and `mikro-sqlite`) queries the database using `ModelDescriptor` definitions and pagination helpers (`paginate.plugin.ts`).
 7. The backend returns paginated JSON data.
 8. React Query caches the result and updates the UI.
 
 The main pattern is:
 
-`Component -> shared service -> http wrapper -> Express route -> controller -> service -> Mongoose model/plugin -> MongoDB`
+`Component -> shared service -> http wrapper -> Express route -> controller -> service -> VisualStore (MikroORM) / ModelDescriptor & paginate helper -> MongoDB / SQLite`
 
 ## Main Runtime Entry Points
 
@@ -69,7 +69,7 @@ The backend is intentionally simple and follows a conventional structure:
 - `routes/`: HTTP route declarations
 - `controllers/`: request parsing and response formatting
 - `services/`: business logic
-- `models/`: MongoDB schemas and Mongoose plugins
+- `models/`: `ModelDescriptor` definitions (`src/server/models/`) and pagination helpers (`paginate.plugin.ts`), backed by `VisualStore` (`requireVisual()` in `src/server/lib/visual.ts`, supporting `mikro-mongo` and `mikro-sqlite`)
 
 For example, checks flow through:
 

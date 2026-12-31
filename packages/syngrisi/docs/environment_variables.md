@@ -28,7 +28,7 @@
 
 7. `SYNGRISI_PAGINATION_SIZE`
    - Description: Number of tests items on that return `/checks?page={page_num}` API
-   - Default Value: `50`
+   - Default Value: `20`
 
 8. `SYNGRISI_DISABLE_DEV_CORS`
    - Description: Disable CORS for vite dev server, only for dev and test purposes
@@ -44,7 +44,7 @@
 
 11. `SYNGRISI_RATE_LIMIT_MAX`
     - Description: Maximum number of requests per window
-    - Default Value: `100`
+    - Default Value: `50000`
 
 12. `SYNGRISI_AUTH_RATE_LIMIT_WINDOW_MS`
     - Description: Window size for authentication rate limiting in milliseconds
@@ -52,7 +52,7 @@
 
 13. `SYNGRISI_AUTH_RATE_LIMIT_MAX`
     - Description: Maximum number of authentication requests per window
-    - Default Value: `5`
+    - Default Value: `200`
 
 14. `SYNGRISI_RCA`
     - Description: Enables Root Cause Analysis (RCA) feature. When enabled, the server accepts DOM snapshots and the UI displays the RCA panel.
@@ -74,6 +74,52 @@
 18. `SYNGRISI_GITHUB_API_URL`
     - Description: Override for the GitHub API base URL (e.g. for GitHub Enterprise, or to point at a stub in tests).
     - Default Value: `https://api.github.com`
+
+### Storage, Comparison & Webhook Controls
+
+19. `SYNGRISI_LOCAL_DIR`
+    - Description: Directory for single-user zero-DB local SQLite mode (`visual.sqlite`, `settings.sqlite`, and images stored together; binds to IPv4 loopback). Rejects explicit MongoDB and storage driver overrides.
+    - Default Value: `-` (disabled)
+
+20. `SYNGRISI_VISUAL_DRIVER`
+    - Description: Storage driver for visual data (`mikro-mongo` or `mikro-sqlite`).
+    - Default Value: `mikro-mongo`
+
+21. `SYNGRISI_VISUAL_SQLITE_FILE`
+    - Description: Absolute path to the SQLite file when `SYNGRISI_VISUAL_DRIVER=mikro-sqlite` (without `SYNGRISI_LOCAL_DIR`).
+    - Default Value: `-`
+
+22. `SYNGRISI_SETTINGS_DRIVER`
+    - Description: Storage driver for settings data (`mikro-mongo` or `mikro-sqlite`).
+    - Default Value: `mikro-mongo`
+
+23. `SYNGRISI_SETTINGS_SQLITE_FILE`
+    - Description: Absolute path to the SQLite file when `SYNGRISI_SETTINGS_DRIVER=mikro-sqlite` (without `SYNGRISI_LOCAL_DIR`).
+    - Default Value: `-`
+
+24. `SYNGRISI_DIFF_CONCURRENCY`
+    - Description: Maximum number of concurrent image diff worker executions.
+    - Default Value: `min(8, max(2, os.availableParallelism()))`
+
+25. `SYNGRISI_DIFF_TIMEOUT_MS`
+    - Description: Timeout in milliseconds for a single image diff operation (minimum `1000`).
+    - Default Value: `60000`
+
+26. `SYNGRISI_TX_MAX_RETRIES`
+    - Description: Maximum retry attempts for transient write transaction conflicts in `VisualStore`.
+    - Default Value: `20`
+
+27. `SYNGRISI_ORPHAN_MIN_AGE_MS`
+    - Description: Minimum age in milliseconds before an unreferenced image file is eligible for orphan-file cleanup.
+    - Default Value: `60000`
+
+28. `SYNGRISI_WEBHOOK_SSRF_PROTECTION`
+    - Description: Enforce HTTPS-only webhook targets and block private, loopback, and link-local IP ranges. Keep `false` on trusted self-hosted networks where webhooks target localhost or internal HTTP services.
+    - Default Value: `false`
+
+29. `SYNGRISI_WEBHOOK_ALLOWED_HOSTS`
+    - Description: Comma-separated hostname allowlist permitted to use plain HTTP and bypass private/loopback/link-local IP checks when `SYNGRISI_WEBHOOK_SSRF_PROTECTION=true`.
+    - Default Value: `-`
 
 ### Docker Mode
 

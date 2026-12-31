@@ -63,10 +63,10 @@ There are two main modes:
 
 ```bash
 # Silent Mode (Default) - Visuals only, no voice, no pauses
-npm run test:demo
+yarn test:demo
 
 # Full Demo Mode - Voice + Pauses + Visuals
-export ENABLE_DEMO_MODE=true && npm run test:demo
+export ENABLE_DEMO_MODE=true && yarn test:demo
 
 # Run specific demo test (Silent)
 npx bddgen && npx playwright test --project=demo --grep "Demo name" --workers=1

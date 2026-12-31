@@ -20,6 +20,9 @@ yarn build:server
 # Start server (auto-watches in development)
 yarn start
 
+# Start server in zero-Mongo local SQLite mode
+yarn start:local
+
 # Development mode (builds UI, watches server, auth disabled)
 yarn dev
 
@@ -50,17 +53,20 @@ cd e2e && npx bddgen && npx playwright test "features/path/to/file.feature" --gr
 # Verify test stability after fixing
 cd e2e && npx bddgen && npx playwright test "features/path/to/file.feature" --grep "Test name" --workers=3 --repeat-each=4
 
+# Server unit/integration tests
+yarn test:server
+
 # Migration tests
 yarn test:migrations
 ```
 
 ## Architecture
 
-### Backend (Express + MongoDB)
-- **Entry point**: `src/server/server.ts` → connects to MongoDB, runs migrations, starts Express app
+### Backend (Express + MikroORM)
+- **Entry point**: `src/server/server.ts` → initializes storage (`VisualStore` in `src/server/lib/visual.ts` and `openSettings` in `src/server/lib/AppSettings/`) supporting `mikro-mongo` (default) and `mikro-sqlite` (plus single-user `SYNGRISI_LOCAL_DIR`), runs migrations, starts Express app
 - **App setup**: `src/server/app.ts` → middleware, routes, Passport auth
 - **Routes**: `src/server/routes/v1/` (API), `src/server/routes/ui/` (UI pages)
-- **Models**: `src/server/models/` — Mongoose schemas for App, Baseline, Check, Run, Snapshot, Suite, Test, User
+- **Models**: `src/server/models/` — `ModelDescriptor` definitions (`defineModelDescriptor`) for App, Baseline, Check, Run, Snapshot, Suite, Test, User (Mongoose is completely removed)
 - **Services**: `src/server/services/` — business logic layer
 - **Controllers**: `src/server/controllers/` — request handlers
 - **Schemas**: `src/server/schemas/` — Zod validation schemas
@@ -77,7 +83,6 @@ yarn test:migrations
   - `hooks/` — shared React hooks
   - `components/` — reusable UI components
 - **Output**: `mvc/views/react/`
-- **UI package.json**: `src/ui-app/package.json` (separate deps)
 
 ### Path Aliases (tsconfig.json)
 ```
@@ -95,6 +100,9 @@ yarn test:migrations
 
 ### Key Environment Variables
 - `SYNGRISI_DB_URI` — MongoDB connection string (default: `mongodb://127.0.0.1:27017/SyngrisiDb`)
+- `SYNGRISI_LOCAL_DIR` — Zero-Mongo single-user local SQLite/data directory (default: empty)
+- `SYNGRISI_VISUAL_DRIVER` — Visual store MikroORM driver: `mikro-mongo` (default) or `mikro-sqlite`
+- `SYNGRISI_SETTINGS_DRIVER` — Settings store MikroORM driver: `mikro-mongo` (default) or `mikro-sqlite`
 - `SYNGRISI_APP_PORT` — Server port (default: 3000)
 - `SYNGRISI_AUTH` — Enable authentication (default: true)
 - `SYNGRISI_IMAGES_PATH` — Screenshot storage path (default: `./.snapshots-images/`)

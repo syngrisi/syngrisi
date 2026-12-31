@@ -41,8 +41,8 @@ Feature: Short, clear feature name
 ## Generate and run
 ```bash
 cd packages/syngrisi/e2e
-npm run bddgen                                  # regenerate step catalog
-npm run test:smoke                              # quick pass
+yarn bddgen                                     # regenerate step catalog
+yarn test:smoke                                 # quick pass
 npx playwright test "features/AP/..._generated.feature" --grep "Scenario name" --workers=1
 ```
 Headed debug: `npx playwright test ... --headed --workers=1`.

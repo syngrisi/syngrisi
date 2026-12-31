@@ -54,7 +54,8 @@ provides an open-source, self-hosted workflow to compare and review those change
 - 🎯 **Tolerance threshold** — let checks pass within a configurable mismatch budget (per-baseline or per-check).
 - 🙈 **Ignore regions & vertical-shift handling** — mask dynamic areas and absorb scroll offsets.
 - 🌐 **Cross-browser, OS & viewport** — capture and group results by browser, platform, viewport and git branch.
-- ✅ **Review workflow** — accept/reject baselines, mark checks as bugs, batch-accept, and share single checks via link.
+- ✅ **Review workflow** — accept/reject baselines (with `expectedBaselineId` -> `409 Conflict` concurrent-accept protection), mark checks as bugs, batch-accept, and share single checks via link.
+- 🩺 **Capture diagnostics & hints** — surfaces actionable hints on failed checks (vertical shift stabilization, dimension/viewport/OS/browser changes, fallback-branch baseline comparison, and missing font/DOM metadata).
 - 🧭 **Powerful filtering & grouping** — group by run, suite, browser, platform or status; build nested `AND`/`OR` filters.
 - 🧠 **AI Triage** _(beta, optional)_ — a configured vision model can suggest a verdict for a failed check. Review suggestions before accepting a change. Providers include self-hosted local models through Ollama.
 - 🎯 **AI Match** _(beta)_ — from one failed check, instantly find **similar visual changes** on other resolutions and browsers, ranked by a similarity score — review the whole cluster of "one bug, many viewports" in a single pass. 100% local, no model required.
@@ -305,13 +306,16 @@ packages/
 <details>
 <summary><b>Local development</b></summary>
 
-**Requirements:** Node.js ≥ 22.19, Yarn ≥ 1.22 (npm is blocked in this repo), MongoDB 8.0+.
+**Requirements:** Node.js ≥ 22.19, Yarn ≥ 1.22 (npm is blocked in this repo), MongoDB 8.0+ (or zero-DB local SQLite mode via `yarn --cwd packages/syngrisi start:local`).
 
 ```bash
-yarn install:all   # install server + UI dependencies
-yarn build         # build all packages
-yarn start         # start the main application
-yarn test          # run the E2E suite (from packages/syngrisi)
+yarn install            # install all monorepo workspace dependencies
+yarn build              # build all packages
+yarn start              # start the main application (MongoDB)
+yarn --cwd packages/syngrisi start:local  # zero-DB single-user local SQLite mode
+yarn verify             # build + unit + server tests
+yarn test:visual-smoke  # fast visual comparison smoke check
+yarn test               # run the E2E suite (from packages/syngrisi)
 ```
 
 See the [Development Guide](packages/syngrisi/docs/DEVELOPMENT.md) for the full workflow.

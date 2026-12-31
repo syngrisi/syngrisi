@@ -10,7 +10,7 @@ The test suite has two projects:
 
 ## Quick commands
 - Prep: `cd packages/syngrisi/e2e`
-- Regenerate steps: `npm run bddgen` (or `npx bddgen`)
+- Regenerate steps: `yarn bddgen` (or `npx bddgen`)
 - Single feature/scenario (headless, 1 worker):
   ```bash
   npx bddgen && npx playwright test --project=chromium "features/<PATH>.feature" --grep "<Scenario name>" --workers=1
@@ -21,7 +21,7 @@ The test suite has two projects:
   ```
 - Smoke suite:
   ```bash
-  npm run test:smoke
+  yarn test:smoke
   ```
 - Headed debug:
   ```bash
@@ -29,7 +29,7 @@ The test suite has two projects:
   ```
 - Demo tests (headed mode):
   ```bash
-  npm run test:demo
+  yarn test:demo
   # Or specific demo:
   npx bddgen && npx playwright test --project=demo --grep "<Demo name>" --workers=1
   ```
@@ -39,4 +39,4 @@ The test suite has two projects:
 - Use semantic selectors; if missing, fix UI (see `update-app-layout.md`).
 - Keep logs/screenshots under `packages/syngrisi/e2e/test-results` or `reports/`.
 - If steps change, restart MCP sessions to refresh catalogs.
-- Demo tests are excluded from `chromium` project and must be run via `--project=demo` or `npm run test:demo`.
+- Demo tests are excluded from `chromium` project and must be run via `--project=demo` or `yarn test:demo`.

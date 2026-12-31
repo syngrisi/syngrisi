@@ -47,7 +47,7 @@ If a user asks to run "syngrisi tests" or "e2e tests", treat that as running `ya
 ### Run specific test (Fastest Dev Loop)
 ```bash
 # Pattern: npx bddgen && yarn playwright test "path/to/feature" --grep "Scenario Name"
-npx bddgen && yarn playwright test "features/CP/check_details/regions.feature" --grep "Check Region"
+npx bddgen && yarn playwright test "features/CP/check_details/regions.feature" --grep "Regions - add, save, check"
 ```
 
 ### Run in Headed Mode (Debug)
@@ -75,6 +75,15 @@ See [packages/syngrisi/e2e/CLAUDE.md](packages/syngrisi/e2e/CLAUDE.md) for detai
 -   [Quick Test Generation](packages/syngrisi/docs/agent/guides/test-generate-quick.md)
 -   [All Guides Index](packages/syngrisi/docs/agent/INDEX.md)
 
+## Verification Gates & Storage Drivers
+
+-   `yarn verify` — runs `build` + `test:unit` + `test:server` (`tsx --test 'src/server/**/*.test.ts'`).
+-   `yarn verify:quality` — runs `typecheck` + `lint`.
+-   `yarn goals:check` (`scripts/goals-check.cjs`) — validates `goals/state.json` and `GOALS.html` (including the 4-link verification contract `Requirement -> Expectation -> Invariant -> Log proof` via `project-goals` CLI when installed) and all repo-relative evidence paths. Run `backlog check` alongside when updating `backlog/state.json`, `BACKLOG.md`, or `PRIORITIES.md`.
+-   `yarn test:visual-smoke` (`scripts/ci-visual-smoke.cjs`) — mandatory CI gate running `new/accept -> passed -> failed -> passed` on both zero-DB `SYNGRISI_LOCAL_DIR` SQLite across restart and `mikro-mongo`.
+-   `yarn test:mcp-e2e` (`scripts/mcp-e2e-verify.cjs`) — tests all 6 `@syngrisi/mcp` stdio tools on `mikro-mongo` with API-key auth and `local-sqlite`.
+-   MikroORM storage configuration: `SYNGRISI_VISUAL_DRIVER` and `SYNGRISI_SETTINGS_DRIVER` (`mikro-mongo` default | `mikro-sqlite`), plus zero-Mongo single-user mode `SYNGRISI_LOCAL_DIR` (`yarn --cwd packages/syngrisi start:local`).
+
 ## Demo Environment
 
 After changes that affect the **UI** or **business logic**, offer the user to spin up
@@ -86,6 +95,7 @@ the seeded demo environment so they can review the change live against realistic
 -   Offer it as a suggestion, don't run it unprompted; e.g. "Хочешь, подниму
     засидированный демо-инстанс, чтобы посмотреть изменения?" Then run it only if they agree.
 -   Skip the offer for pure docs/CI/config/test-only changes that have no runtime surface.
+-   If port `3000` is already in use, run `PORT=3010 seed-data/run-demo.sh`; pass `SKIP_BUILD=1` to reuse an existing build, and stop with `seed-data/run-demo.sh stop` (requires MongoDB on `127.0.0.1:27017`).
 
 ## Definition of Done (DoD) Checklist
 

@@ -27,7 +27,7 @@ _If robust selector missing:_ **Modify source code** (`packages/syngrisi/src/ui-
 
 -   **Directories**: `features/` (Gherkin), `steps/` (Step Defs), `support/` (Fixtures/Utils).
 -   **Test Categories**:
-    -   `@chromium` (Default): Runs in parallel (10 workers).
+    -   `@chromium` (Default): Runs in parallel (6 workers in `yarn test:parallel`; 4 workers default `PLAYWRIGHT_WORKERS` / root `yarn test:e2e`).
     -   `@flaky`: Unstable tests (run separately with retries).
     -   `@saml` / `@sso-*`: SSO tests (run with 1 worker).
     -   `@smoke`: Critical path validation.

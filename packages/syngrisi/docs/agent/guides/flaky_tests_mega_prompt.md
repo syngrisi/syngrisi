@@ -8,7 +8,7 @@
 Контекст проекта:
 - Тесты лежат в packages/syngrisi/e2e, шаги перегенерируются командой `npx bddgen`.
 - Запуск одиночного сценария: `npx bddgen && npx playwright test --project=chromium "features/<path>.feature" --grep "<Scenario>" --workers=1`.
-- Локально гоняем полный набор через `npm run test:e2e`, в CI используется `npm run test:e2e:ci` (пропускает @skip-ci, demo, @flaky, @sso*).
+- Локально гоняем полный набор через `yarn test:e2e` (из корня) или `yarn test` (из `packages/syngrisi/e2e`), в CI используется `yarn test:e2e:ci` (пропускает @skip-ci, demo, @flaky, @sso*).
 - Артефакты: текстовые логи `e2e/test_results.log` и `e2e/test_debug.log`; HTML/трейсы/скриншоты под `reports/` (см. диагностический блок ниже).
 - Доп. гайды: `manage-flaky-tests.md` (изоляция флаков), `special-tags.md` (таймауты/ретраи/serial), `testing_strategy.md` (workflow от реда к зелёному), `selector_best_practices.md` (как выбирать локаторы).
 

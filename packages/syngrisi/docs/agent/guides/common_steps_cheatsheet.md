@@ -24,11 +24,11 @@ Most frequent steps in `packages/syngrisi/e2e/features`. Use these as defaults b
 
 - **Assertions**
   - `Then the element "<locator>" does appear exactly "<N>" times` — count table/list items (`features/CP/header/filter_by_project.feature`).
-  - `Then the element with locator "<locator>" should be visible` — visibility check (`features/tmp/doc_steps_validation.feature`).
+  - `Then the element with locator "<locator>" should be visible` — visibility check (`features/AI_TRIAGE/admin_ai.feature`).
   - `Then the css attribute "<attr>" from element "<locator>" is "<value>"` — style/state check (`features/CHECKS_HANDLING/standard_flow_ui.feature`).
 
 - **Forms**
   - `When I fill "<value>" into element with label "<Label>"` — labeled inputs (e.g., `features/AP/users/create.feature`).
-  - `When I fill "<value>" into element with placeholder "<Placeholder>"` — placeholder-based inputs (`features/tmp/doc_steps_validation.feature`).
+  - `When I fill "<value>" into element with placeholder "<Placeholder>"` — placeholder-based inputs (`features/DEMO/baselines_spotlight_demo.feature`).
 
-Tip: Before adding new steps, search for existing patterns in `features/**` to stay aligned with the suite conventions. Use semantic locators where possible; rely on `element with locator` only when label/role is unavailable.***
+Tip: Before adding new steps, search for existing patterns in `features/**` to stay aligned with the suite conventions. Use semantic locators where possible; rely on `element with locator` only when label/role is unavailable.

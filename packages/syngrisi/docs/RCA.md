@@ -46,14 +46,25 @@ Collected styles: `display`, `visibility`, `opacity`, `position`, `width`, `heig
 #### Playwright SDK
 
 ```typescript
-import { SyngrisiDriver } from '@syngrisi/playwright-sdk';
+import { PlaywrightDriver } from '@syngrisi/playwright-sdk';
 
-const syngrisi = new SyngrisiDriver(page, {
-  // ... other options
+const driver = new PlaywrightDriver({
+  page,
+  url: process.env.SYNGRISI_URL ?? 'http://localhost:3000/',
+  apiKey: process.env.SYNGRISI_API_KEY,
 });
 
-// Enable DOM collection for a check
-await syngrisi.check('My Check', { collectDom: true });
+await driver.startTestSession({ params: { app: 'My App', test: 'My Test', branch: 'main' } });
+try {
+  // Enable DOM collection for a check
+  await driver.check({
+    checkName: 'My Check',
+    imageBuffer: await page.screenshot(),
+    collectDom: true,
+  });
+} finally {
+  await driver.stopTestSession();
+}
 ```
 
 #### WDIO SDK
@@ -137,7 +148,7 @@ The wireframe overlay draws dashed rectangles around changed DOM elements:
 packages/syngrisi/
 ├── src/
 │   ├── server/
-│   │   ├── models/DomSnapshot.model.ts      # MongoDB model
+│   │   ├── models/DomSnapshot.model.ts      # Visual model descriptor (MikroORM)
 │   │   ├── services/dom-snapshot.service.ts  # CRUD operations
 │   │   └── routes/v1/
 │   │       ├── checks.route.ts              # GET /checks/:id/dom

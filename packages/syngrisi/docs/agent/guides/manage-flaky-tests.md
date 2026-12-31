@@ -6,7 +6,7 @@ Keep flaky scenarios isolated so the main suite stays fast and stable.
 Add `@flaky` to any unstable scenario.
 
 ## Execution
-- Main run: skip `@flaky`, high parallelism (12 workers).
+- Main run: skip `@flaky`, high parallelism (6 workers in `yarn test:parallel`, 4 workers default `PLAYWRIGHT_WORKERS` / root `yarn test:e2e`).
 - Flaky run: only `@flaky`, low parallelism (3 workers) to curb flakiness.
 
 ## Reporting

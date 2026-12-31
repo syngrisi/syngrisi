@@ -1,5 +1,7 @@
 # Общая ORM для MongoDB и SQLite
 
+> **Статус на 31 декабря 2026:** это проектное сравнение от 30 декабря предшествовало полной реализации. С тех пор в `packages/syngrisi` завершён полный переход на MikroORM (`mongoose` удалён, работают `mikro-mongo`, `mikro-sqlite` и `start:local`, см. [orm-migration.md](orm-migration.md)), а в `@syngrisi/quick-start` `0.1.2` выпущены автономный срез Drizzle SQLite без peer-зависимостей и команда `syngrisi status` (цели №13, №19, №22–№29, №33 приняты).
+
 **Рекомендация.** Для Quick Start развивать действующий прототип на SQLite и Drizzle. Командный сервер продолжает работать на MongoDB и Mongoose. Для унификации выбрана MikroORM 7.2. [План и результаты пилота](orm-migration.md). Сравнение основано на документации и коде Syngrisi на 30 декабря 2026 года. Практические замеры проведены только для MikroORM и действующих решений. [Прототип SQLite](../../quick-start/local.cjs) · [Архитектура хранилища](quick-storage.md)
 
 | # | ORM и требования к Node.js | MongoDB | SQLite и вывод |

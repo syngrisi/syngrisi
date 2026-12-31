@@ -37,13 +37,13 @@ Load detailed patterns and examples as needed:
 
 | Topic | Reference File |
 | --- | --- |
-| React.memo, useMemo, useCallback patterns | `skills/react-performance-optimization/references/memoization.md` |
-| Code splitting with lazy/Suspense, bundle optimization | `skills/react-performance-optimization/references/code-splitting.md` |
-| Virtualization for large lists (react-window) | `skills/react-performance-optimization/references/virtualization.md` |
-| State management strategies, context splitting | `skills/react-performance-optimization/references/state-management.md` |
-| useTransition, useDeferredValue (React 18+) | `skills/react-performance-optimization/references/concurrent-features.md` |
-| React DevTools Profiler, performance monitoring | `skills/react-performance-optimization/references/profiling-debugging.md` |
-| Common pitfalls and anti-patterns | `skills/react-performance-optimization/references/common-pitfalls.md` |
+| React.memo, useMemo, useCallback patterns | `references/memoization.md` |
+| Code splitting with lazy/Suspense, bundle optimization | `references/code-splitting.md` |
+| Virtualization for large lists (react-window) | `references/virtualization.md` |
+| State management strategies, context splitting | `references/state-management.md` |
+| useTransition, useDeferredValue (React 18+) | `references/concurrent-features.md` |
+| React DevTools Profiler, performance monitoring | `references/profiling-debugging.md` |
+| Common pitfalls and anti-patterns | `references/common-pitfalls.md` |
 
 ## Optimization Workflow
 

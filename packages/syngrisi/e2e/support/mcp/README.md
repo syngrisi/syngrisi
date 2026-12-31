@@ -122,7 +122,7 @@ timeout 180s bash -lc 'cd packages/syngrisi/e2e && E2E_HEADLESS=1 playwright tes
 
 For `support/mcp/test-engine*`, the default strategy is integration and e2e coverage, not unit coverage.
 
-- Prefer CLI/session lifecycle specs such as [support/mcp/test/mcp-test-engine-cli.spec.ts](/Users/a1/Project/syngrisi/packages/syngrisi/e2e/support/mcp/test/mcp-test-engine-cli.spec.ts)
+- Prefer CLI/session lifecycle specs such as [support/mcp/test/mcp-test-engine-cli.spec.ts](./test/mcp-test-engine-cli.spec.ts)
 - Prefer transport-level specs for bridge/server behavior
 - Prefer real headed/headless smoke flows when changing session reuse, attach, shutdown, or browser lifecycle
 

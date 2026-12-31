@@ -80,7 +80,7 @@ yarn test:mcp
 - **demo** project: Only `features/DEMO/` folder, runs in headed mode
 
 Test tags:
-- **Regular tests**: Run with 10 workers in parallel (`--project=chromium`)
+- **Regular tests**: Run with 6 workers in `yarn test:parallel` (4 workers default `PLAYWRIGHT_WORKERS` / root `yarn test:e2e`, `--project=chromium`)
 - **SSO tests**: Tagged `@saml`, `@sso-external`, `@sso-logto` - run with 1 worker
 - **Flaky tests**: Tagged `@flaky` - run separately with 3 workers
 - **Demo tests**: Tagged `@demo` - separate project, run with `yarn test:demo` or `--project=demo`

@@ -16,7 +16,7 @@
 
 ## Project & Category Tags
 
-- `@demo` – demo tests, run only via `--project=demo` or `npm run test:demo`. Must be in `features/DEMO/` folder
+- `@demo` – demo tests, run only via `--project=demo` or `yarn test:demo`. Must be in `features/DEMO/` folder
 - `@flaky` – flaky tests, run separately with reduced parallelism
 - `@smoke` – smoke tests subset for quick validation
 - `@saml`, `@sso-external`, `@sso-logto` – SSO tests, run with 1 worker
