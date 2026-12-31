@@ -70,7 +70,8 @@ nav button{display:flex;justify-content:space-between;gap:10px;text-align:left;o
 .links{overflow-wrap:anywhere}
 dialog{color:inherit;background:var(--paper);width:min(630px,100%);max-width:100%;height:100dvh;max-height:100dvh;margin:0 0 0 auto;border:0;padding:0;overflow-wrap:anywhere;box-shadow:-10px 0 40px #19274322}
 dialog::backdrop{background:#1524446b}
-.dialog-head{margin-bottom:12px}
+.dialog-head{margin-bottom:12px;flex-wrap:nowrap}
+#close{flex-shrink:0}
 .dialog-content{padding:clamp(16px,4vw,30px)}
 .dialog-content dd,.entry p{white-space:pre-wrap}
 dl.fields{display:grid;gap:10px;margin-top:16px}
@@ -121,7 +122,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
 #marks .panel{overflow-wrap:anywhere}
 #marks select{font-size:14px;padding:3px 7px}
 #marks h2{font-size:17px}
-#marks .legend{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--dim);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--dim);font-size:13px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{height:10px;width:10px;display:inline-block;border-radius:50%;background:var(--tone)}
 #mark-controls{margin:9px 0 12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
@@ -149,7 +150,26 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
 #group-tabs button{flex:none;border-color:transparent;display:flex;align-items:center;gap:9px;font-weight:650}
 #group-tabs button[aria-pressed=true]{background:#eeefff}
 #group-tabs small{font-weight:500}
+#contract-flow{margin-bottom:14px}
+#contract-funnel{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.contract-head{justify-content:space-between;margin-bottom:10px}
+.contract-svg{display:block;width:100%;height:auto;max-height:190px;overflow:visible}
+.contract-node{cursor:pointer}
+.contract-node:hover rect.box-bg{stroke:var(--accent);stroke-width:2}
+.contract-matrix{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--edge)}
+.c-cap{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid var(--edge);border-radius:7px;background:#fafbfe;text-decoration:none;font-size:11px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+.c-cap:hover{border-color:var(--accent);background:var(--active)}
+.c-dots{display:inline-flex;gap:2px}
+.c-dots i{width:8px;height:12px;border-radius:2px;display:inline-block}
+.chain-mini{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;align-items:center;font-size:11px;color:var(--dim)}
+.chain-step{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:5px;font-weight:650;background:#eef2f8;color:#354760}
+.chain-step.pass{background:var(--green-bg);color:var(--green)}
+.chain-step.fail{background:var(--warn-bg);color:var(--warn)}
+.detail-chain-svg{display:block;width:100%;height:auto;margin:10px 0 8px}
+.proof-card{padding:10px 12px;border:1px solid var(--edge);border-radius:10px;background:#f8fafd;margin-top:6px;font-size:13px}
+.proof-card code{display:block;margin-top:5px;padding:6px 8px;background:var(--paper);border:1px solid var(--edge);border-radius:6px;font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap}
 @media(max-width:900px){#marks{grid-template-columns:1fr}}
+@media(max-width:680px){.contract-svg{min-width:680px}}
 @media(max-width:550px){#mark-bars button{min-width:38px}#marks .between{gap:6px}}
 </style>
 </head>
@@ -178,6 +198,17 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
     <div id="stage-key" class="legend"></div>
     <small id="stage-hint" aria-live="polite"></small>
   </div>
+</section>
+<section class="panel" id="contract-flow">
+  <div class="row contract-head">
+    <div>
+      <h2 id="contract-title"></h2>
+      <p class="muted" id="contract-sub"></p>
+    </div>
+    <div class="legend" id="contract-legend"></div>
+  </div>
+  <div id="contract-funnel"></div>
+  <div class="contract-matrix" id="contract-matrix"></div>
 </section>
 <nav id="group-tabs" class="panel"></nav>
 <section class="overview">
@@ -250,6 +281,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Исправить сборку URL и проверить регрессию на SDK"
         }
       ],
+      "contract_view": {
+        "expectation": "4 из 5 новых участников за 15 минут получают красный CI на дефекте и зелёный после исправления",
+        "expectation_status": "pending",
+        "explicit": false,
+        "invariant": "В примере SDK статус не проверяется",
+        "invariant_status": "pending",
+        "log_proof": "docs-src/adoption-2027/pilot.md",
+        "proof_excerpt": "",
+        "proof_status": "pending",
+        "requirement": "Первый обнаруженный дефект за 15 минут",
+        "requirement_status": "pass"
+      },
       "criterion": "4 из 5 новых участников за 15 минут получают красный CI на дефекте и зелёный после исправления",
       "evidence": [
         "docs-src/adoption-2027/pilot.md",
@@ -304,6 +347,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить автоматическую диагностику параметров снимка, загрузки картинок и шрифтов без подавления дефекта"
         }
       ],
+      "contract_view": {
+        "expectation": "Обнаружено ≥95 из 100 внесённых дефектов, ложных тревог \u003c2% на 500 повторах",
+        "expectation_status": "pending",
+        "explicit": false,
+        "invariant": "Нет воспроизводимой оценки на клиентском приложении",
+        "invariant_status": "pending",
+        "log_proof": "docs-src/adoption-2027/pilot.md",
+        "proof_excerpt": "",
+        "proof_status": "pending",
+        "requirement": "Отличать дефекты от шума",
+        "requirement_status": "pass"
+      },
       "criterion": "Обнаружено ≥95 из 100 внесённых дефектов, ложных тревог \u003c2% на 500 повторах",
       "evidence": [
         "docs-src/adoption-2027/pilot.md",
@@ -349,6 +404,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Убрать публикацию порта БД и отработать восстановление в изоляции"
         }
       ],
+      "contract_view": {
+        "expectation": "После восстановления доступны все 100 эталонов и их история, порт БД закрыт извне",
+        "expectation_status": "pending",
+        "explicit": false,
+        "invariant": "База и снимки хранятся отдельно, Compose публикует порт базы",
+        "invariant_status": "pending",
+        "log_proof": "docs-src/adoption-2027/README.md",
+        "proof_excerpt": "",
+        "proof_status": "pending",
+        "requirement": "Восстановить рабочий стенд",
+        "requirement_status": "pass"
+      },
       "criterion": "После восстановления доступны все 100 эталонов и их история, порт БД закрыт извне",
       "evidence": [
         "docs-src/adoption-2027/README.md",
@@ -393,6 +460,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Убрать задержку после готового результата и повторить 20 пар"
         }
       ],
+      "contract_view": {
+        "expectation": "Медиана длительности CI растёт \u003c20% на 20 парных прогонах, потерянных результатов 0",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Накладные расходы на реальной сборке неизвестны",
+        "invariant_status": "pass",
+        "log_proof": "docs-src/adoption-2027/pilot.md",
+        "proof_excerpt": "На 20 чередующихся парах полного локального CI-конвейера (tsc --noEmit + модульные тесты + 4 параллельных воркера Playwright по 2 визуальные проверки в общем Run на MongoDB Replica Set) медиана выросла с 1226,39 до 1401,28 мс (+14,26%, +168,45 мс на 8 проверок), потеряно 0 из 184 проверок, ложных тревог 0 из 160, обнаружено 8 из 8 дефектов.",
+        "proof_status": "pass",
+        "requirement": "Удержать время CI в пределах бюджета",
+        "requirement_status": "pass"
+      },
       "criterion": "Медиана длительности CI растёт \u003c20% на 20 парных прогонах, потерянных результатов 0",
       "evidence": [
         "docs-src/adoption-2027/pilot.md",
@@ -439,6 +518,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Подготовить сценарий интервью и условия пилота"
         }
       ],
+      "contract_view": {
+        "expectation": "Из 10 целевых команд хотя бы 3 начинают пилот и 2 письменно подтверждают готовность платить по предложенной цене",
+        "expectation_status": "pending",
+        "explicit": false,
+        "invariant": "Загрузки пакета не показывают число команд и готовность платить",
+        "invariant_status": "pending",
+        "log_proof": "docs-src/adoption-2027/market.md",
+        "proof_excerpt": "",
+        "proof_status": "pending",
+        "requirement": "Подтвердить спрос на сопровождение",
+        "requirement_status": "pass"
+      },
       "criterion": "Из 10 целевых команд хотя бы 3 начинают пилот и 2 письменно подтверждают готовность платить по предложенной цене",
       "evidence": [
         "docs-src/adoption-2027/market.md",
@@ -488,6 +579,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Сравнить Qwen3-VL 2B и Gemma 3 4B на том же синтетическом наборе"
         }
       ],
+      "contract_view": {
+        "expectation": "На 200 размеченных расхождениях медиана времени разбора падает ≥30%, пропущено 0 критических дефектов",
+        "expectation_status": "fail",
+        "explicit": false,
+        "invariant": "Точность и экономия времени не подтверждены",
+        "invariant_status": "pending",
+        "log_proof": "docs-src/adoption-2027/pilot.md",
+        "proof_excerpt": "",
+        "proof_status": "pending",
+        "requirement": "Сократить ручной разбор без потери дефектов",
+        "requirement_status": "pass"
+      },
       "criterion": "На 200 размеченных расхождениях медиана времени разбора падает ≥30%, пропущено 0 критических дефектов",
       "evidence": [
         "docs-src/adoption-2027/pilot.md",
@@ -529,6 +632,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Подготовить критерии и журнал восьминедельного наблюдения"
         }
       ],
+      "contract_view": {
+        "expectation": "Из 3 пилотов минимум 2 команды запускают проверки еженедельно 8 недель и назначили владельца",
+        "expectation_status": "pending",
+        "explicit": false,
+        "invariant": "Нет измерений повторного использования",
+        "invariant_status": "pending",
+        "log_proof": "docs-src/adoption-2027/fieldwork.md",
+        "proof_excerpt": "",
+        "proof_status": "pending",
+        "requirement": "Удержать внедрение после пилота",
+        "requirement_status": "pass"
+      },
       "criterion": "Из 3 пилотов минимум 2 команды запускают проверки еженедельно 8 недель и назначили владельца",
       "evidence": [
         "docs-src/adoption-2027/fieldwork.md"
@@ -569,6 +684,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить, что вход в демо и путь к установке понятны без подсказок"
         }
       ],
+      "contract_view": {
+        "expectation": "После 10 секунд минимум 4 из 5 новых пользователей объясняют пользу и находят вход в пример без установки.",
+        "expectation_status": "pending",
+        "explicit": false,
+        "invariant": "В README есть видео и описание платформы. Понимание первого экрана не измеряли.",
+        "invariant_status": "pending",
+        "log_proof": "docs-src/adoption-2027/positioning.md",
+        "proof_excerpt": "",
+        "proof_status": "pending",
+        "requirement": "Объяснить пользу Syngrisi за 10 секунд",
+        "requirement_status": "pass"
+      },
       "criterion": "После 10 секунд минимум 4 из 5 новых пользователей объясняют пользу и находят вход в пример без установки.",
       "evidence": [
         "docs-src/adoption-2027/positioning.md",
@@ -615,6 +742,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить переход от результата к подключению своего проекта по цели №1"
         }
       ],
+      "contract_view": {
+        "expectation": "Минимум 4 из 5 участников находят дефект в примере за 30 секунд и на своей паре за 120 секунд с открытия страницы без регистрации, установки и отправки файлов.",
+        "expectation_status": "pending",
+        "explicit": false,
+        "invariant": "Есть видео и локальный стенд. Время до первого самостоятельного сравнения неизвестно.",
+        "invariant_status": "pending",
+        "log_proof": "docs-src/adoption-2027/try.html",
+        "proof_excerpt": "",
+        "proof_status": "pending",
+        "requirement": "Найти дефект на своих снимках за две минуты без установки",
+        "requirement_status": "pass"
+      },
       "criterion": "Минимум 4 из 5 участников находят дефект в примере за 30 секунд и на своей паре за 120 секунд с открытия страницы без регистрации, установки и отправки файлов.",
       "evidence": [
         "docs-src/adoption-2027/try.html",
@@ -663,6 +802,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Сравнить два интерфейса без генеративных моделей на парных наборах"
         }
       ],
+      "contract_view": {
+        "expectation": "У пяти ревьюеров на двух наборах по 12 проверок медиана экономии времени ≥30%, критических пропусков и ошибочных принятий эталона нет.",
+        "expectation_status": "pending",
+        "explicit": false,
+        "invariant": "Есть поиск похожих изменений и ссылки на проверки. Время разбора текущего интерфейса неизвестно.",
+        "invariant_status": "pending",
+        "log_proof": "docs-src/adoption-2027/positioning.md",
+        "proof_excerpt": "",
+        "proof_status": "pending",
+        "requirement": "Разбирать повторяющиеся изменения на 30% быстрее",
+        "requirement_status": "pass"
+      },
       "criterion": "У пяти ревьюеров на двух наборах по 12 проверок медиана экономии времени ≥30%, критических пропусков и ошибочных принятий эталона нет.",
       "evidence": [
         "docs-src/adoption-2027/positioning.md",
@@ -710,6 +861,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить перенос в командный режим с MongoDB без потери эталонов"
         }
       ],
+      "contract_view": {
+        "expectation": "На чистом клоне без Docker и запущенной БД один локальный процесс восстанавливает 10 из 10 утверждённых эталонов, повторяет результаты после перезапуска и переносит их без потерь в MongoDB. В Git нет базы, черновиков и настроек доступа.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Сервер использует MongoDB. Отдельно проверено восстановление одного синтетического эталона из Git в SQLite.",
+        "invariant_status": "pass",
+        "log_proof": "docs-src/adoption-2027/quick-storage.md",
+        "proof_excerpt": "10 из 10 эталонов прошли после клона, перезапуска и переноса через SDK на чистый сервер 3.19.1 с MongoDB. Смена каждого из шести полей даёт new. Восстановление изображения даёт passed.",
+        "proof_status": "pass",
+        "requirement": "Запустить локальную проверку из Git без службы базы данных",
+        "requirement_status": "pass"
+      },
       "criterion": "На чистом клоне без Docker и запущенной БД один локальный процесс восстанавливает 10 из 10 утверждённых эталонов, повторяет результаты после перезапуска и переносит их без потерь в MongoDB. В Git нет базы, черновиков и настроек доступа.",
       "evidence": [
         "docs-src/adoption-2027/quick-storage.md",
@@ -755,6 +918,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить конкуренцию независимых процессов и откат на копии базы"
         }
       ],
+      "contract_view": {
+        "expectation": "Три контракта проходят на SQLite и MongoDB, данные старых моделей читаются в обе стороны, проверены индексы, гонки, откат и затраты.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "14 моделей Mongoose. Общих проверенных контрактов с SQLite для AppSettings, Baseline и Check пока 0 из 3.",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/contract.test.mjs",
+        "proof_excerpt": "Три контракта прошли на SQLite и MongoDB. Все 16 тестов пилота прошли на Node 22 и 24. Проверены индексы, гонки, затраты и восстановление синтетической копии с PNG.",
+        "proof_status": "pass",
+        "requirement": "Сохранить совместимость данных при переходе на MikroORM",
+        "requirement_status": "pass"
+      },
       "criterion": "Три контракта проходят на SQLite и MongoDB, данные старых моделей читаются в обе стороны, проверены индексы, гонки, откат и затраты.",
       "evidence": [
         "orm-pilot/contract.test.mjs",
@@ -810,6 +985,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить через HTTP создание, принятие, смену эталона и перезапуск на трёх драйверах"
         }
       ],
+      "contract_view": {
+        "expectation": "Одна команда запускает локальный интерфейс без mongod. Создание теста, сравнение, Review Queue, принятие и перезапуск проходят на обоих движках. Миграция и откат сохраняют эталоны и API.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Quick Start хранит снимки в Git и историю в SQLite. Сервер, сессии и Review Queue зависят от MongoDB.",
+        "invariant_status": "pass",
+        "log_proof": "packages/syngrisi/src/server/lib/AppSettings/AppSettings.ts",
+        "proof_excerpt": "Команда start:local поднимает полноценный интерфейс и Review Queue на SQLite без mongod; сессии, задачи обслуживания и бэкапы разделены по движкам. На Node 22.19.0 и 24.19.0 пройдены цикл создания/принятия/перезапуска, восстановление после SIGKILL, перенос из Git и 227/227 сценариев Chromium BDD.",
+        "proof_status": "pass",
+        "requirement": "Запустить полноценный Syngrisi на SQLite без MongoDB",
+        "requirement_status": "pass"
+      },
       "criterion": "Одна команда запускает локальный интерфейс без mongod. Создание теста, сравнение, Review Queue, принятие и перезапуск проходят на обоих движках. Миграция и откат сохраняют эталоны и API.",
       "evidence": [
         "packages/syngrisi/src/server/lib/AppSettings/AppSettings.ts",
@@ -859,6 +1046,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить ограничения локального режима и неизменность обычного запуска"
         }
       ],
+      "contract_view": {
+        "expectation": "С чистой папкой без mongod сервер слушает только loopback. Работают создание, сравнение, принятие и перезапуск. Недоступные функции отвечают явно.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Даже сервер с семью таблицами SQLite подключает MongoStore и читает пользователей из MongoDB.",
+        "invariant_status": "pass",
+        "log_proof": "packages/syngrisi/src/server/lib/localMode.ts",
+        "proof_excerpt": "Проверено на реальном HTTP-сервере. Команда start:local открывает очередь на 127.0.0.1. Тест с запрещёнными исходящими соединениями прошёл создание, принятие и перезапуск. Конфликтующие настройки отклонены.",
+        "proof_status": "pass",
+        "requirement": "Запускать локальный сервер без процесса MongoDB",
+        "requirement_status": "pass"
+      },
       "criterion": "С чистой папкой без mongod сервер слушает только loopback. Работают создание, сравнение, принятие и перезапуск. Недоступные функции отвечают явно.",
       "evidence": [
         "packages/syngrisi/src/server/lib/localMode.ts",
@@ -898,6 +1097,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить принятие, повторный запуск и выбор нового эталона"
         }
       ],
+      "contract_view": {
+        "expectation": "Одинаковые проверки попадают в очередь. В headless-браузере открываются PNG и принимается изменение, а после перезапуска сохраняется новый эталон.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Есть HTTP-цикл без проверки очереди и браузерного принятия.",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/queue-smoke.mjs",
+        "proof_excerpt": "Chromium проверил три PNG и пиксели на canvas, очередь очистилась после принятия, следующий тест использовал новый эталон. Проверены фильтры и связи.",
+        "proof_status": "pass",
+        "requirement": "Разбирать реальные различия в Review Queue на обоих движках",
+        "requirement_status": "pass"
+      },
       "criterion": "Одинаковые проверки попадают в очередь. В headless-браузере открываются PNG и принимается изменение, а после перезапуска сохраняется новый эталон.",
       "evidence": [
         "orm-pilot/queue-smoke.mjs",
@@ -937,6 +1148,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить откат файлов при прерванной транзакции"
         }
       ],
+      "contract_view": {
+        "expectation": "Пересчёт и отметки совпадают на обоих движках. После удаления доступны используемые PNG. Ошибка записи не оставляет лишних файлов при откате транзакции.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Удаление и пересчёт используют прямые вызовы Mongoose.",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/cleanup-smoke.mjs",
+        "proof_excerpt": "Проверено, что пересчёт меняет результат, а удаление сохраняет PNG до снятия последней ссылки. Три принудительные ошибки SQLite не оставили частичных изменений.",
+        "proof_status": "pass",
+        "requirement": "Безопасно пересчитывать и удалять визуальные проверки",
+        "requirement_status": "pass"
+      },
       "criterion": "Пересчёт и отметки совпадают на обоих движках. После удаления доступны используемые PNG. Ошибка записи не оставляет лишних файлов при откате транзакции.",
       "evidence": [
         "orm-pilot/cleanup-smoke.mjs",
@@ -976,6 +1199,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Повторить сравнение на Node.js 22 и 24 и зафиксировать результаты"
         }
       ],
+      "contract_view": {
+        "expectation": "Локальный сценарий воспроизводит ключевые проверки в изоляции, завершает процессы, показывает результаты по режимам и документирует пробелы.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Пилот, сервер и отдельный Quick Start проверялись раздельно.",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/regression.mjs",
+        "proof_excerpt": "Все десять групп прошли на каждой версии Node.js. Отдельно 9 из 9 запусков BDD проверили просмотр и принятие. Изолированная проверка типов остаётся красной. Полный BDD не запускался.",
+        "proof_status": "pass",
+        "requirement": "Воспроизводить сквозную проверку миграции одной командой",
+        "requirement_status": "pass"
+      },
       "criterion": "Локальный сценарий воспроизводит ключевые проверки в изоляции, завершает процессы, показывает результаты по режимам и документирует пробелы.",
       "evidence": [
         "orm-pilot/regression.mjs",
@@ -1015,6 +1250,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Сопоставить итоговые замеры с исходными и сохранить команды"
         }
       ],
+      "contract_view": {
+        "expectation": "На 10 и 100 тысячах записей измерены p50 и p95 первой и последней страницы с проверкой состава, сравнение с контролем воспроизводимо.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Нет сопоставимых HTTP-замеров SQLite и MongoDB на 100 тысячах проверок.",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/scale.mjs",
+        "proof_excerpt": "На итоговой сборке p95 первой и последней страницы при 100 тысячах записей составил 23,1 и 23,4 мс на SQLite, 68,05 и 189,35 мс на MongoDB. Один клиент, фоновая нагрузка менялась.",
+        "proof_status": "pass",
+        "requirement": "Измерить скорость очереди при росте истории",
+        "requirement_status": "pass"
+      },
       "criterion": "На 10 и 100 тысячах записей измерены p50 и p95 первой и последней страницы с проверкой состава, сравнение с контролем воспроизводимо.",
       "evidence": [
         "orm-pilot/scale.mjs",
@@ -1069,6 +1316,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Перенести учётные записи, PBKDF2-пароли, SSO, командные коллекции, AI Triage и статус коммита без запросов Mongoose"
         }
       ],
+      "contract_view": {
+        "expectation": "Все поддерживаемые серверные операции проходят без Mongoose, роли и данные сохраняются, зависимость можно убрать из пакета.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Визуальный цикл использует 7 моделей и общую валидацию Mongoose, история и массовые операции зависят от MongoDB.",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/workflows.mjs",
+        "proof_excerpt": "Все серверные операции, пользователи, сессии, командные коллекции, логгер и задачи обслуживания работают через MikroORM без зависимостей mongoose, passport-local-mongoose и winston-mongodb (0 файлов с импортом mongoose). На Node 22.19.0 и 24.19.0 пройдены 12/12 групп регрессии, 18 тестов задач и Chromium BDD (227/227 SQLite и 229/229 MongoDB).",
+        "proof_status": "pass",
+        "requirement": "Завершить переход серверных функций с Mongoose на MikroORM",
+        "requirement_status": "pass"
+      },
       "criterion": "Все поддерживаемые серверные операции проходят без Mongoose, роли и данные сохраняются, зависимость можно убрать из пакета.",
       "evidence": [
         "orm-pilot/workflows.mjs",
@@ -1129,6 +1388,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить восстановление после аварийной остановки с реальными эталонами"
         }
       ],
+      "contract_view": {
+        "expectation": "Копия восстанавливается в новый каталог, повреждения отклоняются, после аварии исходный сервер открывается без потери подтверждённых данных.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Есть ручное копирование остановленного сервера без штатной команды проверки целостности.",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/backup-smoke.mjs",
+        "proof_excerpt": "Восстановлены подтверждённые настройки, проверки, эталон, PNG и DOM. Проверены блокировка и отказ при повреждениях копии.",
+        "proof_status": "pass",
+        "requirement": "Восстановить данные локального сервера после аварии",
+        "requirement_status": "pass"
+      },
       "criterion": "Копия восстанавливается в новый каталог, повреждения отклоняются, после аварии исходный сервер открывается без потери подтверждённых данных.",
       "evidence": [
         "orm-pilot/backup-smoke.mjs"
@@ -1166,6 +1437,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Повторить интеграционные проверки на итоговой сборке"
         }
       ],
+      "contract_view": {
+        "expectation": "Проверены ключевые пользовательские сценарии на обоих движках, известные пробелы перечислены, результат воспроизводим.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Есть три сценария BDD и отдельный Chromium-тест очереди.",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/workflows.mjs",
+        "proof_excerpt": "Два прогона Chromium по 31 сценарию в 15 файлах. Браузерные тесты драйверов используют временную MongoDB для настроек. Локальный режим проверен отдельно. Полный набор BDD остаётся открытым.",
+        "proof_status": "pass",
+        "requirement": "Расширить проверку основных сценариев в браузере на двух БД",
+        "requirement_status": "pass"
+      },
       "criterion": "Проверены ключевые пользовательские сценарии на обоих движках, известные пробелы перечислены, результат воспроизводим.",
       "evidence": [
         "orm-pilot/workflows.mjs",
@@ -1197,6 +1480,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "yarn typecheck и yarn typecheck:ui"
         }
       ],
+      "contract_view": {
+        "expectation": "Сервер и UI проходят typecheck без исключения файлов",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "126 ошибок сервера до изменений",
+        "invariant_status": "pass",
+        "log_proof": "packages/syngrisi/package.json",
+        "proof_excerpt": "0 ошибок TypeScript на сервере и в UI. tsup собрал сервер, ESLint прошёл для 40 изменённых TS-файлов.",
+        "proof_status": "pass",
+        "requirement": "Собрать сервер и интерфейс без ошибок TypeScript",
+        "requirement_status": "pass"
+      },
       "criterion": "Сервер и UI проходят typecheck без исключения файлов",
       "evidence": [
         "packages/syngrisi/package.json",
@@ -1227,6 +1522,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "bddgen и Playwright на изолированных данных"
         }
       ],
+      "contract_view": {
+        "expectation": "Совместимые сценарии проходят в Chromium на SQLite и MongoDB",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "31 сценарий на драйвер",
+        "invariant_status": "pass",
+        "log_proof": "docs-src/adoption-2027/orm-migration.md",
+        "proof_excerpt": "Одна сборка 167751ed6f23. SQLite 222/222 и MongoDB 224/224 без пропусков и повторов. Два дополнительных теста MongoDB проверяют обслуживание.",
+        "proof_status": "pass",
+        "requirement": "Расширить браузерную проверку обоих драйверов",
+        "requirement_status": "pass"
+      },
       "criterion": "Совместимые сценарии проходят в Chromium на SQLite и MongoDB",
       "evidence": [
         "docs-src/adoption-2027/orm-migration.md",
@@ -1257,6 +1564,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Контрактные тесты, регрессия сервера и визуальный цикл"
         }
       ],
+      "contract_view": {
+        "expectation": "Снимки PNG, DOM и наборы проходят независимую проверку и сохраняют совместимый формат на обоих движках",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Проверка и сериализация визуальных записей зависят от модели Mongoose",
+        "invariant_status": "pass",
+        "log_proof": "packages/syngrisi/src/server/lib/visualRecords.ts",
+        "proof_excerpt": "Snapshot, DomSnapshot и Suite записываются независимо. Ответы API ещё гидратируются через Mongoose.",
+        "proof_status": "pass",
+        "requirement": "Проверять и сохранять снимки и наборы без валидации Mongoose",
+        "requirement_status": "pass"
+      },
       "criterion": "Снимки PNG, DOM и наборы проходят независимую проверку и сохраняют совместимый формат на обоих движках",
       "evidence": [
         "packages/syngrisi/src/server/lib/visualRecords.ts",
@@ -1287,6 +1606,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Матрица политик, HTTP и браузерные сценарии администрирования на временной MongoDB"
         }
       ],
+      "contract_view": {
+        "expectation": "Изменения имени и роли читаются после перезапуска, правила доступа совпадают с прежними",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Смешанные обновления профиля и чтение текущего пользователя зависят от запросов Mongoose",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/directory-smoke.mjs",
+        "proof_excerpt": "Все шесть новых проверок админки прошли. На одной сборке 225/225 SQLite и 227/227 MongoDB.",
+        "proof_status": "pass",
+        "requirement": "Обновлять профили и читать роли через подключение MikroORM",
+        "requirement_status": "pass"
+      },
       "criterion": "Изменения имени и роли читаются после перезапуска, правила доступа совпадают с прежними",
       "evidence": [
         "orm-pilot/directory-smoke.mjs",
@@ -1318,6 +1649,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Повторить scale.mjs на старой и новой сборках с одинаковыми данными"
         }
       ],
+      "contract_view": {
+        "expectation": "Для двух движков измерены пять запросов и проверены полные страницы, идентификаторы и число результатов",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Измерения старой сборки на 100 000 записей, 20 запросов на сценарий",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/scale.mjs",
+        "proof_excerpt": "По 60 измерений на запрос и версию. Рост p95 в трёх запросах MongoDB не повторился в контрольной серии по 100 запросов. Все выборки совпали.",
+        "proof_status": "pass",
+        "requirement": "Проверить новую запись на истории из 100 000 проверок",
+        "requirement_status": "pass"
+      },
       "criterion": "Для двух движков измерены пять запросов и проверены полные страницы, идентификаторы и число результатов",
       "evidence": [
         "orm-pilot/scale.mjs",
@@ -1348,6 +1691,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Сверить идентификаторы, статусы и связи на SQLite и MongoDB"
         }
       ],
+      "contract_view": {
+        "expectation": "SQLite и MongoDB сохраняют все 24 уникальные проверки одного теста и все обратные ссылки при одном и четырёх одновременных запросах записи на фоне чтения.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "На сборке 0f015c9b8ad6 при 100 000 записей выполнены серии по 24 записи и чтения, один и четыре клиента на каждом движке.",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/scale.mjs",
+        "proof_excerpt": "На SQLite и MongoDB связи в обе стороны и итоговый статус совпали. Отдельная серия на 10 000 записей входит в 13 групп регрессии Node 22 и 24.",
+        "proof_status": "pass",
+        "requirement": "Сохранить все связи при одновременной записи и чтении",
+        "requirement_status": "pass"
+      },
       "criterion": "SQLite и MongoDB сохраняют все 24 уникальные проверки одного теста и все обратные ссылки при одном и четырёх одновременных запросах записи на фоне чтения.",
       "evidence": [
         "orm-pilot/scale.mjs",
@@ -1387,6 +1742,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Повторить orm-pilot/hotpath-benchmark.mjs на 10 000 записей и регрессию orm-pilot на Node.js 22 и 24"
         }
       ],
+      "contract_view": {
+        "expectation": "На 10 000 записей оба драйвера используют индексы (\u003c=55 прочитанных документов на тест из 50 проверок и \u003c=5 на поиск последнего успеха, SEARCH USING INDEX в SQLite), медиана hash-hit createCheck снижается минимум на 25%, утечек временных файлов в tmp/uploads — 0, ограничен пул воркеров сравнения.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "На истории из 10 000 проверок MongoDB читает 10 001 документ в checksByTest и lastSuccessByIdent (p50 = 60,38 мс, p95 = 101,90 мс), SQLite делает SCAN vrssnapshots и vrschecks с временным B-tree, а в tmp/uploads остаётся 21 из 21 временных файлов загрузок.",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/hotpath-benchmark.mjs",
+        "proof_excerpt": "На 10 000 записей чтения MongoDB сократились с 10 001 до 51 (checksByTest) и 1 (lastSuccessByIdent), промах imghash — с 10 001 до 0; SQLite перешёл на SEARCH USING INDEX; медиана createCheck снизилась с 60,38 до 8,73 мс (−85,5%, p95 11,47 мс), утечек в tmp/uploads — 0 из 21.",
+        "proof_status": "pass",
+        "requirement": "Устранить полные сканирования истории и утечку загрузок на горячем пути createCheck",
+        "requirement_status": "pass"
+      },
       "criterion": "На 10 000 записей оба драйвера используют индексы (\u003c=55 прочитанных документов на тест из 50 проверок и \u003c=5 на поиск последнего успеха, SEARCH USING INDEX в SQLite), медиана hash-hit createCheck снижается минимум на 25%, утечек временных файлов в tmp/uploads — 0, ограничен пул воркеров сравнения.",
       "evidence": [
         "orm-pilot/hotpath-benchmark.mjs",
@@ -1431,6 +1798,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Сравнить размер установленных зависимостей и время чистой установки архивов 0.1.1 и 0.1.2"
         }
       ],
+      "contract_view": {
+        "expectation": "Упакованный архив Quick Start 0.1.2 содержит только используемый SQLite-срез Drizzle и уведомление о лицензии, исключает drizzle-orm из runtime dependencies, читает базы 0.1.1 и проходит package-smoke, Git и перенос в MongoDB на Node.js 22 и 24.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Архив @syngrisi/quick-start 0.1.1 (84 КиБ) включает пакет drizzle-orm 1.0.0-rc.6 (10 612 КиБ в node_modules и 48 необязательных peer-зависимостей, дающих 65 лишних HTTP-запросов метаданных при холодном npx).",
+        "invariant_status": "pass",
+        "log_proof": "quick-start/pack.cjs",
+        "proof_excerpt": "В парном сравнении ABBA с чистым кэшем npm время установки сократилось с 42,76 до 2,97 с (−93,0%) и с 13,94 до 2,37 с (−83,0%), размер node_modules уменьшился с 39 336 до 28 944 КиБ (−26,4%), чтение баз 0.1.1, package-smoke и миграция в MongoDB/local прошли на Node 22.19.0 и 24.19.0.",
+        "proof_status": "pass",
+        "requirement": "Собрать минимальный срез Drizzle внутри архива Quick Start без лишних запросов зависимостей",
+        "requirement_status": "pass"
+      },
       "criterion": "Упакованный архив Quick Start 0.1.2 содержит только используемый SQLite-срез Drizzle и уведомление о лицензии, исключает drizzle-orm из runtime dependencies, читает базы 0.1.1 и проходит package-smoke, Git и перенос в MongoDB на Node.js 22 и 24.",
       "evidence": [
         "quick-start/pack.cjs",
@@ -1470,6 +1849,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить сквозной цикл всех 6 инструментов @syngrisi/mcp через StdioClientTransport на mikro-mongo и локальном режиме SQLite"
         }
       ],
+      "contract_view": {
+        "expectation": "В CI закреплены TSC_BASELINE=0, LINT_BASELINE=181, переносимый yarn goals:check и обязательный короткий визуальный цикл (new/accept -> passed -> failed -> passed) на MongoDB и локальной SQLite, а все 6 инструментов @syngrisi/mcp проходят сквозной stdio-тест против живого сервера MikroORM.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "В .github/workflows/ci.yml порог TSC_BASELINE равен 129 (фактически 0), LINT_BASELINE равен 227 (фактически 181), нет проверки матрицы целей и короткого визуального теста на PR, а пакет @syngrisi/mcp не проверен сквозным stdio-прогоном на обоих драйверах.",
+        "invariant_status": "pass",
+        "log_proof": ".github/workflows/ci.yml",
+        "proof_excerpt": "В .github/workflows/ci.yml закреплены TSC_BASELINE=0, LINT_BASELINE=181, yarn goals:check и обязательный yarn test:visual-smoke; исправлена авторизация API-ключом для GET /v1/runs и /v1/snapshots и фильтр массива status в SQLite; 6/6 инструментов @syngrisi/mcp прошли сквозной stdio-тест.",
+        "proof_status": "pass",
+        "requirement": "Включить обязательный визуальный гейт CI, переносимую проверку целей и сквозной цикл @syngrisi/mcp",
+        "requirement_status": "pass"
+      },
       "criterion": "В CI закреплены TSC_BASELINE=0, LINT_BASELINE=181, переносимый yarn goals:check и обязательный короткий визуальный цикл (new/accept -> passed -> failed -> passed) на MongoDB и локальной SQLite, а все 6 инструментов @syngrisi/mcp проходят сквозной stdio-тест против живого сервера MikroORM.",
       "evidence": [
         ".github/workflows/ci.yml",
@@ -1514,6 +1905,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Измерить Top-5 recall AI Match на межразмерных кластерах и точность RCA на 30 размеченных мутациях DOM"
         }
       ],
+      "contract_view": {
+        "expectation": "Подсказки отражают вертикальный сдвиг, ветку резервного эталона и неизвестные шрифты; PUT /v1/checks/:id/accept с устаревшим expectedBaselineId возвращает 409; на матрице из 200 разнообразных экранов обнаружено >=95/100 дефектов при \u003c2% ложных тревог на 500 повторах, измерены Top-5 recall AI Match (>=80%) и точность RCA на 30 размеченных мутациях DOM (>=90%).",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Подсказки просмотрщика не сообщают о вертикальной стабилизации, резервной ветке эталона и отсутствии данных о шрифтах; принятие проверки не отклоняет устаревший expectedBaselineId; качество детектора, AI Match и RCA проверены только на одной панели в 20 ширинах.",
+        "invariant_status": "pass",
+        "log_proof": "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.ts",
+        "proof_excerpt": "На 200 экранах (50 шаблонов x 4 разрешения) получено 0/500 ложных тревог (0%) и 100/100 обнаруженных дефектов (100%); Top-5 recall межразмерного AI Match составил 100% (20/20 запросов, 60/60 пар), точность RCA (diffDOMTrees) на 30 размеченных мутациях — 30/30 (100%).",
+        "proof_status": "pass",
+        "requirement": "Расширить диагностику сдвигов и веток и проверить точность AI Match и RCA на 200 экранах",
+        "requirement_status": "pass"
+      },
       "criterion": "Подсказки отражают вертикальный сдвиг, ветку резервного эталона и неизвестные шрифты; PUT /v1/checks/:id/accept с устаревшим expectedBaselineId возвращает 409; на матрице из 200 разнообразных экранов обнаружено >=95/100 дефектов при \u003c2% ложных тревог на 500 повторах, измерены Top-5 recall AI Match (>=80%) и точность RCA на 30 размеченных мутациях DOM (>=90%).",
       "evidence": [
         "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.ts",
@@ -1555,6 +1958,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Прогнать orm-pilot/replicaset-contention-benchmark.mjs (1, 4, 8, 16 воркеров) и полный регрессионный набор orm-pilot на Node.js 22 и 24"
         }
       ],
+      "contract_view": {
+        "expectation": "На матрице 1, 4, 8 и 16 параллельных воркеров с общим Run/Suite, 16 параллельных createCheck в общем Run и 8 параллельных createCheck в одной сессии на MongoDB Replica Set число ошибок HTTP 500 равно 0, сохранены 100% проверок, запросы HTTP 206 не открывают транзакцию записи, а откаты повторов не оставляют сиротских PNG/DOM.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "На MongoDB Replica Set при общем Run и Suite падают с HTTP 500 3 из 4 параллельных startSession (теряется 12/16 проверок), 7 из 8 при 8 воркерах (28/32) и 15 из 16 при 16 воркерах (60/64), а при 8 параллельных createCheck внутри одной сессии падают 7 из 8 запросов.",
+        "invariant_status": "pass",
+        "log_proof": "orm-pilot/replicaset-contention-benchmark.mjs",
+        "proof_excerpt": "На MongoMemoryReplSet во всех сериях с общим Run/Suite (1, 4, 8 и 16 воркеров), 16 параллельных createCheck с diff и 8 параллельных createCheck в одной сессии выполнено 140 из 140 проверок, HTTP 500 сократились с 32 до 0, сиротских PNG после откатов — 0.",
+        "proof_status": "pass",
+        "requirement": "Устранить ошибки HTTP 500 WriteConflict при параллельных сессиях и проверках на MongoDB Replica Set",
+        "requirement_status": "pass"
+      },
       "criterion": "На матрице 1, 4, 8 и 16 параллельных воркеров с общим Run/Suite, 16 параллельных createCheck в общем Run и 8 параллельных createCheck в одной сессии на MongoDB Replica Set число ошибок HTTP 500 равно 0, сохранены 100% проверок, запросы HTTP 206 не открывают транзакцию записи, а откаты повторов не оставляют сиротских PNG/DOM.",
       "evidence": [
         "orm-pilot/replicaset-contention-benchmark.mjs",
@@ -1598,6 +2013,18 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Проверить гонку загрузки против GC и команду syngrisi status модульными тестами и сборкой архива 0.1.2 на Node.js 22 и 24"
         }
       ],
+      "contract_view": {
+        "expectation": "handleOrphanFilesTask сохраняет формат dry-run и границу хранилищ, а при удалении защищает in-flight загрузки (activeStagingSnapshotFiles), свежие файлы моложе minAgeMs и файлы с появившейся записью в vrssnapshots перед unlink (0 удалённых активных загрузок); команда syngrisi status в Quick Start 0.1.2 показывает число и байты эталонов для Git, список неиспользуемых локальных PNG и рекомендацию перехода на сервер.",
+        "expectation_status": "pass",
+        "explicit": false,
+        "invariant": "Задача handleOrphanFilesTask удаляет файлы без учёта активных записей staging, окна возраста и повторной сверки с vrssnapshots перед unlink (окно гонки с загрузкой из architecture.md P1 #2), а в Quick Start нет команды оценки размера эталонов и лишних PNG перед git add (user-pains.md п. 8).",
+        "invariant_status": "pass",
+        "log_proof": "packages/syngrisi/src/tasks/core/handle-orphan-files.task.ts",
+        "proof_excerpt": "Тесты гонок подтвердили 0 удалённых активных/свежих/поздно закоммиченных PNG при сохранении отчёта dry-run и границы хранилищ; команда syngrisi status в упакованном архиве 0.1.2 показывает stageFiles, totalGitBytes, unreferencedPngFiles и recommendServer.",
+        "proof_status": "pass",
+        "requirement": "Защитить очистку сиротских PNG от гонки TOCTOU с загрузкой и показать объём эталонов Quick Start до Git",
+        "requirement_status": "pass"
+      },
       "criterion": "handleOrphanFilesTask сохраняет формат dry-run и границу хранилищ, а при удалении защищает in-flight загрузки (activeStagingSnapshotFiles), свежие файлы моложе minAgeMs и файлы с появившейся записью в vrssnapshots перед unlink (0 удалённых активных загрузок); команда syngrisi status в Quick Start 0.1.2 показывает число и байты эталонов для Git, список неиспользуемых локальных PNG и рекомендацию перехода на сервер.",
       "evidence": [
         "packages/syngrisi/src/tasks/core/handle-orphan-files.task.ts",
@@ -9170,7 +9597,10 @@ if (embedded.startsWith("{")) {
       if (!Array.isArray(state.goals) || !Array.isArray(state.history) || !Array.isArray(state.metrics) ||
           !state.goals.every(g => Number.isSafeInteger(g.id) && Array.isArray(g.checks))) throw Error();
       // Preview raw state. Validation and cross-project resource discovery belong to the CLI.
-      for (const goal of state.goals) goal.alerts = goal.blocker ? ["blocked"] : [];
+      for (const goal of state.goals) {
+        goal.alerts = goal.blocker ? ["blocked"] : [];
+        if (goal.contract?.invariant_status === "fail") goal.alerts.push("invariant_broken");
+      }
       state.timeline = previewSessions(state);
       dashboard(state, true);
       panels.forEach(el => el.hidden = false);
@@ -9230,8 +9660,17 @@ const strings = {
   retired: ["Retired", "Снято"], merged: ["Merged", "Объединено"],
   pending: ["Pending", "Ожидается"], keep: ["Keep", "Сохранить"], partial: ["Partial", "Частично"],
   negative: ["Negative", "Отрицательный"], infra: ["Infrastructure", "Инфраструктура"],
-  blocked: ["Blocked", "Заблокировано"], stale: ["Stale", "Нет обновлений"], rethink: ["Needs reconsideration", "Нужно пересмотреть"],
+  blocked: ["Blocked", "Заблокировано"], invariant_broken: ["Invariant broken", "Инвариант нарушен"], stale: ["Stale", "Нет обновлений"], rethink: ["Needs reconsideration", "Нужно пересмотреть"],
   regression: ["Regression", "Регрессия"], review: ["Needs review", "Нужна проверка"], done: ["Done", "Готово"], open: ["Open", "Открыто"],
+  contractTitle: ["Verification pipeline: Requirement → Expectation → Invariant → Log proof", "Конвейер верификации: Требование → Ожидание → Инвариант → Доказательство в логе"],
+  contractSub: ["Click any gate node to filter goals by that verification link; click a goal capsule to inspect its log proof.", "Нажмите на звено диаграммы для фильтрации целей по гейту или на капсулу цели для перехода к доказательству в логе."],
+  reqNode: ["1. Requirement", "1. Требование"], expNode: ["2. Expectation", "2. Ожидание"],
+  invNode: ["3. Invariant", "3. Инвариант"], prfNode: ["4. Log proof", "4. Доказательство в логе"],
+  prfModalNode: ["4. Log proof", "4. Лог-доказательство"],
+  reqShort: ["R", "Т"], expShort: ["E", "О"], invShort: ["I", "И"], prfShort: ["L", "Л"],
+  linkPass: ["Verified", "Подтверждено"], linkFail: ["Broken", "Нарушено"], linkPend: ["Pending", "В проверке"],
+  contractHeading: ["4-Link contract diagram", "Диаграмма контракта (4 звена)"],
+  logProofLabel: ["Log proof & measured excerpt", "Доказательство в логе и замер"],
   add: ["Added", "Добавлено"], revise: ["Revised", "Пересмотрено"], reopen: ["Reopened", "Возвращено в работу"], verify: ["Accepted", "Принято"],
   measurement: ["Measurement", "Замер"], checks: ["Checklist", "Подзадачи"], successor: ["Successor", "Преемник"],
   create: ["Created", "Создано"], update: ["Updated", "Обновлено"], review_action: ["Reviewed", "Проверено"],
@@ -9250,7 +9689,24 @@ const byId = new Map(data.goals.map(goal => [String(goal.id), goal]));
 const stages = ["planned", "research", "implementation", "verification", "accepted", "deferred", "retired", "merged"];
 const activeStages = new Set(["research", "implementation", "verification"]);
 const badVerdicts = new Set(["negative", "infra"]);
-const filters = {wave: "", group: "", attention: false};
+const filters = {wave: "", group: "", attention: false, contractLink: "", contractState: ""};
+function goalContract(goal) {
+  if (goal.contract_view) return goal.contract_view;
+  if (goal.contract) return {...goal.contract, requirement_status: goal.contract.requirement?.trim() ? "pass" : "pending", explicit: true};
+  const acc = goal.stage === "accepted", reg = Boolean(goal.regression), neg = goal.verdict === "negative" || reg;
+  return {
+    requirement: goal.title || "",
+    requirement_status: goal.title ? "pass" : "pending",
+    expectation: goal.criterion || "",
+    expectation_status: acc ? "pass" : (neg ? "fail" : "pending"),
+    invariant: goal.baseline || "",
+    invariant_status: acc ? "pass" : (reg ? "fail" : "pending"),
+    log_proof: goal.evidence?.[0] || "",
+    proof_excerpt: acc && goal.note ? goal.note : "",
+    proof_status: acc && goal.evidence?.length ? "pass" : "pending",
+    explicit: false
+  };
+}
 const sorted = [...data.goals].sort((a,b) => a.priority - b.priority || a.id - b.id);
 const needsAttention = goal => Boolean(goal.blocker || goal.alerts.length || badVerdicts.has(goal.verdict));
 const progress = goals => [goals.filter(goal => goal.stage === "accepted").length, goals.length];
@@ -9279,14 +9735,16 @@ function goalLink(goal, label = goal.title) {
 }
 function evidenceLink(text) {
   if (preview) return node("span", text);
-  // Accept conservative project-relative file paths. Other reference formats stay visible as text.
-  if (!/^[\p{L}\p{N}._ -]+(?:\/[\p{L}\p{N}._ -]+)*$/u.test(text) ||
-      !/\.[\p{L}\p{N}]+$/u.test(text) ||
-      text.split("/").some(segment => segment.trim() !== segment || /^\.+$/.test(segment))) {
+  const [rawPath, anchor] = String(text).split("#", 2);
+  // Accept conservative project-relative file paths (with optional #anchor). Other reference formats stay visible as text.
+  if (!/^[\p{L}\p{N}._ -]+(?:\/[\p{L}\p{N}._ -]+)*$/u.test(rawPath) ||
+      !/\.[\p{L}\p{N}]+$/u.test(rawPath) ||
+      rawPath.split("/").some(segment => segment.trim() !== segment || /^\.+$/.test(segment)) ||
+      (anchor !== undefined && !/^[\p{L}\p{N}._:-]+$/u.test(anchor))) {
     return node("span", text);
   }
   const link = node("a", text);
-  link.href = "./" + text.split("/").map(encodeURIComponent).join("/");
+  link.href = "./" + rawPath.split("/").map(encodeURIComponent).join("/") + (anchor ? "#" + encodeURIComponent(anchor) : "");
   return link;
 }
 function evidenceList(refs) {
@@ -9464,6 +9922,205 @@ function mountMarks() {
   mode.onchange = scope.onchange = draw;
   draw();
 }
+function mountContractFlow() {
+  const box = $("contract-flow");
+  if (!data.goals.length) { box.hidden = true; return; }
+  set("contract-title", t("contractTitle"));
+  set("contract-sub", t("contractSub"));
+  const toneMap = {pass:"#18816b", fail:"#c93b2b", pending:"#9aa7bc"};
+  const leg = $("contract-legend");
+  leg.replaceChildren(
+    legendItem(t("linkPass"), toneMap.pass),
+    legendItem(t("linkFail"), toneMap.fail),
+    legendItem(t("linkPend"), toneMap.pending)
+  );
+  const pool = [...data.goals].filter(g => !["retired","merged"].includes(g.stage)).sort((a,b) => a.id - b.id);
+  const n = Math.max(1, pool.length);
+  const steps = [
+    {key:"requirement_status", title:t("reqNode"), short:t("reqShort")},
+    {key:"expectation_status", title:t("expNode"), short:t("expShort")},
+    {key:"invariant_status",   title:t("invNode"), short:t("invShort")},
+    {key:"proof_status",       title:t("prfNode"), short:t("prfShort")}
+  ];
+  const stats = steps.map(st => {
+    let pass = 0, fail = 0, pending = 0;
+    for (const g of pool) {
+      const v = goalContract(g)[st.key] || "pending";
+      if (v === "pass") pass++;
+      else if (v === "fail") fail++;
+      else pending++;
+    }
+    return {...st, pass, fail, pending};
+  });
+
+  function drawFunnel() {
+    const svg = svgNode("svg", {viewBox:"0 0 920 156", class:"contract-svg", role:"img", "aria-label":t("contractTitle")});
+    const defs = svgNode("defs", {});
+    const marker = svgNode("marker", {id:"cf-arrow", viewBox:"0 0 10 10", refX:"8", refY:"5", markerWidth:"6", markerHeight:"6", orient:"auto-start-reverse"});
+    marker.append(svgNode("path", {d:"M 0 1 L 9 5 L 0 9 z", fill:"#6a7891"}));
+    defs.append(marker);
+    svg.append(defs);
+
+    const w = 196, h = 124, y = 16, gap = 38;
+    stats.forEach((st, idx) => {
+      const x = 10 + idx * (w + gap);
+      const isSelected = filters.contractLink === st.key;
+      const g = svgNode("g", {class:"contract-node", tabindex:"0", role:"button", "aria-label": st.title + ": " + st.pass + "/" + pool.length});
+      g.append(svgNode("rect", {
+        x:String(x), y:String(y), width:String(w), height:String(h), rx:"12",
+        fill: isSelected ? "#eeefff" : "#f9fafd",
+        stroke: st.fail > 0 ? "#e08a79" : (isSelected ? "#4145a8" : "#d8e0ec"),
+        "stroke-width": isSelected ? "2.4" : "1.4",
+        class:"box-bg"
+      }));
+      const tTitle = svgNode("text", {x:String(x+14), y:String(y+25), fill:"#19273a", "font-size":"13", "font-weight":"700"});
+      tTitle.textContent = st.title;
+      g.append(tTitle);
+
+      const pct = Math.round(100 * st.pass / n);
+      const tCount = svgNode("text", {x:String(x+14), y:String(y+56), fill:"#19273a", "font-size":"24", "font-weight":"750"});
+      tCount.textContent = st.pass + "/" + pool.length;
+      g.append(tCount);
+      const tPct = svgNode("text", {x:String(x+w-14), y:String(y+55), fill:"#516177", "font-size":"13", "font-weight":"650", "text-anchor":"end"});
+      tPct.textContent = pct + "%";
+      g.append(tPct);
+
+      const barW = w - 28, barX = x + 14, barY = y + 70;
+      g.append(svgNode("rect", {x:String(barX), y:String(barY), width:String(barW), height:"10", rx:"5", fill:"#e8edf5"}));
+      const wPass = barW * (st.pass / n), wFail = barW * (st.fail / n);
+      if (wPass > 0) g.append(svgNode("rect", {x:String(barX), y:String(barY), width:String(wPass), height:"10", rx:"5", fill:toneMap.pass}));
+      if (wFail > 0) g.append(svgNode("rect", {x:String(barX + wPass), y:String(barY), width:String(wFail), height:"10", rx:"3", fill:toneMap.fail}));
+
+      const subLine = svgNode("text", {x:String(x+14), y:String(y+103), fill: st.fail ? "#b4341f" : "#516177", "font-size":"11.5", "font-weight": st.fail ? "700" : "500"});
+      subLine.textContent = st.fail
+        ? ((ru ? "✗ Нарушено: " : "✗ Broken: ") + st.fail + " · " + (ru ? "ждут: " : "pending: ") + st.pending)
+        : ((ru ? "✓ Ок: " : "✓ Pass: ") + st.pass + " · " + (ru ? "ждут: " : "pending: ") + st.pending);
+      g.append(subLine);
+
+      const activate = () => {
+        if (filters.contractLink === st.key) {
+          filters.contractLink = "";
+          filters.contractState = "";
+        } else {
+          filters.contractLink = st.key;
+          filters.contractState = st.fail > 0 ? "fail" : (st.pending > 0 ? "not_pass" : "pass");
+        }
+        drawFunnel();
+        renderGoals();
+      };
+      g.addEventListener("click", activate);
+      g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); activate(); } });
+      svg.append(g);
+
+      if (idx < stats.length - 1) {
+        const ax1 = x + w + 4, ax2 = x + w + gap - 6, ay = y + h / 2;
+        const drop = st.pass - stats[idx + 1].pass;
+        svg.append(svgNode("line", {
+          x1:String(ax1), y1:String(ay), x2:String(ax2), y2:String(ay),
+          stroke:"#6a7891", "stroke-width":"2.2", "marker-end":"url(#cf-arrow)"
+        }));
+        if (drop > 0) {
+          const dTxt = svgNode("text", {x:String((ax1+ax2)/2), y:String(ay - 9), fill:"#914024", "font-size":"11", "font-weight":"700", "text-anchor":"middle"});
+          dTxt.textContent = "−" + drop;
+          svg.append(dTxt);
+        }
+      }
+    });
+    $("contract-funnel").replaceChildren(svg);
+  }
+  drawFunnel();
+
+  const mat = $("contract-matrix");
+  mat.replaceChildren();
+  for (const g of pool) {
+    const cv = goalContract(g);
+    const cap = goalLink(g, "");
+    cap.className = "c-cap";
+    const states = [cv.requirement_status, cv.expectation_status, cv.invariant_status, cv.proof_status];
+    cap.title = "#" + g.id + " " + g.title + " · " + steps.map((s,i) => s.short + ":" + states[i]).join(" ");
+    const numSpan = node("span", "#" + String(g.id).padStart(2, "0"));
+    const dots = node("span", "", "c-dots");
+    for (const sVal of states) {
+      const bar = node("i");
+      bar.style.background = toneMap[sVal] || toneMap.pending;
+      dots.append(bar);
+    }
+    cap.append(numSpan, dots);
+    mat.append(cap);
+  }
+}
+
+function renderDetailContractSvg(goal) {
+  const cv = goalContract(goal);
+  const wrap = node("section");
+  wrap.append(node("h3", t("contractHeading")));
+  const svg = svgNode("svg", {viewBox:"0 0 580 198", class:"detail-chain-svg", role:"img", "aria-label":t("contractHeading")});
+  const defs = svgNode("defs", {});
+  const marker = svgNode("marker", {id:"dc-arrow", viewBox:"0 0 10 10", refX:"8", refY:"5", markerWidth:"6", markerHeight:"6", orient:"auto-start-reverse"});
+  marker.append(svgNode("path", {d:"M 0 1 L 9 5 L 0 9 z", fill:"#6a7891"}));
+  defs.append(marker);
+  svg.append(defs);
+
+  const palette = {
+    pass:    {bg:"#e8f7f1", edge:"#18816b", fg:"#0f5a44", icon:"✓ " + t("linkPass")},
+    fail:    {bg:"#fff1e8", edge:"#c93b2b", fg:"#912d1e", icon:"✗ " + t("linkFail")},
+    pending: {bg:"#f3f6fb", edge:"#b8c4d6", fg:"#495a70", icon:"⏳ " + t("linkPend")}
+  };
+  const clip = (str, lim) => {
+    const s = String(str || "—").replace(/\s+/g, " ").trim();
+    return s.length > lim ? s.slice(0, lim - 1) + "…" : s;
+  };
+  const wrapLines = (str, lineLen = 34, maxLines = 2) => {
+    const words = String(str || "—").replace(/\s+/g, " ").trim().split(" ");
+    const lines = [];
+    let cur = "";
+    for (const w of words) {
+      if ((cur + " " + w).trim().length <= lineLen || !cur) cur = (cur + " " + w).trim();
+      else { lines.push(cur); cur = w; if (lines.length === maxLines - 1) break; }
+    }
+    const rest = words.slice(lines.join(" ").split(" ").filter(Boolean).length).join(" ");
+    if (lines.length < maxLines && (rest || cur)) lines.push(clip(lines.length ? rest : cur, lineLen));
+    return lines.slice(0, maxLines);
+  };
+
+  const boxes = [
+    {x:4,   y:6,   title:t("reqNode"), status:cv.requirement_status || "pass", text:cv.requirement},
+    {x:306, y:6,   title:t("expNode"), status:cv.expectation_status || "pending", text:cv.expectation},
+    {x:4,   y:110, title:t("invNode"), status:cv.invariant_status || "pending", text:cv.invariant},
+    {x:306, y:110, title:t("prfModalNode"), status:cv.proof_status || "pending", text:cv.proof_excerpt || cv.log_proof || "—"}
+  ];
+  for (const b of boxes) {
+    const st = palette[b.status] || palette.pending;
+    svg.append(svgNode("rect", {x:String(b.x), y:String(b.y), width:"270", height:"82", rx:"10", fill:st.bg, stroke:st.edge, "stroke-width":"1.5"}));
+    const th = svgNode("text", {x:String(b.x+11), y:String(b.y+21), fill:"#19273a", "font-size":"12", "font-weight":"700"});
+    th.textContent = b.title;
+    svg.append(th);
+    const tb = svgNode("text", {x:String(b.x+259), y:String(b.y+21), fill:st.fg, "font-size":"10.5", "font-weight":"700", "text-anchor":"end"});
+    tb.textContent = st.icon;
+    svg.append(tb);
+    wrapLines(b.text, 37, 2).forEach((ln, li) => {
+      const tl = svgNode("text", {x:String(b.x+11), y:String(b.y + 44 + li * 17), fill:"#28384d", "font-size":"11.5"});
+      tl.textContent = ln;
+      svg.append(tl);
+    });
+  }
+  svg.append(svgNode("line", {x1:"276", y1:"47", x2:"302", y2:"47", stroke:"#6a7891", "stroke-width":"2", "marker-end":"url(#dc-arrow)"}));
+  svg.append(svgNode("path", {d:"M 441 90 C 441 101, 139 97, 139 107", fill:"none", stroke:"#6a7891", "stroke-width":"1.8", "marker-end":"url(#dc-arrow)"}));
+  svg.append(svgNode("line", {x1:"276", y1:"151", x2:"302", y2:"151", stroke:"#6a7891", "stroke-width":"2", "marker-end":"url(#dc-arrow)"}));
+  wrap.append(svg);
+
+  if (cv.log_proof || cv.proof_excerpt) {
+    const pCard = node("div", "", "proof-card");
+    const head = node("div", "", "row between");
+    head.append(node("strong", t("logProofLabel")));
+    if (cv.log_proof) head.append(evidenceLink(cv.log_proof));
+    pCard.append(head);
+    if (cv.proof_excerpt) pCard.append(node("code", cv.proof_excerpt));
+    wrap.append(pCard);
+  }
+  return wrap;
+}
+
 function renderCharts() {
   if (!data.goals.length) { $("charts").hidden = true; return; }
   distribution("priorities", ru ? "Приоритеты" : "Priorities", "priority", [1,2,3], n => "P" + n);
@@ -9568,12 +10225,19 @@ decisions("misses", ru ? "Что не сработало" : "Misses and infrastr
     .map(e => [byId.get(String(e.id)), e.date + " · " + t(e.verdict) + " · " + e.note]));
 function renderGoals() {
   const query = $("query").value.trim().toLocaleLowerCase(locale);
-  const visible = sorted.filter(goal =>
-    (!filters.wave || goal.wave === filters.wave) && (!filters.group || goal.group === filters.group) &&
-    (!$("stage").value || goal.stage === $("stage").value) && (!filters.attention || needsAttention(goal)) &&
-    [goal.id, "#" + goal.id, goal.title, goal.group, goal.wave, goal.criterion].some(value =>
-      String(value).toLocaleLowerCase(locale).includes(query))
-  );
+  const visible = sorted.filter(goal => {
+    const cv = goalContract(goal);
+    const contractMatch = !filters.contractLink || (
+      filters.contractState === "not_pass"
+        ? cv[filters.contractLink] !== "pass"
+        : cv[filters.contractLink] === filters.contractState
+    );
+    return contractMatch &&
+      (!filters.wave || goal.wave === filters.wave) && (!filters.group || goal.group === filters.group) &&
+      (!$("stage").value || goal.stage === $("stage").value) && (!filters.attention || needsAttention(goal)) &&
+      [goal.id, "#" + goal.id, goal.title, goal.group, goal.wave, goal.criterion, cv.requirement, cv.expectation, cv.invariant, cv.log_proof, cv.proof_excerpt].some(value =>
+        String(value || "").toLocaleLowerCase(locale).includes(query));
+  });
   for (const [id, key] of [["waves", "wave"], ["groups", "group"], ["group-tabs", "group"]]) {
     for (const button of $(id).querySelectorAll("button")) {
       button.setAttribute("aria-pressed", String(button.dataset.value === filters[key]));
@@ -9592,6 +10256,19 @@ function renderGoal(goal) {
   link.className = "name";
   title.append(link, node("p", [goal.wave, goal.group, "P" + goal.priority].filter(Boolean).join(" · "), "muted"));
   if (goal.criterion) title.append(node("p", goal.criterion));
+  const cv = goalContract(goal);
+  const mini = node("div", "", "chain-mini");
+  [
+    [t("reqShort"), cv.requirement_status || "pass"],
+    [t("expShort"), cv.expectation_status || "pending"],
+    [t("invShort"), cv.invariant_status || "pending"],
+    [t("prfShort"), cv.proof_status || "pending"]
+  ].forEach(([lbl, st], idx) => {
+    if (idx) mini.append(node("span", "→"));
+    const sym = st === "pass" ? "✓" : (st === "fail" ? "✗" : "○");
+    mini.append(node("span", lbl + " " + sym, "chain-step " + st));
+  });
+  title.append(mini);
   if (goal.blocker) title.append(node("p", goal.blocker, "warn"));
   else if (active && goal.next) title.append(node("p", t("next") + " · " + goal.next, "muted"));
   const stages = node("div", "", "pills");
@@ -9607,8 +10284,11 @@ function clearFilters() {
   filters.wave = "";
   filters.group = "";
   filters.attention = false;
+  filters.contractLink = "";
+  filters.contractState = "";
   $("query").value = "";
   $("stage").value = "";
+  mountContractFlow();
 }
 function historyEntries(id) {
   const entries = [...data.history].reverse().filter(entry => !id || String(entry.id) === id).sort((a,b) => b.date.localeCompare(a.date));
@@ -9708,7 +10388,7 @@ function syncDetail() {
     fields.append(field);
   }
   const container = $("detail-content");
-  container.replaceChildren(states, fields);
+  container.replaceChildren(states, renderDetailContractSvg(goal), fields);
   if (goal.checks.length) {
     const tasks = node("ul", "", "task-list");
     for (const check of goal.checks) {
@@ -9891,6 +10571,7 @@ $("detail").addEventListener("close", () => {
 window.addEventListener("hashchange", syncDetail);
 renderProgress();
 mountMarks();
+mountContractFlow();
 renderCharts();
 mountMetrics();
 renderGoals();
