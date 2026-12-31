@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import { Check, Snapshot } from '@models';
+import { requireVisual } from '../lib/visual';
 import { getHistory, BaselineHistoryIdent } from '@services/baseline-history.service';
 import { sharedCheckId } from '@services/share.service';
 import log from '@logger';
@@ -18,7 +19,8 @@ export const scopeSnapshotsToShare = async (req: Request, res: Response, next: N
         return;
     }
 
-    const check = await Check.findById(checkId).exec();
+    const store = requireVisual();
+    const check = await store.one(Check, { _id: checkId });
     if (!check) {
         res.status(404).end();
         return;
@@ -28,7 +30,7 @@ export const scopeSnapshotsToShare = async (req: Request, res: Response, next: N
         (snapshotId): snapshotId is NonNullable<typeof snapshotId> => Boolean(snapshotId)
     );
     const snapshots = await Promise.all(
-        snapshotIds.map((snapshotId) => Snapshot.findById(snapshotId).exec())
+        snapshotIds.map((snapshotId) => store.one(Snapshot, { _id: snapshotId }))
     );
     const allowed = new Set<string>(
         snapshots

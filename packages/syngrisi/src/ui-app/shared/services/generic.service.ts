@@ -3,8 +3,8 @@ import config from '@config';
 import ILog from '@shared/interfaces/ILog';
 import { http } from '@shared/lib/http';
 
-export interface IApiResult {
-    results: ILog[]
+export interface IApiResult<T = ILog> {
+    results: T[]
     page: number
     limit: number
     totalPages: number
@@ -23,10 +23,10 @@ interface IRequestOptions {
 }
 
 export const GenericService = {
-    async get(resource: string, filter: any = {}, options: IRequestOptions = {}, queryID = ''): Promise<IApiResult> {
+    async get<T = ILog>(resource: string, filter: any = {}, options: IRequestOptions = {}, queryID = ''): Promise<IApiResult<T>> {
         const queryOptions = { ...options, limit: options.limit || 10 };
         const queryOptionsString = stringify(queryOptions);
-        const uri = `${config.baseUri}/v1/${resource}?${queryOptionsString}&filter=${JSON.stringify(filter)}&queryID=${queryID}`;
+        const uri = `${config.baseUri}/v1/${resource}?${queryOptionsString}&filter=${encodeURIComponent(JSON.stringify(filter))}&queryID=${queryID}`;
         const resp = await http.get(uri, {}, 'GenericService.get');
         return resp.json();
     },

@@ -1,4 +1,5 @@
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
+import { userRoles } from './userRoles';
 import { z } from 'zod';
 import { commonValidations } from '@schemas/utils';
 
@@ -11,7 +12,7 @@ export const UserSchema = z.object({
   username: z.string().min(1, 'UserSchema: the username name is empty').openapi({ example: "johndoe@example.com" }),
   firstName: z.string().min(1, 'UserSchema: the firstName name is empty').openapi({ example: "John" }),
   lastName: z.string().min(1, 'UserSchema: the lastName name is empty').openapi({ example: "Doe" }),
-  role: z.enum(['admin', 'reviewer', 'user']),
+  role: z.enum(userRoles),
   password: z.string().optional(),
   token: z.string().optional(),
   apiKey: z.string().optional(),
@@ -28,7 +29,7 @@ export const UserCreateReqSchema =
     username: z.string().min(1, 'UserSchema: the username name is empty').openapi({ example: "johndoe@example.com" }),
     firstName: z.string().min(1, 'UserSchema: the firstName name is empty').openapi({ example: "John" }),
     lastName: z.string().min(1, 'UserSchema: the lastName name is empty').openapi({ example: "Doe" }),
-    role: z.enum(['admin', 'reviewer', 'user']),
+    role: z.enum(userRoles),
     email: z.string().optional(),
     password: z.string(),
   })
@@ -41,7 +42,7 @@ export const UserCurrentRespSchema = z.object({
   username: z.string().min(1, 'UserSchema: the username name is empty').openapi({ example: "johndoe@example.com" }),
   firstName: z.string().min(1, 'UserSchema: the firstName name is empty').openapi({ example: "John" }),
   lastName: z.string().min(1, 'UserSchema: the lastName name is empty').openapi({ example: "Doe" }),
-  role: z.enum(['admin', 'reviewer', 'user']),
+  role: z.enum(userRoles),
 })
 
 export const UserGetRespSchema = UserCurrentRespSchema;
@@ -50,7 +51,7 @@ export const UserCreateRespSchema = z.object({
   username: z.string().min(1, 'UserSchema: the username name is empty').openapi({ example: "johndoe@example.com" }),
   firstName: z.string().min(1, 'UserSchema: the firstName name is empty').openapi({ example: "John" }),
   lastName: z.string().min(1, 'UserSchema: the lastName name is empty').openapi({ example: "Doe" }),
-  role: z.enum(['admin', 'reviewer', 'user']),
+  role: z.enum(userRoles),
   createdDate: z.date().optional().openapi({ example: "2024-05-25T15:23:21.150Z" }),
   updatedDate: z.date().optional().openapi({ example: "2024-05-26T15:23:21.150Z" }),
   _id: commonValidations.id.openapi({ example: "6bbF35cAB3C59dA969edAe79" }),

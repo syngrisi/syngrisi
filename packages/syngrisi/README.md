@@ -60,6 +60,32 @@ To run the server, execute:
 npx sy
 ```
 
+### Experimental single-user server
+
+From a built source checkout, run `corepack yarn --cwd packages/syngrisi start:local` and open [Review Queue](http://127.0.0.1:3000/review-queue). This mode uses SQLite, writes to `packages/syngrisi/.syngrisi-local/` and binds only to IPv4 loopback. It supports visual checks, review, acceptance and recomparison. It has one guest user. Keep it on a trusted local machine. Team authentication, sharing, plugins, background tasks and administration require the normal server.
+
+For a custom folder, start the built server with `SYNGRISI_LOCAL_DIR=/absolute/path node dist/server/server.js` from this package. Use a dedicated directory. Keep the SQLite files and images together, separate from the Git baselines used by Quick Start. Local mode rejects explicit MongoDB and storage overrides.
+
+### Local backup and recovery
+
+From this package with Node 22.19 or 24.19, stop the local server first. Use new directories outside the source for both destinations. Keep backups private because they contain settings, screenshots and captured DOM.
+
+```sh
+node dist/server/lib/localBackup.js check .syngrisi-local
+node dist/server/lib/localBackup.js backup .syngrisi-local ../local-backup
+node dist/server/lib/localBackup.js verify ../local-backup
+node dist/server/lib/localBackup.js restore ../local-backup ../local-restored
+SYNGRISI_LOCAL_DIR=../local-restored node dist/server/server.js
+```
+
+The server and offline tools share a directory lock. After a crash, leave SQLite journals in place. The tool recovers transactions in a temporary copy. It checks SQLite integrity, media references and SHA-256 checksums of backup files. Missing or invalid references block backup and restore. Unreferenced files are reported and preserved. The `check` command exits with 2 for reference issues or orphan files and 1 on operational errors. Open the restored Review Queue and verify an accepted baseline before switching directories.
+
+### Storage boundaries for maintenance
+
+Use the local backup tool above for single-user mode. The MongoDB backup and restore tools cannot capture a SQLite database. The server rejects MongoDB backup and restore jobs when either settings or visual data are in SQLite.
+
+With the test-only `mikro-sqlite` visual driver, the MongoDB cleanup tools cannot see which images are in use. The server disables scheduled cleanup of checks and baselines and returns HTTP 501 for incompatible maintenance requests. Log cleanup remains available. Keep the same storage environment when invoking standalone maintenance tools and never point a MongoDB cleanup job at a SQLite image directory.
+
 ### Container Mode Installation
 
 In addition to running the application natively, it can also be launched in a Docker container using a Docker Compose

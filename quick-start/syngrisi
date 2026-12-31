@@ -1,0 +1,33 @@
+#!/usr/bin/env node
+const { spawnSync } = require('node:child_process')
+const { join } = require('node:path')
+const { dependencies, packageManager } = require('./package.json')
+
+const [major, minor] = process.versions.node.split('.').map(Number)
+if (major < 22 || (major === 22 && minor < 19)) {
+    console.error('Syngrisi Quick Start requires Node.js 22.19 or newer.')
+    process.exit(2)
+}
+
+const command = process.argv[2]
+const needsStorage = command === undefined || /^https?:\/\//i.test(command) || ['demo', 'report', 'approve-report', 'check', 'approve', 'history', 'migrate'].includes(command)
+if (needsStorage && !Object.entries(dependencies).every(([name, version]) => {
+    try {
+        return require(join(__dirname, 'node_modules', name, 'package.json')).version === version
+    } catch {
+        return false
+    }
+})) {
+    const install = spawnSync('corepack', [packageManager, 'install', '--frozen-lockfile', '--non-interactive',
+        '--ignore-scripts', '--mutex', 'file'], { cwd: __dirname, stdio: ['ignore', 2, 2] })
+    if (install.error?.code === 'ENOENT') {
+        console.error('Corepack is required to install the Quick Start dependencies.')
+        process.exit(2)
+    }
+    if (install.status !== 0) {
+        console.error('Could not install the Syngrisi Quick Start dependencies.')
+        process.exit(2)
+    }
+}
+
+require('./cli.cjs')

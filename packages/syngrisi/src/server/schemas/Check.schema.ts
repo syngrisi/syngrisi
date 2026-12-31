@@ -112,6 +112,10 @@ const CheckAcceptSchema = z.object({
         description: 'Baseline identifier to accept the check',
         example: '6651ec20917e9ce26f7c0849'
     }),
+    expectedBaselineId: commonValidations.id.nullable().optional().openapi({
+        description: 'Optional snapshot or baseline ID inspected by the reviewer; rejects with 409 if the active baseline for this check ident changed meanwhile.',
+        example: '6651ec20917e9ce26f7c0849'
+    }),
 });
 
 export { CheckGetSchema, CheckUpdateSchema, CheckAcceptSchema };

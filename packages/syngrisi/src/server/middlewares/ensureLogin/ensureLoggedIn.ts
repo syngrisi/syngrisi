@@ -34,6 +34,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { User } from '@models';
+import { findPrincipal, findPrincipalByApiKey } from '../../services/principal.service';
 import type { UserDocument } from '@models/User.model';
 import log from "../../lib/logger";
 import { ExtRequest } from '../../../types/ExtRequest';
@@ -44,6 +45,9 @@ import * as shareService from '@services/share.service';
 import { executeAuthHook } from '../../plugins';
 import { ensureGuestUserExists } from '@lib/startup/createBasicUsers';
 import { adminDataJobService } from '@services/admin-data-job.service';
+
+// A stable identity keeps local approvals attributable after reopening the file.
+const localGuest = () => User.hydrate({ ...transientGuestUser, _id: '000000000000000000000001' });
 
 const transientGuestUser = {
     username: 'Guest',
@@ -102,7 +106,7 @@ const handleBasicAuth = async (req: ExtRequest, retryCount = 0): Promise<AuthOut
         return { type: 'success', status: 200 };
     }
     if (!authEnabled) {
-        const guest = await User.findOne({ username: 'Guest' });
+        const guest = env.SYNGRISI_LOCAL_DIR ? localGuest() : await findPrincipal('Guest');
 
         // Retry logic for Guest user lookup during startup (MongoDB indexing race condition)
         if (!guest) {
@@ -177,7 +181,7 @@ const handleBasicAuth = async (req: ExtRequest, retryCount = 0): Promise<AuthOut
 };
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function ensureLoggedIn(options?: any): (req: Request, res: Response, next: NextFunction) => Promise<void> {
+export function ensureLoggedIn(options?: unknown): (req: Request, res: Response, next: NextFunction) => Promise<void> {
     return async (req: Request, res: Response, next: NextFunction) => {
         const result = await handleBasicAuth(req as ExtRequest);
         req.user = result.user || req.user;
@@ -206,7 +210,7 @@ const handleAPIAuth = async (rawApiKey: unknown, retryCount = 0): Promise<AuthOu
     };
     const AppSettings = appSettings;
     if (!(await AppSettings.isAuthEnabled())) {
-        const guest = await User.findOne({ username: 'Guest' });
+        const guest = env.SYNGRISI_LOCAL_DIR ? localGuest() : await findPrincipal('Guest');
 
         if (!guest) {
             if (await adminDataJobService.hasActiveDatabaseRestoreJob()) {
@@ -244,7 +248,7 @@ const handleAPIAuth = async (rawApiKey: unknown, retryCount = 0): Promise<AuthOu
         return result;
     }
 
-    const user = await User.findOne({ apiKey: hashedApiKey });
+    const user = await findPrincipalByApiKey(hashedApiKey);
     if (!user) {
         // Retry logic for API key lookup during startup (MongoDB indexing race condition)
         if (retryCount < MAX_RETRIES) {
@@ -430,7 +434,7 @@ export function ensureLoggedInOrApiKeyOrShareToken(): (req: Request, res: Respon
                 let guest = null;
 
                 for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-                    guest = await User.findOne({ username: 'Guest' });
+                    guest = await findPrincipal('Guest');
                     if (guest) break;
                     if (attempt < MAX_RETRIES - 1) {
                         log.warn(`Guest user not found for share API access (attempt ${attempt + 1}/${MAX_RETRIES}), retrying...`, logOpts);

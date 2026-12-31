@@ -1,22 +1,74 @@
-export { default as Check } from './Check.model';
-export type { CheckDocument } from './Check.model';
-export { default as Log } from './Log.model';
-export type { LogDocument } from './Log.model';
-export { default as App } from './App.model';
-export type { AppDocument } from './App.model';
-export { default as Snapshot } from './Snapshot.model';
-export { default as AppSettings } from './AppSettings.model';
-export { default as Suite } from './Suite.model';
-export { default as Run } from './Run.model';
-export { default as User } from './User.model';
-export { default as Baseline } from './Baseline.model';
-export { default as Test } from './Test.model';
-export type { TestDocument } from './Test.model';
-export { default as Webhook } from './Webhook.model';
-export { default as ShareToken } from './ShareToken.model';
-export type { ShareTokenDocument } from './ShareToken.model';
-export { default as DomSnapshot } from './DomSnapshot.model';
-export type { DomSnapshotDocument } from './DomSnapshot.model';
-export { default as PluginSettings } from './PluginSettings.model';
-export type { PluginSettingsDocument, PluginSettingSchema, PluginSettingValue } from './PluginSettings.model';
+import App, { type AppDocument } from './App.model';
+import AppSettings, { type AppSettingsDocument } from './AppSettings.model';
+import Baseline, { type BaselineDocument } from './Baseline.model';
+import Check, { type CheckDocument } from './Check.model';
+import DomSnapshot, { type DomSnapshotDocument } from './DomSnapshot.model';
+import Log, { type LogDocument } from './Log.model';
+import PluginSettings, {
+    type PluginSettingsDocument,
+    type PluginSettingSchema,
+    type PluginSettingValue,
+} from './PluginSettings.model';
+import Run, { type RunDocument } from './Run.model';
+import ShareToken, { type ShareTokenDocument } from './ShareToken.model';
+import Snapshot, { type SnapshotDocument } from './Snapshot.model';
+import Suite, { type SuiteDocument } from './Suite.model';
+import Test, { type TestDocument } from './Test.model';
+import User, { type UserDocument, type UserRole } from './User.model';
+import Webhook, { type WebhookDocument } from './Webhook.model';
+import type { FilterQuery, ModelDescriptor, StoredDocument } from './modelDescriptor';
 
+const visualModelsByName: Readonly<Record<string, ModelDescriptor<StoredDocument>>> = Object.freeze({
+    VRSApp: App,
+    VRSSuite: Suite,
+    VRSRun: Run,
+    VRSTest: Test,
+    VRSSnapshot: Snapshot,
+    VRSCheck: Check,
+    VRSBaseline: Baseline,
+    VRSDomSnapshot: DomSnapshot,
+});
+
+export function getVisualModelDescriptor(modelName: string): ModelDescriptor<StoredDocument> | undefined {
+    return visualModelsByName[modelName];
+}
+
+export {
+    App,
+    AppSettings,
+    Baseline,
+    Check,
+    DomSnapshot,
+    Log,
+    PluginSettings,
+    Run,
+    ShareToken,
+    Snapshot,
+    Suite,
+    Test,
+    User,
+    Webhook,
+};
+
+export type {
+    AppDocument,
+    AppSettingsDocument,
+    BaselineDocument,
+    CheckDocument,
+    DomSnapshotDocument,
+    FilterQuery,
+    LogDocument,
+    ModelDescriptor,
+    PluginSettingsDocument,
+    PluginSettingSchema,
+    PluginSettingValue,
+    RunDocument,
+    ShareTokenDocument,
+    SnapshotDocument,
+    StoredDocument,
+    SuiteDocument,
+    TestDocument,
+    UserDocument,
+    UserRole,
+    WebhookDocument,
+};

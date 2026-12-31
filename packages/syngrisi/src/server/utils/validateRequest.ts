@@ -37,17 +37,17 @@ const sanitizeValueForLogging = (value: any): any => {
         acc[key] = sanitizeValueForLogging(val);
       }
       return acc;
-    }, Array.isArray(value) ? [] : {} as Record<string, unknown>);
+    }, {} as Record<string, unknown>);
   }
   return value;
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function getReceivedValueFromRequest(request: { body: any; query: any; params: any }, path: (string | number)[]): any {
+function getReceivedValueFromRequest(request: { body: any; query: any; params: any }, path: PropertyKey[]): any {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let currentValue: any = request;
   path.forEach(segment => {
-    currentValue = currentValue[segment];
+    currentValue = currentValue?.[segment];
   });
   return currentValue;
 }
@@ -59,28 +59,22 @@ export const validateRequest = (schema: ZodSchema, endpoint = '') => (req: Reque
       query: req.query,
       params: req.params
     });
-    if (parsed.body) req.body = parsed.body;
+    if (parsed && typeof parsed === 'object' && 'body' in parsed) req.body = parsed.body;
     next();
   } catch (err) {
 
     if (err instanceof ZodError) {
-      // ZodError always has .errors property (array of ZodIssue)
-      // Use Array.isArray check to ensure we have a valid array
-      const zodErrors = Array.isArray(err.errors) ? err.errors : [];
-
-      if (zodErrors.length === 0) {
-        log.error(`ZodError with empty errors array! Raw error: ${JSON.stringify(err)}`, logOpts);
-      }
+      const zodErrors = err.issues;
 
       const sanitizedBody = sanitizeValueForLogging(req.body);
       const sanitizedQuery = sanitizeValueForLogging(req.query);
       const sanitizedParams = sanitizeValueForLogging(req.params);
-      const errors = zodErrors.map((e: any) => {
+      const errors = zodErrors.map((e) => {
         const receivedValue = getReceivedValueFromRequest(
           { body: sanitizedBody, query: sanitizedQuery, params: sanitizedParams },
           e.path
         );
-        return `\nError path: '${e.path.join('.')}': \nError ${e.message}, but received ${JSON.stringify(receivedValue)}`;
+        return `\nError path: '${e.path.map(String).join('.')}': \nError ${e.message}, but received ${JSON.stringify(receivedValue)}`;
       }).join(', ');
 
       const errorMessage = ` ${endpoint ? '\nValidation error in the endpoint: "' + endpoint + '"' : ''}`

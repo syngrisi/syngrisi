@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { promises as fsp } from 'fs';
 import path from 'path';
-import { Check } from '@models';
+import { Check, Snapshot } from '@models';
 import { config } from '@config';
 import { domSnapshotService } from '@services/dom-snapshot.service';
 import log from '@lib/logger';
+import { requireVisual } from '../../lib/visual';
 import { TriageInput, TriageExample, VerdictDef } from './types';
 
 async function getBase64(filename?: string): Promise<string | null> {
@@ -24,8 +25,18 @@ export async function buildTriageInput(
     verdicts: VerdictDef[],
     opts: { systemPrompt?: string; examples?: TriageExample[] } = {},
 ): Promise<TriageInput | null> {
-    const check: any = await Check.findById(checkId).populate('actualSnapshotId baselineId diffId');
+    const store = requireVisual();
+    const check = await store.one(Check, { _id: checkId });
     if (!check) return null;
+
+    const [actualSnapshot, baselineSnapshot, diffSnapshot] = await Promise.all([
+        check.actualSnapshotId ? store.one(Snapshot, { _id: check.actualSnapshotId }) : null,
+        check.baselineId ? store.one(Snapshot, { _id: check.baselineId }) : null,
+        check.diffId ? store.one(Snapshot, { _id: check.diffId }) : null,
+    ]);
+    const actualFilename = actualSnapshot?.filename;
+    const baselineFilename = baselineSnapshot?.filename;
+    const diffFilename = diffSnapshot?.filename;
 
     let domDiff: unknown;
     try {
@@ -37,9 +48,9 @@ export async function buildTriageInput(
 
     return {
         name: check.name,
-        actualB64: check.actualSnapshotId ? await getBase64(check.actualSnapshotId.filename) : null,
-        baselineB64: check.baselineId ? await getBase64(check.baselineId.filename) : null,
-        diffB64: check.diffId ? await getBase64(check.diffId.filename) : null,
+        actualB64: await getBase64(actualFilename),
+        baselineB64: await getBase64(baselineFilename),
+        diffB64: await getBase64(diffFilename),
         meta: check.meta,
         domDiff,
         verdicts,

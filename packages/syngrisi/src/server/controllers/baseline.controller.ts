@@ -1,3 +1,4 @@
+import { visualWrite } from '../lib/visual';
 import { HttpStatus } from '@utils';
 import { catchAsync } from '@utils';
 import { genericService } from '@services';
@@ -133,10 +134,11 @@ const getBaselineHistorySummary = catchAsync(async (req: ExtRequest, res: Respon
 
 const promote = catchAsync(async (req: ExtRequest, res: Response) => {
     if (!req.user) throw new Error("req.user is empty");
+    const user = req.user;
     const { runId, app: appId, fromBranch, toBranch } = req.body;
 
     if (runId) {
-        const result = await promoteRun({ runId, user: req.user });
+        const result = await visualWrite(() => promoteRun({ runId, user }));
         res.send(result);
         return;
     }
@@ -153,7 +155,7 @@ const promote = catchAsync(async (req: ExtRequest, res: Response) => {
         resolvedToBranch = app.mainBranch;
     }
 
-    const result = await promoteBaselines({ appId, fromBranch, toBranch: resolvedToBranch, user: req.user });
+    const result = await visualWrite(() => promoteBaselines({ appId, fromBranch, toBranch: resolvedToBranch, user }));
     res.send(result);
 });
 

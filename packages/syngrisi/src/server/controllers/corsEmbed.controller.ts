@@ -2,10 +2,8 @@ import { Response } from 'express';
 import { catchAsync, ApiError, HttpStatus } from '@utils';
 import { ExtRequest } from '@types';
 import { appSettings } from '@settings';
-import { AppSettings as AppSettingsModel } from '@models';
 import {
     CORS_EMBED_SETTING_NAME,
-    DEFAULT_CORS_EMBED_SETTINGS,
     getCorsEmbedSettings,
     normalizeCorsEmbedSettings,
     isAllowedCorsOrigin,
@@ -16,28 +14,10 @@ import {
 } from '../middlewares/corsEmbed';
 
 /**
- * Ensures the cors_embed AppSettings document exists (for upgrades before seed upsert runs).
- */
-async function ensureCorsEmbedSettingDoc(): Promise<void> {
-    const existing = await AppSettingsModel.findOne({ name: CORS_EMBED_SETTING_NAME }).lean().exec();
-    if (existing) return;
-    await AppSettingsModel.create({
-        name: CORS_EMBED_SETTING_NAME,
-        label: 'CORS & Embed',
-        description:
-            'Credentialed cross-origin API access (e.g. Accept baselines from Jenkins Allure while logged into Syngrisi). Managed via Admin → CORS & Embed.',
-        type: 'CorsEmbed',
-        value: { ...DEFAULT_CORS_EMBED_SETTINGS },
-        enabled: true,
-    });
-    await appSettings.init();
-}
-
-/**
  * GET /v1/cors-embed — admin: current settings.
  */
 export const getSettings = catchAsync(async (_req: ExtRequest, res: Response) => {
-    await ensureCorsEmbedSettingDoc();
+    await appSettings.ensureDefault(CORS_EMBED_SETTING_NAME);
     const value = await getCorsEmbedSettings();
     res.send({ name: CORS_EMBED_SETTING_NAME, value });
 });
@@ -59,7 +39,7 @@ export const updateSettings = catchAsync(async (req: ExtRequest, res: Response) 
             'csrfRequired must be true when sameSite is "none"',
         );
     }
-    await ensureCorsEmbedSettingDoc();
+    await appSettings.ensureDefault(CORS_EMBED_SETTING_NAME);
     await appSettings.set(CORS_EMBED_SETTING_NAME, normalized);
     res.send({ name: CORS_EMBED_SETTING_NAME, value: normalized });
 });

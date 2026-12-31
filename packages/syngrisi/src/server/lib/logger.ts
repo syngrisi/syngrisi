@@ -1,18 +1,63 @@
+import { Writable } from 'node:stream';
 import winston, { Logger as WinstonLogger } from 'winston';
-import 'winston-mongodb';
 import { colors } from '@utils/colors';
 import formatISOToDateTime from '@utils/formatISOToDateTime';
 import { config } from '@config';
 import { LogOpts } from '@types';
 import { ApiError } from '../utils';
-import { env } from "@env";
+import { env } from '@env';
+import { getMongoDb } from './mongoStorage';
 
 const logLevel: string = env.SYNGRISI_LOG_LEVEL;
 
 interface LoggerOptions {
-    dbConnectionString: string;
+    dbConnectionString?: string;
 }
-function createWinstonLogger(opts: LoggerOptions): WinstonLogger {
+
+type FormattedLogEntry = {
+    level: string;
+    message: unknown;
+    metadata: {
+        user?: string;
+        ref?: string;
+        msgType?: string;
+        itemType?: string;
+        scope?: string;
+        timestamp: string;
+        ms?: string;
+    };
+};
+
+function createMongoLogStream(): Writable {
+    return new Writable({
+        write(chunk: Buffer | string, _encoding, callback) {
+            try {
+                const db = getMongoDb();
+                if (db) {
+                    const parsed = JSON.parse(String(chunk)) as {
+                        timestamp?: string;
+                        level?: string;
+                        message?: unknown;
+                        metadata?: Record<string, unknown>;
+                    };
+                    db.collection('vrslogs').insertOne({
+                        timestamp: parsed.timestamp ? new Date(parsed.timestamp) : new Date(),
+                        level: String(parsed.level ?? 'info'),
+                        message: typeof parsed.message === 'string'
+                            ? parsed.message
+                            : JSON.stringify(parsed.message ?? ''),
+                        meta: parsed.metadata && typeof parsed.metadata === 'object' ? parsed.metadata : {},
+                    }).catch(() => {});
+                }
+            } catch {
+                // Never fail logging on malformed payload or transient DB disconnect
+            }
+            callback();
+        },
+    });
+}
+
+function createWinstonLogger(): WinstonLogger {
     if (env.SYNGRISI_DISABLE_LOGS) {
         return winston.createLogger({ transports: [], silent: true });
     }
@@ -25,7 +70,8 @@ function createWinstonLogger(opts: LoggerOptions): WinstonLogger {
                 winston.format.timestamp(),
                 winston.format.ms(),
                 winston.format.metadata(),
-                winston.format.printf((info: any) => {
+                winston.format.printf((rawInfo) => {
+                    const info = rawInfo as unknown as FormattedLogEntry;
                     const user = info.metadata.user ? colors.blue(` <${info.metadata.user}>`) : '';
                     const ref = info.metadata.ref ? colors.gray(` ${info.metadata.ref}`) : '';
                     const msgType = info.metadata.msgType ? ` ${info.metadata.msgType}` : '';
@@ -33,10 +79,10 @@ function createWinstonLogger(opts: LoggerOptions): WinstonLogger {
                     const scope = info.metadata.scope ? colors.magenta(` [${info.metadata.scope}]`) : '';
                     const msg = typeof info.message === 'object'
                         ? `\n${JSON.stringify(info.message, null, 2)}`
-                        : info.message;
+                        : String(info.message);
 
                     return `${info.level} ${scope}${formatISOToDateTime(info.metadata.timestamp)} `
-                        + `${info.metadata.ms}${user}${ref}${msgType}${itemType} '${msg}'`;
+                        + `${info.metadata.ms ?? ''}${user}${ref}${msgType}${itemType} '${msg}'`;
                 }),
                 winston.format.padLevels(),
             ),
@@ -45,19 +91,16 @@ function createWinstonLogger(opts: LoggerOptions): WinstonLogger {
 
     // Persist to Mongo only when explicitly enabled (off by default).
     // Always skipped in test mode to avoid polluting vrslogs with framework diagnostics.
-    if (env.SYNGRISI_LOG_TO_DB && !env.SYNGRISI_TEST_MODE) {
+    if (!env.SYNGRISI_LOCAL_DIR && env.SYNGRISI_LOG_TO_DB && !env.SYNGRISI_TEST_MODE) {
         transports.push(
-            new winston.transports.MongoDB({
+            new winston.transports.Stream({
                 level: logLevel || 'debug',
                 format: winston.format.combine(
+                    winston.format.metadata(),
                     winston.format.timestamp(),
                     winston.format.json(),
-                    winston.format.metadata(),
                 ),
-                options: {
-                },
-                db: opts.dbConnectionString,
-                collection: 'vrslogs',
+                stream: createMongoLogStream(),
             }),
         );
     }
@@ -68,8 +111,9 @@ function createWinstonLogger(opts: LoggerOptions): WinstonLogger {
 class Logger {
     private winstonLogger: WinstonLogger;
 
-    constructor(opts: LoggerOptions = { dbConnectionString: config.connectionString }) {
-        this.winstonLogger = createWinstonLogger(opts);
+    constructor(_opts: LoggerOptions = { dbConnectionString: config.connectionString }) {
+        void _opts;
+        this.winstonLogger = createWinstonLogger();
     }
 
     private static mergeMeta(objects: LogOpts[]): LogOpts {
@@ -78,11 +122,11 @@ class Logger {
         }, {});
     }
 
-    private static sanitizeForLog(obj: any): any {
+    private static sanitizeForLog(obj: unknown): LogOpts {
         try {
-            return JSON.parse(JSON.stringify(obj));
+            return JSON.parse(JSON.stringify(obj)) as LogOpts;
         } catch {
-            return String(obj);
+            return { raw: String(obj) } as unknown as LogOpts;
         }
     }
 
@@ -97,7 +141,6 @@ class Logger {
         let code = 0;
         if ((msg instanceof Object)) {
             try {
-                // Try to sanitize first to avoid BSON errors during stringify
                 message = JSON.stringify(Logger.sanitizeForLog(msg));
             } catch {
                 message = String(msg);

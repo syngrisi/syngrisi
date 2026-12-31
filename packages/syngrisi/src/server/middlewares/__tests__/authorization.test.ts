@@ -1,99 +1,67 @@
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { Request, RequestHandler, Response } from 'express';
 import { ApiError } from '@utils';
 import { appSettings } from '@settings';
 import { authorization } from '../authorization';
 
-// authorization(type) reads appSettings.isAuthEnabled() (an imported
-// singleton); monkey-patch it per test and restore the original after.
-const originalIsAuthEnabled = appSettings.isAuthEnabled;
+const response = {} as Response;
 
-after(() => {
-    (appSettings as any).isAuthEnabled = originalIsAuthEnabled;
-});
+function requestWithRole(role: string | undefined): Request {
+    return (role === undefined ? {} : { user: { username: 'test-user', role } }) as Request;
+}
 
-const setAuthEnabled = (enabled: boolean) => {
-    (appSettings as any).isAuthEnabled = async () => enabled;
-};
+function callMiddleware(middleware: RequestHandler, role: string | undefined): Promise<unknown> {
+    return new Promise((resolve) => {
+        middleware(requestWithRole(role), response, resolve);
+    });
+}
 
-// The 'admin'/'user' handlers are genuinely async, so a thrown ApiError
-// inside them becomes a rejected promise that catchAsync forwards to next(err).
-const callAsyncMiddleware = (middleware: any, req: any) => new Promise<any>((resolve) => {
-    const next = (err?: unknown) => resolve(err);
-    middleware(req, {} as any, next);
-});
+const roleExpectations = [
+    { role: 'admin', admin: true, user: true },
+    { role: 'reviewer', admin: false, user: true },
+    { role: 'user', admin: false, user: true },
+    { role: 'guest', admin: false, user: false },
+    { role: 'unknown-role', admin: false, user: false },
+    { role: undefined, admin: false, user: false },
+];
 
-test('authorization("admin"): auth enabled + role "admin" -> next() called with no error', async () => {
-    setAuthEnabled(true);
-    const middleware = authorization('admin');
-    const err = await callAsyncMiddleware(middleware, { user: { username: 'u', role: 'admin' } });
-    assert.equal(err, undefined);
-});
+for (const type of ['admin', 'user'] as const) {
+    for (const authEnabled of [true, false]) {
+        for (const expectation of roleExpectations) {
+            const { role } = expectation;
 
-test('authorization("admin"): auth enabled + role "user" -> next(err) with FORBIDDEN wrong Role', async () => {
-    setAuthEnabled(true);
-    const middleware = authorization('admin');
-    const err = await callAsyncMiddleware(middleware, { user: { username: 'u', role: 'user' } });
-    assert.ok(err instanceof ApiError);
-    assert.equal((err as ApiError).statusCode, 403);
-    assert.match((err as ApiError).message, /wrong Role/);
-});
+            test(`authorization(${type}) with auth ${authEnabled} and role ${role}`, async (t) => {
+                const setting = t.mock.method(appSettings, 'isAuthEnabled', async () => authEnabled);
+                const error = await callMiddleware(authorization(type), role);
 
-test('authorization("admin"): auth disabled -> next() called with no error regardless of role', async () => {
-    setAuthEnabled(false);
-    const middleware = authorization('admin');
-    const err = await callAsyncMiddleware(middleware, { user: { username: 'u', role: 'guest' } });
-    assert.equal(err, undefined);
-});
+                assert.equal(setting.mock.callCount(), 1);
+                if (!authEnabled || expectation[type]) {
+                    assert.equal(error, undefined);
+                } else {
+                    assert.ok(error instanceof ApiError);
+                    assert.equal(error.statusCode, 403);
+                    assert.equal(error.message, 'Authorization Error - wrong Role');
+                }
+            });
+        }
+    }
+}
 
-test('authorization("user"): role "reviewer" -> next() called with no error', async () => {
-    setAuthEnabled(true);
-    const middleware = authorization('user');
-    const err = await callAsyncMiddleware(middleware, { user: { username: 'u', role: 'reviewer' } });
-    assert.equal(err, undefined);
-});
-
-test('authorization("user"): role "user" -> next() called with no error', async () => {
-    setAuthEnabled(true);
-    const middleware = authorization('user');
-    const err = await callAsyncMiddleware(middleware, { user: { username: 'u', role: 'user' } });
-    assert.equal(err, undefined);
-});
-
-test('authorization("user"): role "guest" -> next(err) with FORBIDDEN wrong Role', async () => {
-    setAuthEnabled(true);
-    const middleware = authorization('user');
-    const err = await callAsyncMiddleware(middleware, { user: { username: 'u', role: 'guest' } });
-    assert.ok(err instanceof ApiError);
-    assert.equal((err as ApiError).statusCode, 403);
-    assert.match((err as ApiError).message, /wrong Role/);
-});
-
-test('authorization("user"): auth disabled -> next() called with no error', async () => {
-    setAuthEnabled(false);
-    const middleware = authorization('user');
-    const err = await callAsyncMiddleware(middleware, { user: { username: 'u', role: 'guest' } });
-    assert.equal(err, undefined);
-});
-
-// Unknown type: the handler registered for this branch is a *synchronous*
-// function (not async) passed through catchAsync. Because it throws before
-// the catchAsync wrapper's Promise.resolve(...) call is entered, the
-// rejection path is never reached -- the ApiError escapes as a synchronous
-// throw from the middleware call itself, it is NOT delivered via next().
-// This characterizes the actual current behavior (see NOTES in the plan-019
-// executor report) rather than routing through the next() spy.
-test('authorization("unknown-type"): throws ApiError FORBIDDEN synchronously (never reaches next())', () => {
+test('authorization throws synchronously for an unknown type', (t) => {
+    const setting = t.mock.method(appSettings, 'isAuthEnabled', async () => false);
+    const next = t.mock.fn();
     const middleware = authorization('unknown-type');
+
     assert.throws(
-        () => middleware({ user: { username: 'u', role: 'admin' } } as any, {} as any, () => {
-            throw new Error('next() should not be called for the unknown-type branch');
-        }),
-        (err: unknown) => {
-            assert.ok(err instanceof ApiError);
-            assert.equal((err as ApiError).statusCode, 403);
-            assert.match((err as ApiError).message, /wrong type of authorization/);
+        () => middleware(requestWithRole('admin'), response, next),
+        (error: unknown) => {
+            assert.ok(error instanceof ApiError);
+            assert.equal(error.statusCode, 403);
+            assert.equal(error.message, 'Authorization Error - wrong type of authorization');
             return true;
         },
     );
+    assert.equal(next.mock.callCount(), 0);
+    assert.equal(setting.mock.callCount(), 0);
 });

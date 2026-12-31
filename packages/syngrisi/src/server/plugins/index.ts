@@ -8,7 +8,7 @@ import { Request, Response, NextFunction } from 'express';
 import { env } from '@/server/envConfig';
 import log from '@logger';
 import { loadPlugins, pluginManager, hookRegistry } from './core';
-import { PluginSettings } from '@models';
+import * as pluginSettingsService from '@services/plugin-settings.service';
 import { buildPluginContext } from './sdk/context';
 import {
     AuthResult,
@@ -94,7 +94,7 @@ export async function initPlugins(): Promise<void> {
     let jwtDbSettings: Record<string, unknown> | null = null;
     let jwtDbEnabled: boolean | undefined;
     try {
-        const dbSettings = await PluginSettings.findOne({ pluginName: 'jwt-auth' }).lean();
+        const dbSettings = await pluginSettingsService.findOne({ pluginName: 'jwt-auth' });
         jwtDbSettings = dbSettings?.settings as Record<string, unknown> | undefined || null;
         jwtDbEnabled = dbSettings?.enabled;
     } catch (error) {

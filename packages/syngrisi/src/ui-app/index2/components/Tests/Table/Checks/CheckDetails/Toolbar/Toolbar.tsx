@@ -22,6 +22,7 @@ import { HistoryModal } from '@index/components/Baselines/Table/Modals/HistoryMo
 
 
 interface Props {
+    inReview?: boolean
     mainView: any
     classes: any
     curCheck: any
@@ -49,6 +50,7 @@ interface Props {
 
 export function Toolbar(
     {
+        inReview,
         mainView,
         classes,
         curCheck,
@@ -165,7 +167,7 @@ export function Toolbar(
             <Group justify="space-between" wrap="nowrap" data-check="toolbar" data-navigation-ready={navigationReady ? 'true' : 'false'}>
                 {/* Left side: Navigation arrows (fixed position) + ScreenshotDetails */}
                 <Group gap="sm" wrap="nowrap">
-                    {!isShareMode && (
+                    {!isShareMode && !inReview && (
                         <>
                             <Group gap={2} wrap="nowrap">
                                 <ActionIcon
@@ -284,7 +286,7 @@ export function Toolbar(
                     }
 
                     {
-                        !isShareMode && (
+                        !isShareMode && !inReview && (
                             <>
                                 <AcceptButton
                                     check={curCheck}
@@ -333,8 +335,12 @@ export function Toolbar(
                                         <MantineTooltip label="AI Match — find the same change across checks" withinPortal>
                                             <ActionIcon
                                                 component="a"
-                                                href={`?similarTo=${curCheck._id}`}
-                                                onClick={(e) => { e.preventDefault(); setQuery({ similarTo: String(curCheck._id), checkId: undefined, modalIsOpen: undefined }); }}
+                                                href={`/?similarTo=${curCheck._id}`}
+                                                onClick={(e) => {
+                                                    if (inReview) return;
+                                                    e.preventDefault();
+                                                    setQuery({ similarTo: String(curCheck._id), checkId: undefined, modalIsOpen: undefined });
+                                                }}
                                                 title="AI Match"
                                                 aria-label="AI Match"
                                                 variant="subtle"

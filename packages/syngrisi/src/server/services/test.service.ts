@@ -1,14 +1,14 @@
-import { Types } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { checkService } from './index';
-import { Test, Check, TestDocument } from '@models';
-import log from "../lib/logger";
+import { Test, Check, TestDocument, type FilterQuery } from '@models';
+import log from '../lib/logger';
 import { RequestUser } from '@types';
-import type { QueryFilter as FilterQuery } from 'mongoose';
 import { PaginateOptions, QueryResult } from '../models/plugins/utils';
+import { requireVisual, visualWrite } from '../lib/visual';
 
 const toObjectId = (id: string) => {
     try {
-        return new Types.ObjectId(id);
+        return new ObjectId(id);
     } catch {
         return null;
     }
@@ -27,21 +27,37 @@ const buildEmptyResult = (options: PaginateOptions): QueryResult => {
     };
 };
 
+type LegacyCheckModel = {
+    find(filter: Record<string, unknown>): {
+        distinct(field: string): Promise<Array<ObjectId | string>>;
+        exec(): Promise<Array<{ _id: unknown; actualSnapshotId: unknown }>>;
+    };
+};
+
+type LegacyTestModel = {
+    paginate(filter: FilterQuery<TestDocument>, options: PaginateOptions): Promise<QueryResult>;
+};
+
 export const resolveTestIdsByBaselineSnapshot = async (
     baselineSnapshotId?: string,
     deps: { CheckModel?: typeof Check } = {},
-): Promise<Types.ObjectId[]> => {
-    const CheckModel = deps.CheckModel || Check;
+): Promise<ObjectId[]> => {
     if (!baselineSnapshotId) return [];
     const objectId = toObjectId(baselineSnapshotId);
     if (!objectId) return [];
-    const testIds = await CheckModel.find({ baselineId: objectId }).distinct('test');
-    return testIds.map((id) => new Types.ObjectId(id));
+    const filter = { baselineId: objectId };
+    if (deps.CheckModel) {
+        const testIds = await (deps.CheckModel as unknown as LegacyCheckModel).find(filter).distinct('test');
+        return testIds.map((id) => new ObjectId(String(id)));
+    }
+    const checks = await requireVisual().many(Check, filter, {}, ['test']);
+    const testIds = new Set(checks.filter((check) => check.test != null).map((check) => String(check.test)));
+    return Array.from(testIds, (id) => new ObjectId(id));
 };
 
 type QueryTestsDeps = {
-    CheckModel?: typeof Check
-    TestModel?: typeof Test
+    CheckModel?: typeof Check;
+    TestModel?: typeof Test;
 };
 
 const queryTests = async (
@@ -50,26 +66,53 @@ const queryTests = async (
     baselineSnapshotId?: string,
     deps: QueryTestsDeps = {},
 ) => {
-    const CheckModel = deps.CheckModel || Check;
-    const TestModel = deps.TestModel || Test;
-
     if (baselineSnapshotId) {
-        const testIds = await resolveTestIdsByBaselineSnapshot(baselineSnapshotId, { CheckModel });
+        const testIds = await resolveTestIdsByBaselineSnapshot(baselineSnapshotId, deps);
         if (!testIds.length) {
             return buildEmptyResult(options);
         }
         filter._id = { $in: testIds };
     }
-    const tests = await TestModel.paginate(filter, options);
-    return tests;
+    if (deps.TestModel) {
+        return (deps.TestModel as unknown as LegacyTestModel).paginate(filter, options);
+    }
+    return requireVisual().page(Test, filter, options);
 };
 
 const queryTestsDistinct = async (filter: FilterQuery<TestDocument>, options: PaginateOptions) => {
-    const tests = await Test.paginateDistinct({filter: filter ? JSON.stringify(filter) : null}, options);
-    return tests;
+    const field = options.field || '';
+    const values = await requireVisual().distinctValues(Test, filter || {}, field);
+    const direction = (options.sortBy || '_id:desc').split(',')
+        .find((sort) => sort.startsWith('_id:')) === '_id:asc' ? 1 : -1;
+    const sortKey = (value: unknown) => {
+        if (!Array.isArray(value)) return JSON.stringify(value);
+        // MongoDB sorts arrays by the smallest or largest member.
+        const keys = value.map((member) => JSON.stringify(member)).sort();
+        return (direction === 1 ? keys[0] : keys.at(-1)) ?? '';
+    };
+    const groups = values.sort((left, right) => {
+        if (left === null) return -direction;
+        if (right === null) return direction;
+        const a = sortKey(left);
+        const b = sortKey(right);
+        return direction * (a < b ? -1 : a > b ? 1 : 0);
+    });
+    const requestedLimit = parseInt(String(options.limit), 10);
+    const limit = requestedLimit === 0 ? Number.MAX_SAFE_INTEGER : requestedLimit > 0 ? requestedLimit : 10;
+    const page = Math.max(1, parseInt(String(options.page), 10) || 1);
+    const skip = (page - 1) * limit;
+    return {
+        results: groups.slice(skip, skip + limit).filter(Boolean).map((name) => ({ name })),
+        page,
+        limit,
+        totalPages: Math.ceil(groups.length / limit),
+        totalResults: groups.length,
+        timestamp: Date.now(),
+    };
 };
 
-const remove = async (id: string, user: RequestUser) => {
+const remove = (id: string, user: RequestUser) => visualWrite(async () => {
+    const store = requireVisual();
     const logOpts = {
         scope: 'removeTest',
         itemType: 'test',
@@ -81,18 +124,18 @@ const remove = async (id: string, user: RequestUser) => {
 
     try {
         log.debug(`try to delete all checks associated to test with ID: '${id}'`, logOpts);
-        const checks = await Check.find({ test: id });
+        const checks = await store.many(Check, { test: id }, {}, ['_id']);
         for (const check of checks) {
-            await checkService.remove(check._id, user);
+            await checkService.remove(String(check._id), user);
         }
-        return Test.findByIdAndDelete(id);
+        return store.remove(Test, id);
     } catch (e: unknown) {
         log.error(`cannot remove test with id: ${id} error: ${(e instanceof Error) ? e.stack : String(e)}`, logOpts);
-        throw new Error();
+        throw e;
     }
-};
+});
 
-const accept = async (
+const accept = (
     id: string,
     user: RequestUser,
     // When provided, only these checks of the test are accepted (e.g. the "AI
@@ -101,8 +144,7 @@ const accept = async (
     // accept the whole test (unchanged behaviour).
     checkIds?: string[],
     deps: { CheckModel?: typeof Check; acceptCheck?: typeof checkService.accept } = {},
-) => {
-    const CheckModel = deps.CheckModel || Check;
+) => visualWrite(async () => {
     const acceptCheck = deps.acceptCheck || checkService.accept;
     const logOpts = {
         scope: 'acceptTest',
@@ -117,16 +159,21 @@ const accept = async (
     const filter: FilterQuery<unknown> = scoped
         ? { test: id, _id: { $in: checkIds } }
         : { test: id };
-    const checks = await CheckModel.find(filter).exec();
+    const checks = deps.CheckModel
+        ? await (deps.CheckModel as unknown as LegacyCheckModel).find(filter).exec()
+        : await requireVisual().many(Check, filter, {}, ['_id', 'actualSnapshotId']);
 
     for (const check of checks) {
-        await acceptCheck(check._id, String(check.actualSnapshotId), user);
+        await acceptCheck(String(check._id), String(check.actualSnapshotId), user);
     }
     return { message: 'success' };
-};
+});
 
-const getById = async (id: string) => Test.findById(id).exec();
-const findByRun = async (runId: string, projection = '') => Test.find({ run: runId }).select(projection).lean().exec();
+const getById = async (id: string) => requireVisual().one(Test, { _id: id });
+const findByRun = async (runId: string, projection = '') => {
+    const fields = projection.split(/\s+/).filter(Boolean);
+    return requireVisual().many(Test, { run: runId }, {}, fields.length ? fields : undefined);
+};
 
 export {
     getById,

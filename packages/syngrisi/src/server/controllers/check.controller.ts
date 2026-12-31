@@ -1,3 +1,4 @@
+import { requireVisual, visualWrite } from '../lib/visual';
 import { HttpStatus } from '@utils';
 import { ApiError, catchAsync, deserializeIfJSON, pick, removeEmptyProperties } from '@utils';
 import { genericService, checkService } from '@services';
@@ -74,7 +75,7 @@ const accept = catchAsync(async (req: ExtRequest, res: Response) => {
                 `Cross-origin Accept is not allowed for role "${req.user.role}"`,
             );
         }
-        const check = await Check.findById(id).select('status failReasons').lean().exec();
+        const check = await requireVisual().one(Check, { _id: id });
         if (!check) {
             throw new ApiError(HttpStatus.NOT_FOUND, `Cannot find check with id: ${id}`);
         }
@@ -86,7 +87,8 @@ const accept = catchAsync(async (req: ExtRequest, res: Response) => {
         }
     }
 
-    const result = await checkService.accept(id, req.body.baselineId, req.user);
+    const user = req.user;
+    const result = await visualWrite(() => checkService.accept(id, req.body.baselineId, user, req.body.expectedBaselineId));
 
     res.send(result);
 });

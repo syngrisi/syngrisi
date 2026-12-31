@@ -1,6 +1,18 @@
 import { User } from '@models';
 import testUsers from '../../../seeds/testUsers.json';
 import log from "@logger";
+import { ensureMongoIndexes, requireMongoDb } from '../mongoStorage';
+
+const indexedTestUserDbs = new WeakSet<object>();
+
+async function getMongoUsersCollection() {
+    const db = requireMongoDb();
+    if (!indexedTestUserDbs.has(db)) {
+        await ensureMongoIndexes(db, User.collection.name, [{ properties: ['username'], unique: true }]);
+        indexedTestUserDbs.add(db);
+    }
+    return db.collection(User.collection.name);
+}
 
 const logOpts = {
     scope: 'on_start',
@@ -55,13 +67,14 @@ export async function createTestsUsers(): Promise<void> {
     log.debug('creating tests users', logOpts);
     try {
         const createdApiKeys: string[] = [];
+        const collection = await getMongoUsersCollection();
 
         for (const userData of testUsers) {
             const insertPayload = buildUserInsertPayload(userData);
-            const result = await User.updateOne(
+            const result = await collection.updateOne(
                 { username: userData.username },
                 { $setOnInsert: insertPayload },
-                { upsert: true }
+                { upsert: true },
             );
 
             if (result.upsertedCount > 0) {
@@ -82,7 +95,7 @@ export async function createTestsUsers(): Promise<void> {
                 createdApiKeys.map(async (apiKey) => {
                     const indexed = await waitForCondition(
                         async () => {
-                            const found = await User.findOne({ apiKey });
+                            const found = await collection.findOne({ apiKey }, { projection: { _id: 1 } });
                             return !!found;
                         },
                         2000, // 2 second timeout (reduced from 5s - indexing usually takes <500ms)
@@ -98,8 +111,8 @@ export async function createTestsUsers(): Promise<void> {
             log.info(`✓ All test users indexed and findable by apiKey: ${allIndexed}`, logOpts);
         }
 
-        const users = await User.find({});
-        log.info(`Total users in DB: ${users.length}`, logOpts);
+        const totalUsers = await collection.countDocuments({});
+        log.info(`Total users in DB: ${totalUsers}`, logOpts);
     } catch (e) {
         console.warn(e);
         log.error(`Failed to create test users: ${e}`, logOpts);

@@ -26,7 +26,8 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
             }}
         >
             <QueryClientProvider client={queryClient}>
-                <BrowserRouter>
+                {/* Keep check navigation responsive during frequent viewer updates. */}
+                <BrowserRouter useTransitions={false}>
                     <App />
                 </BrowserRouter>
             </QueryClientProvider>

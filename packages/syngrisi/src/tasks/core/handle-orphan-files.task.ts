@@ -3,8 +3,9 @@ import { promises as fsp } from 'fs';
 import path from 'path';
 import { config } from '@config';
 import { createTable } from '@utils/stringTable';
+import { requireMongoDb } from '../../server/lib/mongoStorage';
+import { isStagingSnapshotFile } from '../../server/services/snapshot-file.service';
 import { IOutputWriter } from '../lib/output-writer';
-import { Snapshot } from '../lib';
 
 /**
  * Format bytes to human readable format
@@ -35,6 +36,56 @@ function parseHrtimeToSeconds(hrtime: any) {
 
 export interface HandleOrphanFilesOptions {
     dryRun: boolean;
+    minAgeMs?: number;
+}
+
+const DEFAULT_ORPHAN_MIN_AGE_MS = 60_000;
+
+function resolveMinAgeMs(minAgeMs?: number): number {
+    if (typeof minAgeMs === 'number' && Number.isFinite(minAgeMs)) {
+        return Math.max(0, minAgeMs);
+    }
+    if (process.env.SYNGRISI_ORPHAN_MIN_AGE_MS !== undefined) {
+        return Math.max(0, Number(process.env.SYNGRISI_ORPHAN_MIN_AGE_MS) || 0);
+    }
+    return DEFAULT_ORPHAN_MIN_AGE_MS;
+}
+
+async function removeOrphanFileIfEligible(
+    filename: string,
+    minAgeMs: number,
+): Promise<'removed' | 'skipped' | 'missing'> {
+    if (isStagingSnapshotFile(filename)) {
+        return 'skipped';
+    }
+    const filePath = path.join(config.defaultImagesPath, filename);
+    let stats;
+    try {
+        stats = await fsp.stat(filePath);
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+            return 'missing';
+        }
+        throw error;
+    }
+    if (minAgeMs > 0 && (Date.now() - stats.mtimeMs) < minAgeMs) {
+        return 'skipped';
+    }
+    const nowReferenced = await requireMongoDb()
+        .collection('vrssnapshots')
+        .findOne({ filename }, { projection: { _id: 1 } });
+    if (nowReferenced) {
+        return 'skipped';
+    }
+    try {
+        await fsp.unlink(filePath);
+        return 'removed';
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+            return 'missing';
+        }
+        throw error;
+    }
 }
 
 /**
@@ -68,11 +119,11 @@ export async function handleOrphanFilesTask(
         output.write('> get all snapshot filenames from database');
         // Use cursor to avoid 16MB distinct() limit
         const snapshotFilenames = new Set<string>();
-        const cursor = Snapshot.find().select('filename').cursor();
+        const cursor = requireMongoDb().collection('vrssnapshots').find({}, { projection: { filename: 1 } });
 
         let processedCount = 0;
         for await (const doc of cursor) {
-            if (doc.filename) {
+            if (typeof doc.filename === 'string' && doc.filename) {
                 snapshotFilenames.add(doc.filename);
             }
             processedCount++;
@@ -147,28 +198,32 @@ export async function handleOrphanFilesTask(
         }
 
         if (!options.dryRun) {
+            const minAgeMs = resolveMinAgeMs(options.minAgeMs);
             output.write('\nSTAGE #2 Remove orphan files\n');
 
-            output.write(`> removing ${orphanFiles.length} orphan files`);
+            output.write(`> removing ${orphanFiles.length} orphan files (minAgeMs=${minAgeMs})`);
 
             // Process files in batches to avoid overwhelming the file system
             const batchSize = 100;
             let removedCount = 0;
-            let failedFiles: string[] = [];
+            let skippedCount = 0;
+            const failedFiles: string[] = [];
 
             for (let i = 0; i < orphanFiles.length; i += batchSize) {
                 const batch = orphanFiles.slice(i, i + batchSize);
                 output.write(`>> processing batch ${Math.floor(i / batchSize) + 1}/${Math.ceil(orphanFiles.length / batchSize)}`);
 
                 const results = await Promise.allSettled(
-                    batch.map((filename: string) =>
-                        fsp.unlink(path.join(config.defaultImagesPath, filename))
-                    )
+                    batch.map((filename: string) => removeOrphanFileIfEligible(filename, minAgeMs))
                 );
 
                 results.forEach((result, index) => {
                     if (result.status === 'fulfilled') {
-                        removedCount++;
+                        if (result.value === 'removed') {
+                            removedCount++;
+                        } else if (result.value === 'skipped') {
+                            skippedCount++;
+                        }
                     } else {
                         failedFiles.push(batch[index]);
                         output.write(`>>> failed to remove: ${batch[index]}`);
@@ -177,6 +232,9 @@ export async function handleOrphanFilesTask(
             }
 
             output.write(`>> successfully removed: ${removedCount} files`);
+            if (skippedCount > 0) {
+                output.write(`>> skipped protected/recent/newly-referenced files: ${skippedCount}`);
+            }
             if (failedFiles.length > 0) {
                 output.write(`>> failed to remove: ${failedFiles.length} files`);
                 output.write(`>> failed files list:`);

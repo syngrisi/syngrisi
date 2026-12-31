@@ -1,11 +1,11 @@
+import { requireVisual } from '../lib/visual';
 import { Check } from '@models';
-import { Schema } from 'mongoose';
-
+import type { CheckDocument } from '../models/Check.model';
 
 type statusType = 'Bug' | 'Accepted' | 'Unaccepted' | 'Partially';
 
-export const calculateAcceptedStatus = async function calculateAcceptedStatus(testId: string | Schema.Types.ObjectId): Promise<statusType> {
-    const checksInTest = await Check.find({ test: testId });
+export const calculateAcceptedStatus = async function calculateAcceptedStatus(testId: string | CheckDocument['test']): Promise<statusType> {
+    const checksInTest = await requireVisual().many(Check, { test: testId }, {}, ['markedAs']);
     const statuses = checksInTest.map((x) => x.markedAs);
     if (statuses.length < 1) {
         return 'Unaccepted';
@@ -17,6 +17,5 @@ export const calculateAcceptedStatus = async function calculateAcceptedStatus(te
     if (statuses.every((x) => x === 'accepted')) {
         testCalculatedStatus = 'Accepted';
     }
-    // console.log({ testCalculatedStatus });
     return testCalculatedStatus;
 };

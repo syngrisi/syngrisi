@@ -1,7 +1,7 @@
-import type { Connection } from 'mongoose';
+import type { ActiveMongoDb } from '../mongoStorage';
 
 export interface MigrationContext {
-    connection: Connection;
+    db: ActiveMongoDb;
 }
 
 export interface Migration {

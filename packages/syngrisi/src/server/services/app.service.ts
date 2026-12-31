@@ -1,11 +1,16 @@
-import { App, AppDocument } from '@models';
-import type { QueryFilter as FilterQuery } from 'mongoose';
+import { App, AppDocument, type FilterQuery } from '@models';
 import { PaginateOptions } from '@models/plugins/utils';
+import { requireVisual } from '../lib/visual';
 
-const get = async (filter:  FilterQuery<AppDocument> , options: PaginateOptions) => App.paginate(filter, options);
-const getById = async (id: string) => App.findById(id).exec();
-const getByName = async (name: string) => App.findOne({ name }).exec();
-const getTriageEnabledAppIds = async () => App.find({ triageEnabled: true }).distinct('_id');
+const get = async (filter: FilterQuery<AppDocument>, options: PaginateOptions) => (
+    requireVisual().page(App, filter, options)
+);
+const getById = async (id: string) => requireVisual().one(App, { _id: id });
+const getByName = async (name: string) => requireVisual().one(App, { name });
+const getTriageEnabledAppIds = async () => {
+    const apps = await requireVisual().many(App, { triageEnabled: true }, {}, ['_id']);
+    return apps.map((app) => app._id);
+};
 
 export {
     get,

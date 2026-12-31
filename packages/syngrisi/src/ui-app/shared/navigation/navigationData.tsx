@@ -30,6 +30,13 @@ export function navigationData(): INavDataItem[] {
             ],
         },
         {
+            title: 'Review Queue',
+            description: 'Review unresolved visual changes',
+            group: 'main',
+            icon: <IconListDetails size={18} />,
+            crumbs: [{ title: 'Review Queue', href: '/review-queue' }],
+        },
+        {
             title: 'By Runs',
             description: 'Test Results by Runs',
             group: 'main',

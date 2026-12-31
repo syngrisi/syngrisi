@@ -2,7 +2,7 @@
 // `any` is used deliberately for lightweight model/service mocks in these tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Types } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { queryTests, resolveTestIdsByBaselineSnapshot, accept } from '../test.service';
 
 // A Check model mock that honours a `{ test, _id: { $in } }` filter, so tests can
@@ -16,7 +16,7 @@ const makeAcceptCheckModel = (checks: { _id: string; actualSnapshotId: string }[
     }),
 });
 
-const makeCheckModel = (distinctResult: Types.ObjectId[]) => ({
+const makeCheckModel = (distinctResult: ObjectId[]) => ({
     find: () => ({
         distinct: async () => distinctResult,
     }),
@@ -32,7 +32,7 @@ test('queryTests returns empty result when baseline snapshot has no tests', asyn
     const result = await queryTests(
         {},
         options,
-        new Types.ObjectId().toString(),
+        new ObjectId().toString(),
         { CheckModel: makeCheckModel([]) as any },
     );
 
@@ -91,8 +91,8 @@ test('accept with an empty checkIds array accepts the whole test (no accidental 
 });
 
 test('queryTests delegates to paginate with resolved test ids', async () => {
-    const testId = new Types.ObjectId();
-    const snapshotId = new Types.ObjectId();
+    const testId = new ObjectId();
+    const snapshotId = new ObjectId();
 
     const filterCapture: any[] = [];
     const fakeTestModel = {
@@ -121,5 +121,5 @@ test('queryTests delegates to paginate with resolved test ids', async () => {
 
     assert.equal(result.totalResults, 1);
     assert.equal(filterCapture.length, 1);
-    assert.ok(filterCapture[0]._id.$in.some((id: Types.ObjectId) => id.equals(testId)));
+    assert.ok(filterCapture[0]._id.$in.some((id: ObjectId) => id.equals(testId)));
 });

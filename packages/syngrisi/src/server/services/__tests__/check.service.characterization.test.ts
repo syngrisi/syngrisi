@@ -1,34 +1,63 @@
-import { test, before, after } from 'node:test';
+import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Baseline } from '@models';
-import { enrichChecksWithCurrentAcceptance } from '../check.service';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ObjectId } from '@mikro-orm/mongodb';
 
-// enrichChecksWithCurrentAcceptance calls Baseline.aggregate(...) only when a
-// check has all ident fields (name/viewport/browserName/os/app/branch).
-// Monkey-patch it to stay DB-free; the acceptance decision in these fixtures
-// is driven entirely by the check's own baselineId (the matchesOwnBaseline
-// path), so an empty aggregate result is sufficient.
-const originalAggregate = Baseline.aggregate;
+const tmpDir = mkdtempSync(join(tmpdir(), 'syngrisi-check-char-'));
+const savedEnv = {
+    SYNGRISI_LOCAL_DIR: process.env.SYNGRISI_LOCAL_DIR,
+    SYNGRISI_TEST_MODE: process.env.SYNGRISI_TEST_MODE,
+    SYNGRISI_VISUAL_DRIVER: process.env.SYNGRISI_VISUAL_DRIVER,
+    SYNGRISI_VISUAL_SQLITE_FILE: process.env.SYNGRISI_VISUAL_SQLITE_FILE,
+    SYNGRISI_DISABLE_LOGS: process.env.SYNGRISI_DISABLE_LOGS,
+};
 
-before(() => {
-    (Baseline as any).aggregate = () => ({ exec: async () => [] });
+process.env.SYNGRISI_LOCAL_DIR = '';
+process.env.SYNGRISI_TEST_MODE = 'true';
+process.env.SYNGRISI_VISUAL_DRIVER = 'mikro-sqlite';
+process.env.SYNGRISI_VISUAL_SQLITE_FILE = join(tmpDir, 'visual.sqlite');
+process.env.SYNGRISI_DISABLE_LOGS = 'true';
+
+let visualModule: typeof import('@lib/visual');
+let enrichChecksWithCurrentAcceptance: typeof import('../check.service')['enrichChecksWithCurrentAcceptance'];
+
+before(async () => {
+    visualModule = await import('@lib/visual');
+    ({ enrichChecksWithCurrentAcceptance } = await import('../check.service'));
+    await visualModule.openVisual('');
 });
 
-after(() => {
-    (Baseline as any).aggregate = originalAggregate;
+after(async () => {
+    try {
+        await visualModule?.visual?.close();
+    } finally {
+        for (const [key, value] of Object.entries(savedEnv)) {
+            if (value === undefined) delete process.env[key];
+            else process.env[key] = value;
+        }
+        rmSync(tmpDir, { recursive: true, force: true });
+    }
 });
+
+const appId = new ObjectId().toHexString();
+const checkId = new ObjectId().toHexString();
+const snap1 = new ObjectId().toHexString();
+const snap2 = new ObjectId().toHexString();
+const snap3 = new ObjectId().toHexString();
 
 const identFields = {
     name: 'check-name',
     viewport: '1280x720',
     browserName: 'chromium',
     os: 'darwin',
-    app: 'app-1',
+    app: appId,
     branch: 'main',
 };
 
 const makeCheck = (overrides: Record<string, unknown>) => ({
-    _id: 'check-1',
+    _id: checkId,
     ...identFields,
     ...overrides,
 });
@@ -36,8 +65,8 @@ const makeCheck = (overrides: Record<string, unknown>) => ({
 test('enrichChecksWithCurrentAcceptance: accepted + actualSnapshotId matches own baselineId -> currently accepted', async () => {
     const check = makeCheck({
         markedAs: 'accepted',
-        actualSnapshotId: 'snap-1',
-        baselineId: 'snap-1',
+        actualSnapshotId: snap1,
+        baselineId: snap1,
     });
 
     const [result] = await enrichChecksWithCurrentAcceptance([check]);
@@ -49,8 +78,8 @@ test('enrichChecksWithCurrentAcceptance: accepted + actualSnapshotId matches own
 test('enrichChecksWithCurrentAcceptance: accepted + actualSnapshotId differs from known baselineId -> was accepted earlier', async () => {
     const check = makeCheck({
         markedAs: 'accepted',
-        actualSnapshotId: 'snap-2',
-        baselineId: 'snap-1',
+        actualSnapshotId: snap2,
+        baselineId: snap1,
     });
 
     const [result] = await enrichChecksWithCurrentAcceptance([check]);
@@ -62,8 +91,7 @@ test('enrichChecksWithCurrentAcceptance: accepted + actualSnapshotId differs fro
 test('enrichChecksWithCurrentAcceptance: accepted + no baseline anywhere -> neither flag set', async () => {
     const check = makeCheck({
         markedAs: 'accepted',
-        actualSnapshotId: 'snap-3',
-        // no baselineId
+        actualSnapshotId: snap3,
     });
 
     const [result] = await enrichChecksWithCurrentAcceptance([check]);
@@ -75,8 +103,8 @@ test('enrichChecksWithCurrentAcceptance: accepted + no baseline anywhere -> neit
 test('enrichChecksWithCurrentAcceptance: markedAs not "accepted" -> both flags false regardless of baseline match', async () => {
     const check = makeCheck({
         markedAs: 'pending',
-        actualSnapshotId: 'snap-1',
-        baselineId: 'snap-1',
+        actualSnapshotId: snap1,
+        baselineId: snap1,
     });
 
     const [result] = await enrichChecksWithCurrentAcceptance([check]);

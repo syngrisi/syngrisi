@@ -114,12 +114,12 @@ jobs:
           name: build-artifacts
           path: packages/
       # Ratchet gates: HARD-fail only when the pre-existing backlog GROWS. Green
-      # today (129 server-tsc / 226 lint / 0 ui-tsc); any new error/violation
+      # today (0 server-tsc / 181 lint / 0 ui-tsc); any new error/violation
       # breaks CI. When you burn the backlog down, lower the baseline numbers below.
       - name: Typecheck ratchet (must not exceed baseline)
         working-directory: packages/syngrisi
         run: |
-          TSC_BASELINE=129
+          TSC_BASELINE=0
           OUT=$(yarn typecheck 2>&1) || true
           if echo "$OUT" | grep -qE "error TS(5101|5103)"; then
             echo "$OUT" | tail -5
@@ -151,7 +151,7 @@ jobs:
       - name: Lint ratchet (must not exceed baseline)
         working-directory: packages/syngrisi
         run: |
-          LINT_BASELINE=227
+          LINT_BASELINE=181
           COUNT=$(yarn lint 2>&1 | grep -oE "[0-9]+ problems" | tail -1 | grep -oE "^[0-9]+" || echo 0)
           echo "lint problems: $COUNT (baseline $LINT_BASELINE)"
           if [ "$COUNT" -gt "$LINT_BASELINE" ]; then
@@ -168,6 +168,12 @@ jobs:
             echo "::error::ui-app explicit-any count increased to $COUNT (baseline $UI_ANY_BASELINE). Type it instead of using any; if you reduced the count, lower UI_ANY_BASELINE in .github/workflows/ci.yml."
             exit 1
           fi
+      - name: Goals matrix integrity check
+        run: yarn goals:check
+      - name: Visual regression lifecycle smoke (HARD GATE)
+        run: yarn test:visual-smoke
+        env:
+          SYNGRISI_DB_URI: mongodb://127.0.0.1:27017/SyngrisiCiVisualSmoke
       - name: Server unit tests (HARD GATE)
         run: yarn test:server
         env:

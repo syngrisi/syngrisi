@@ -94,7 +94,7 @@ export interface PluginContext {
     /** Logger instance */
     logger: Logger;
 
-    /** Available Mongoose models */
+    /** Available model descriptors */
     models: {
         User: typeof User;
         Check: typeof Check;

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Worker } from 'node:worker_threads';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -21,7 +22,44 @@ const DEFAULT_OPTIONS = {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+let cachedWorkerScript: string | null = null;
+let activeWorkers = 0;
+const waitQueue: Array<() => void> = [];
+
+const getMaxDiffConcurrency = (): number =>
+    Math.max(1, Number(process.env.SYNGRISI_DIFF_CONCURRENCY) || Math.min(8, Math.max(2, os.availableParallelism())));
+
+const getDiffTimeoutMs = (): number =>
+    Math.max(1000, Number(process.env.SYNGRISI_DIFF_TIMEOUT_MS) || 60000);
+
+const getDiffPoolStats = () => ({
+    active: activeWorkers,
+    queued: waitQueue.length,
+    maxConcurrency: getMaxDiffConcurrency(),
+});
+
+const acquireDiffSlot = async (): Promise<void> => {
+    if (activeWorkers < getMaxDiffConcurrency()) {
+        activeWorkers += 1;
+        return;
+    }
+    await new Promise<void>((resolve) => {
+        waitQueue.push(resolve);
+    });
+};
+
+const releaseDiffSlot = (): void => {
+    activeWorkers = Math.max(0, activeWorkers - 1);
+    while (waitQueue.length > 0 && activeWorkers < getMaxDiffConcurrency()) {
+        const next = waitQueue.shift()!;
+        activeWorkers += 1;
+        next();
+    }
+};
+
 const resolveWorkerScript = (): string | null => {
+    if (cachedWorkerScript) return cachedWorkerScript;
+
     const candidates = [
         // 1. Local development (relative to original source file)
         path.join(__dirname, 'imageDiffWorker.js'),
@@ -42,7 +80,10 @@ const resolveWorkerScript = (): string | null => {
     }
 
     for (const candidate of candidates) {
-        if (fs.existsSync(candidate)) return candidate;
+        if (fs.existsSync(candidate)) {
+            cachedWorkerScript = candidate;
+            return cachedWorkerScript;
+        }
     }
 
     return null;
@@ -58,41 +99,66 @@ const normalizeOptions = (options: any = {}) => {
     };
 };
 
-const runDiffInWorker = (baselineOrigin: Buffer, actualOrigin: Buffer, options: any) => new Promise<any>((resolve, reject) => {
+const runDiffInWorker = async (baselineOrigin: Buffer, actualOrigin: Buffer, options: any): Promise<any> => {
     const script = resolveWorkerScript();
     if (!script) throw new Error('Image diff worker script is missing');
 
-    const worker = new Worker(script, {
-        workerData: {
-            baselineOrigin,
-            actualOrigin,
-            options: normalizeOptions(options),
-        }
-    });
+    await acquireDiffSlot();
+    try {
+        return await new Promise<any>((resolve, reject) => {
+            let settled = false;
 
-    worker.on('message', (message: any) => {
-        if (!message.ok) {
-            reject(new Error(message.error || 'Image diff worker failed'));
-            return;
-        }
-        const diff = message.result || {};
-        if (message.diffBuffer) {
-            const bufferCopy = Buffer.from(message.diffBuffer);
-            diff.getBuffer = () => bufferCopy;
-        }
-        resolve(diff);
-    });
+            const worker = new Worker(script, {
+                workerData: {
+                    baselineOrigin,
+                    actualOrigin,
+                    options: normalizeOptions(options),
+                },
+            });
 
-    worker.on('error', (err) => {
-        reject(err);
-    });
+            const timeoutId = setTimeout(() => {
+                if (settled) return;
+                settled = true;
+                void worker.terminate().catch(() => {});
+                reject(new Error('Image diff worker timed out'));
+            }, getDiffTimeoutMs());
 
-    worker.on('exit', (code) => {
-        if (code !== 0) {
-            reject(new Error(`Image diff worker stopped with exit code ${code}`));
-        }
-    });
-});
+            const settle = (fn: () => void) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timeoutId);
+                fn();
+            };
+
+            worker.on('message', (message: any) => {
+                if (!message.ok) {
+                    settle(() => reject(new Error(message.error || 'Image diff worker failed')));
+                    return;
+                }
+                const diff = message.result || {};
+                if (message.diffBuffer) {
+                    const bufferCopy = Buffer.from(message.diffBuffer);
+                    diff.getBuffer = () => bufferCopy;
+                }
+                settle(() => resolve(diff));
+            });
+
+            worker.on('error', (err) => {
+                settle(() => reject(err));
+            });
+
+            worker.on('exit', (code) => {
+                if (code !== 0) {
+                    settle(() => reject(new Error(`Image diff worker stopped with exit code ${code}`)));
+                } else {
+                    settle(() => reject(new Error('Image diff worker exited before returning a result')));
+                }
+            });
+        });
+    } finally {
+        releaseDiffSlot();
+    }
+};
 
 async function getDiff(baselineOrigin: any, actualOrigin: any, opts: any = {}): Promise<any> {
     const logOpts = {
@@ -120,4 +186,4 @@ async function getDiff(baselineOrigin: any, actualOrigin: any, opts: any = {}): 
     }
 }
 
-export { getDiff };
+export { getDiff, getDiffPoolStats };

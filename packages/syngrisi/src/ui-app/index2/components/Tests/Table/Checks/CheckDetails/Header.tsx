@@ -11,7 +11,11 @@ import { OsIcon } from '@shared/components/Check/OsIcon';
 import { BrowserIcon } from '@shared/components/Check/BrowserIcon';
 import { formatToleranceThreshold, getStatusMessage } from '@shared/utils/utils';
 
+import { CaptureHints } from './CaptureHints';
+import type { captureHints } from './getCaptureHints';
+
 interface Props {
+    hints?: ReturnType<typeof captureHints>
     classes: any
     currentCheck: any
     toleranceThreshold?: number
@@ -55,6 +59,7 @@ function buildCheckMarkdown(check: any): string {
 export const Header = React.memo(function Header(
     {
         classes,
+        hints = [],
         currentCheck,
         toleranceThreshold = 0,
         toleranceSource,
@@ -110,6 +115,7 @@ export const Header = React.memo(function Header(
                         <TriageVerdict check={currentCheck} size="lg" />
                     </Group>
                 </Tooltip>
+                <CaptureHints key={currentCheck._id} hints={hints} />
 
                 <Group
                     wrap="nowrap"

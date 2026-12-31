@@ -1,6 +1,7 @@
+import { requireVisual } from '../lib/visual';
 import fs from 'fs/promises';
 import path from 'path';
-import { Types } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { DomSnapshot, DomSnapshotDocument } from '@models';
 import { config } from '@config';
 import {
@@ -10,6 +11,10 @@ import {
     calculateHash,
 } from '@utils/domDumpUtils';
 import log from '@logger';
+import { errMsg } from '@utils/errMsg';
+
+const insert = async (data: Partial<DomSnapshotDocument>): Promise<DomSnapshotDocument> =>
+    requireVisual().insert(DomSnapshot, data);
 
 /**
  * Parameters for creating a DOM snapshot
@@ -29,6 +34,7 @@ interface CreateDomSnapshotParams {
  * @returns Created DomSnapshot document or null if no content
  */
 export async function createDomSnapshot(params: CreateDomSnapshotParams): Promise<DomSnapshotDocument | null> {
+    const store = requireVisual();
     const { checkId, baselineId, type, content, compressionHeader } = params;
 
     // Prepare content for storage
@@ -47,14 +53,14 @@ export async function createDomSnapshot(params: CreateDomSnapshotParams): Promis
     const hash = calculateHash(contentString);
 
     // Check for existing snapshot with same hash (deduplication)
-    const existingSnapshot = await DomSnapshot.findOne({ hash });
+    const existingSnapshot = await store.one(DomSnapshot, { hash });
     if (existingSnapshot) {
         log.debug(`Found existing DOM snapshot with hash ${hash}, creating reference`);
 
         // Create new record pointing to existing file
-        const snapshot = await DomSnapshot.create({
-            checkId: new Types.ObjectId(checkId),
-            baselineId: baselineId ? new Types.ObjectId(baselineId) : undefined,
+        const snapshot = await insert({
+            checkId: new ObjectId(checkId),
+            baselineId: baselineId ? new ObjectId(baselineId) : undefined,
             type,
             filename: existingSnapshot.filename,
             hash,
@@ -74,13 +80,14 @@ export async function createDomSnapshot(params: CreateDomSnapshotParams): Promis
     const filePath = path.join(config.domSnapshotsPath, filename);
 
     // Write to file
-    await fs.writeFile(filePath, buffer);
+    await fs.writeFile(filePath, buffer, { flag: 'wx' });
+    store.afterRollback(() => fs.rm(filePath, { force: true }));
     log.debug(`Saved DOM snapshot to ${filePath} (${compressedSize} bytes compressed, ${originalSize} bytes original)`);
 
     // Create database record
-    const snapshot = await DomSnapshot.create({
-        checkId: new Types.ObjectId(checkId),
-        baselineId: baselineId ? new Types.ObjectId(baselineId) : undefined,
+    const snapshot = await insert({
+        checkId: new ObjectId(checkId),
+        baselineId: baselineId ? new ObjectId(baselineId) : undefined,
         type,
         filename,
         hash,
@@ -99,7 +106,7 @@ export async function createDomSnapshot(params: CreateDomSnapshotParams): Promis
  * @returns Parsed DOM content or null
  */
 export async function getDomContent(snapshotId: string): Promise<object | null> {
-    const snapshot = await DomSnapshot.findById(snapshotId);
+    const snapshot = await requireVisual().one(DomSnapshot, { _id: snapshotId });
     if (!snapshot) {
         log.warn(`DOM snapshot not found: ${snapshotId}`);
         return null;
@@ -118,7 +125,7 @@ export async function getDomContentBySnapshot(snapshot: DomSnapshotDocument): Pr
         const buffer = await fs.readFile(filePath);
         return deserializeFromStorage(buffer, snapshot.compressed);
     } catch (e) {
-        log.error(`Failed to read DOM snapshot file: ${filePath}`, e);
+        log.error(`Failed to read DOM snapshot file: ${filePath}: ${errMsg(e)}`);
         return null;
     }
 }
@@ -134,10 +141,7 @@ export async function getDomSnapshotByCheckId(
     checkId: string,
     type: 'actual' | 'baseline' = 'actual'
 ): Promise<DomSnapshotDocument | null> {
-    return DomSnapshot.findOne({
-        checkId: new Types.ObjectId(checkId),
-        type,
-    });
+    return requireVisual().one(DomSnapshot, { checkId, type });
 }
 
 /**
@@ -147,10 +151,7 @@ export async function getDomSnapshotByCheckId(
  * @returns DomSnapshot document or null
  */
 export async function getDomSnapshotByBaselineId(baselineId: string): Promise<DomSnapshotDocument | null> {
-    return DomSnapshot.findOne({
-        baselineId: new Types.ObjectId(baselineId),
-        type: 'baseline',
-    });
+    return requireVisual().one(DomSnapshot, { baselineId, type: 'baseline' });
 }
 
 /**
@@ -171,10 +172,17 @@ export async function linkDomSnapshotToBaseline(
         return null;
     }
 
+    return referenceDom(actualSnapshot, baselineId);
+}
+
+export async function referenceDom(actualSnapshot: DomSnapshotDocument, baselineId: string) {
+    const existing = await getDomSnapshotByBaselineId(baselineId);
+    if (existing) return existing;
+
     // Create baseline snapshot record pointing to same file
-    const baselineSnapshot = await DomSnapshot.create({
-        checkId: new Types.ObjectId(checkId),
-        baselineId: new Types.ObjectId(baselineId),
+    const baselineSnapshot = await insert({
+        checkId: actualSnapshot.checkId,
+        baselineId: new ObjectId(baselineId),
         type: 'baseline',
         filename: actualSnapshot.filename,
         hash: actualSnapshot.hash,
@@ -187,65 +195,29 @@ export async function linkDomSnapshotToBaseline(
     return baselineSnapshot;
 }
 
-/**
- * Removes DOM snapshots for a check
- *
- * @param checkId - Check document ID
- */
-export async function removeDomSnapshotsByCheckId(checkId: string): Promise<void> {
-    const snapshots = await DomSnapshot.find({ checkId: new Types.ObjectId(checkId) });
+async function removeDomSnapshots(filter: { checkId: ObjectId } | { baselineId: ObjectId }) {
+    const store = requireVisual();
+    // A baseline can outlive its source check. Only remove the source's own DOM.
+    const snapshots = await store.many(DomSnapshot, { ...filter, type: 'checkId' in filter ? 'actual' : 'baseline' });
 
     for (const snapshot of snapshots) {
-        // Check if file is used by other snapshots
-        const otherSnapshots = await DomSnapshot.countDocuments({
-            filename: snapshot.filename,
-            _id: { $ne: snapshot._id },
-        });
-
-        if (otherSnapshots === 0) {
-            // Safe to delete file
-            const filePath = path.join(config.domSnapshotsPath, snapshot.filename);
-            try {
-                await fs.unlink(filePath);
-                log.debug(`Deleted DOM snapshot file: ${filePath}`);
-            } catch (e) {
-                log.warn(`Failed to delete DOM snapshot file: ${filePath}`, e);
-            }
-        }
-
-        await snapshot.deleteOne();
+        const filename = snapshot.filename;
+        const cleanup = async () => {
+            const others = { filename, _id: { $ne: snapshot._id } };
+            if (await store.one(DomSnapshot, others)) return;
+            await fs.rm(path.join(config.domSnapshotsPath, filename), { force: true })
+                .catch(error => log.warn('Could not remove DOM snapshot: ' + String(error)));
+        };
+        await store.remove(DomSnapshot, snapshot._id);
+        store.afterCommit(cleanup);
     }
 }
 
-/**
- * Removes DOM snapshots for a baseline
- *
- * @param baselineId - Baseline document ID
- */
-export async function removeDomSnapshotsByBaselineId(baselineId: string): Promise<void> {
-    const snapshots = await DomSnapshot.find({ baselineId: new Types.ObjectId(baselineId) });
+export const removeDomSnapshotsByCheckId = (checkId: string) =>
+    removeDomSnapshots({ checkId: new ObjectId(checkId) });
 
-    for (const snapshot of snapshots) {
-        // Check if file is used by other snapshots
-        const otherSnapshots = await DomSnapshot.countDocuments({
-            filename: snapshot.filename,
-            _id: { $ne: snapshot._id },
-        });
-
-        if (otherSnapshots === 0) {
-            // Safe to delete file
-            const filePath = path.join(config.domSnapshotsPath, snapshot.filename);
-            try {
-                await fs.unlink(filePath);
-                log.debug(`Deleted DOM snapshot file: ${filePath}`);
-            } catch (e) {
-                log.warn(`Failed to delete DOM snapshot file: ${filePath}`, e);
-            }
-        }
-
-        await snapshot.deleteOne();
-    }
-}
+export const removeDomSnapshotsByBaselineId = (baselineId: string) =>
+    removeDomSnapshots({ baselineId: new ObjectId(baselineId) });
 
 export const domSnapshotService = {
     createDomSnapshot,
@@ -254,6 +226,7 @@ export const domSnapshotService = {
     getDomSnapshotByCheckId,
     getDomSnapshotByBaselineId,
     linkDomSnapshotToBaseline,
+    referenceDom,
     removeDomSnapshotsByCheckId,
     removeDomSnapshotsByBaselineId,
 };

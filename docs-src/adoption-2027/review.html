@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Visual review · Syngrisi</title>
+<style>
+:root{--ink:#141d2c;--muted:#525e72;--line:#dbe1eb;--surface:#f5f7fb;--blue:#254bdc;--mint:#dbf6ea;--pink:#ae2551}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:#fff;font:15px/1.5 system-ui,sans-serif}
+button,a,summary{touch-action:manipulation}a{color:var(--blue);text-underline-offset:3px}
+button{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid var(--line);border-radius:8px;padding:9px 13px;font-weight:650}
+button:hover{border-color:var(--blue)}button:disabled{cursor:default;opacity:.5}
+:focus-visible{outline:3px solid #6080ff;outline-offset:3px}
+header{border-bottom:1px solid var(--line)}
+.wrap{max-width:1360px;margin:auto;padding-inline:clamp(16px,4vw,60px)}
+.top{min-height:66px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-block:10px}
+.brand{font-size:20px;font-weight:800;letter-spacing:-.04em}
+.brand svg{width:30px;height:30px;vertical-align:middle;margin-right:8px}
+main{padding-block:30px 48px}
+.heading,.detail-head,.actions,.decision,.caption{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(31px,5vw,48px);letter-spacing:-.055em;line-height:1.15}h2{font-size:24px;letter-spacing:-.035em}
+.muted{color:var(--muted)}.heading p{margin-top:7px}
+.progress{min-width:160px;font-size:13px;font-weight:650}progress{display:block;width:100%;height:9px;margin-top:5px;accent-color:var(--blue)}
+.layout{display:grid;grid-template-columns:minmax(185px,245px) minmax(0,1fr);gap:24px;margin-top:24px}
+aside,.work{border:1px solid var(--line);border-radius:14px;min-width:0}
+aside{align-self:start;padding:11px}
+summary{cursor:pointer;font-weight:750;padding:7px 9px}
+#queue{list-style:none;margin:6px 0 0;padding:0}
+#queue button{display:block;width:100%;text-align:left;border-color:transparent;padding:7px 9px;font-size:14px}
+#queue button[aria-current=true]{background:#eaf0ff;color:#18339a;border-color:#d6e0ff}
+#queue small{display:block;color:var(--muted);font-weight:500}
+.work{padding:clamp(12px,2vw,22px)}
+.kicker{font-size:13px;font-weight:650;color:var(--muted)}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figcaption{font-size:13px;font-weight:750;padding:9px 12px;border-bottom:1px solid var(--line)}
+figcaption span{font-size:11px;font-weight:500;color:var(--muted)}
+.frame{background:#e9edf6;padding:clamp(5px,1.4vw,16px);display:flex;justify-content:center}
+.shot{background:#f8f9fd;color:#152036;border:1px solid #d6ddea;border-radius:8px;overflow:hidden;width:100%;max-width:360px;font-size:clamp(9px,1.3vw,13px)}
+.shot[data-device=Phone]{max-width:235px}.shot[data-device=Tablet]{max-width:295px}
+.shopbar{background:white;padding:8px 10px;border-bottom:1px solid #e4e8f1;font-weight:800}
+.shopbody{padding:clamp(6px,1.7vw,18px)}.shopbody>b{font-size:1.4em}
+.product{margin-top:7px;border:1px solid #e1e6f0;background:white;padding:7px;border-radius:6px;display:flex;align-items:center;gap:6px;min-height:40px}
+.product i{display:block;width:20px;height:20px;flex:none;background:#dce6fc;border-radius:4px}
+.shop-total{display:flex;justify-content:space-between;gap:3px;margin-top:7px;font-weight:700;padding:3px}
+.pay{display:grid;place-items:center;text-align:center;min-height:28px;margin-top:5px;background:#3446cb;color:white;border-radius:5px;font-weight:750}
+.pay.missing{visibility:hidden}.pay.disabled{background:#b9c1dd;color:#303e65}
+.slot{position:relative;min-height:28px}
+.mark{outline:2px dashed var(--pink);outline-offset:2px;background-color:#fbe7ed;border-radius:4px}
+.actions{justify-content:flex-start}
+.related{padding:12px;margin-top:12px;background:var(--surface);border-radius:8px}
+.related ul{display:flex;gap:6px;flex-wrap:wrap;padding:0;margin:8px 0 0;list-style:none}
+.primary{background:var(--blue);border-color:var(--blue);color:white}.primary:hover{background:#1838b5;color:white}
+.decision{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+.feedback{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.feedback:has(span:empty){display:none}
+.feedback span,.done-tag{background:var(--mint);border-radius:6px;padding:5px 8px;font-size:13px;font-weight:650;color:#175e46}
+.confirm{padding:12px;background:#eef2ff;border-radius:8px;margin-top:12px}
+.confirm p{margin-bottom:8px}
+.done{text-align:center;padding:45px 12px}.done p{margin:8px 0 16px}
+#manual input{max-width:100%;padding:8px;border:1px solid var(--line);border-radius:5px}
+@media(max-width:700px){.layout{display:flex;flex-direction:column;gap:10px}.heading{align-items:flex-start}.progress{min-width:130px}.compare{gap:6px}aside{width:100%}#queue{max-height:210px;overflow:auto}.work{padding:11px}figcaption{padding:5px}.decision{align-items:flex-start}}
+@media(max-width:370px){.top{font-size:13px}.compare{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+<div class="brand"><svg aria-hidden="true" width="77" height="73" viewBox="0 0 77 73" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M0 3C0 1.89543 0.895431 1 2 1H52C65.8071 1 77 12.1929 77 26V70C77 71.1046 76.1046 72 75 72H25C11.1929 72 0 60.8071 0 47V3Z" fill="white"/>
+<path d="M64.3174 65.0734L14.5338 40.8697C12.645 39.9514 12.645 37.2603 14.5338 36.342L64.3174 12.1383C65.9894 11.3254 67.9353 12.5431 67.9353 14.4022V62.8096C67.9353 64.6686 65.9894 65.8863 64.3174 65.0734Z" fill="#2B8A3E" fill-opacity="0.62"/>
+<path d="M11.5532 60.8312L61.3369 36.6275C63.2257 35.7092 63.2256 33.0181 61.3369 32.0998L11.5532 7.89611C9.88129 7.08326 7.93533 8.30091 7.93533 10.16V58.5674C7.93533 60.4264 9.88129 61.6441 11.5532 60.8312Z" fill="#1C7ED6" fill-opacity="0.62"/>
+</svg>Syngrisi</div>
+<a href="try.html">Try screenshot comparison</a>
+</div></header>
+<main class="wrap">
+<div class="heading">
+<div><h1>Visual review</h1><p class="muted">Storefront demo · Release 24 · Sample screens · Decisions reset on reload</p></div>
+<div class="progress"><div id="count" role="status"></div><progress id="progress" value="0" max="12" aria-label="Checks reviewed"></progress></div>
+</div>
+<div class="layout">
+<aside aria-label="Review queue"><details id="queue-panel" open><summary>Review queue</summary><ol id="queue"></ol></details></aside>
+<section class="work" aria-label="Current check">
+<div class="feedback"><span id="feedback" role="status"></span><button id="undo" type="button" hidden>Undo last decision</button></div>
+<div id="detail">
+<div class="detail-head"><div><p id="check-meta" class="kicker"></p><h2 id="check-title" tabindex="-1"></h2></div><span id="decision-status" class="done-tag" hidden></span></div>
+<div class="compare" id="comparison"></div>
+<div class="actions">
+<button id="highlight" type="button" aria-pressed="true">Hide highlight</button>
+<button id="related-toggle" type="button" aria-expanded="false" aria-controls="related">Related changes</button>
+<button id="copy" type="button">Copy link</button>
+</div>
+<div id="manual" hidden><label>Check link <input id="link" readonly></label></div>
+<div id="related" class="related" hidden><p id="related-label" class="muted"></p><ul id="related-list"></ul></div>
+<div class="decision">
+<p class="muted" id="decision-hint">Decisions apply to this check.</p>
+<div class="actions">
+<button id="defect" type="button" class="primary">Mark as defect</button>
+<button id="accept" type="button">Accept baseline</button>
+</div>
+</div>
+<div id="confirm" class="confirm" hidden>
+<p id="confirm-text"></p>
+<div class="actions"><button id="confirm-accept" type="button" class="primary">Accept this baseline</button><button id="cancel" type="button">Cancel</button></div>
+</div>
+</div>
+<div id="complete" class="done" hidden>
+<h2 id="complete-title" tabindex="-1">Review complete</h2>
+<p id="summary" class="muted"></p>
+<button id="revisit" type="button">Open first check</button>
+</div>
+</section>
+</div>
+</main>
+<script>
+const checks = [
+    ['checkout-phone','Checkout','Phone','missing'],
+    ['checkout-tablet','Checkout','Tablet','missing'],
+    ['checkout-desktop','Checkout','Desktop','missing'],
+    ['shipping-phone','Shipping estimate','Phone','dynamic'],
+    ['shipping-tablet','Shipping estimate','Tablet','dynamic'],
+    ['shipping-desktop','Shipping estimate','Desktop','dynamic'],
+    ['cart-phone','Cart summary','Phone','planned'],
+    ['cart-tablet','Cart summary','Tablet','planned'],
+    ['cart-desktop','Cart summary','Desktop','planned'],
+    ['gift-phone','Gift checkout','Phone','disabled'],
+    ['gift-tablet','Gift checkout','Tablet','planned'],
+    ['gift-desktop','Gift checkout','Desktop','planned']
+].map(([id, title, device, kind]) => ({ id, title, device, kind }))
+
+const get = selector => document.querySelector(selector)
+const decisions = new Map()
+const history = []
+const currentFromHash = () => checks.find(check => '#' + check.id === location.hash)
+let selected = currentFromHash() || checks[0]
+let highlight = true
+
+if (matchMedia('(max-width: 700px)').matches) get('#queue-panel').open = false
+
+function select(check, focus = false) {
+    selected = check
+    const hash = check ? '#' + check.id : ''
+    if (hash !== location.hash) window.history.replaceState(null, '', location.pathname + location.search + hash)
+    get('#confirm').hidden = true
+    get('#manual').hidden = true
+    get('#related').hidden = true
+    get('#related-toggle').setAttribute('aria-expanded', 'false')
+    render()
+    if (focus) get(check ? '#check-title' : '#complete-title').focus()
+}
+
+function screenshot(check, current) {
+    const changed = current && highlight ? ' mark' : ''
+    const {device, kind, title} = check
+    const estimate = kind === 'dynamic'
+    const planned = kind === 'planned'
+    const product = estimate ? (current ? 'Arrives Thu, 18 Jun' : 'Arrives Wed, 17 Jun') : 'Studio 01 · 1 item'
+    const action = check.id.startsWith('gift') ? 'Send gift' : 'Pay $129'
+    const payClass = current && ['missing', 'disabled'].includes(kind) ? ' ' + kind : ''
+    const state = current && kind === 'missing' ? 'Payment button is absent.' :
+        current && kind === 'disabled' ? 'Gift button is disabled.' : action + ' button is active.'
+    const heading = planned && current ? (title === 'Cart summary' ? 'Your bag' : 'Send as a gift') : title
+    return `<figure>
+        <figcaption class="caption">${current ? 'Current' : 'Baseline'} <span>${device}</span></figcaption>
+        <div class="frame"><div class="shot" data-device="${device}" role="img" aria-label="${heading}. ${product}. Total $129. ${state}">
+            <div class="shopbar" aria-hidden="true">Fieldwork Store</div>
+            <div class="shopbody" aria-hidden="true">
+                <b class="${planned ? changed : ''}">${heading}</b>
+                <div class="product${estimate ? changed : ''}"><i></i>${product}</div>
+                <div class="shop-total"><span>Total</span><span>$129</span></div>
+                <div class="slot${['missing','disabled'].includes(kind) ? changed : ''}"><div class="pay${payClass}">${action}</div></div>
+            </div>
+        </div></div>
+    </figure>`
+}
+
+function renderComparison() {
+    get('#comparison').innerHTML = screenshot(selected, false) + screenshot(selected, true)
+    get('#highlight').setAttribute('aria-pressed', String(highlight))
+    get('#highlight').textContent = highlight ? 'Hide highlight' : 'Show highlight'
+}
+
+function render() {
+    const remaining = checks.length - decisions.size
+    get('#count').textContent = remaining ? remaining + ' of ' + checks.length + ' remaining' : 'All ' + checks.length + ' reviewed'
+    get('#progress').value = decisions.size
+    get('#undo').hidden = history.length === 0
+    const queueButtons = checks.map(check => {
+        const item = document.createElement('li')
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = check.title
+        if (check === selected) button.setAttribute('aria-current', 'true')
+        const meta = document.createElement('small')
+        meta.textContent = check.device + ' · ' + (decisions.get(check.id) || 'Pending')
+        button.append(meta)
+        button.onclick = () => {
+            if (matchMedia('(max-width: 700px)').matches) get('#queue-panel').open = false
+            select(check, true)
+        }
+        item.append(button)
+        return item
+    })
+    get('#queue').replaceChildren(...queueButtons)
+    get('#detail').hidden = !selected
+    get('#complete').hidden = !!selected
+    if (!selected) {
+        const defects = [...decisions.values()].filter(decision => decision === 'Defect').length
+        get('#summary').textContent = defects + ' marked as defects · ' + (decisions.size - defects) + ' baselines accepted'
+        return
+    }
+    const decision = decisions.get(selected.id)
+    get('#check-meta').textContent = 'Check ' + (checks.indexOf(selected) + 1) + ' of ' + checks.length + ' · ' + selected.device
+    get('#check-title').textContent = selected.title
+    get('#decision-status').hidden = !decision
+    get('#decision-status').textContent = decision || ''
+    get('#defect').disabled = !!decision
+    get('#accept').disabled = !!decision
+    get('#decision-hint').textContent = decision ? 'Decision recorded for this check.' : 'Decisions apply to this check.'
+    renderComparison()
+}
+
+function record(decision) {
+    if (!selected || decisions.has(selected.id)) return
+    const check = selected
+    decisions.set(check.id, decision)
+    history.push(check)
+    get('#feedback').textContent = check.title + ' · ' + check.device + ' — ' + (decision === 'Defect' ? 'marked as defect.' : 'baseline accepted.')
+    const order = checks.slice(checks.indexOf(check) + 1).concat(checks)
+    select(order.find(candidate => !decisions.has(candidate.id)), true)
+}
+
+get('#highlight').onclick = () => {
+    highlight = !highlight
+    renderComparison()
+}
+
+get('#related-toggle').onclick = event => {
+    const show = get('#related').hidden
+    get('#related').hidden = !show
+    event.currentTarget.setAttribute('aria-expanded', String(show))
+    if (!show) return
+    const candidates = checks.filter(check => check !== selected && (
+        check.kind === selected.kind || (check.id.startsWith('gift') && selected.id.startsWith('gift'))
+    ))
+    get('#related-label').textContent = candidates.length ?
+        'Sample matches. Open each check to verify the change before deciding.' : 'No related changes in this run.'
+    get('#related-list').replaceChildren(...candidates.map(check => {
+        const item = document.createElement('li')
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = check.title + ' · ' + check.device
+        button.onclick = () => select(check, true)
+        item.append(button)
+        return item
+    }))
+}
+
+get('#copy').onclick = async () => {
+    const link = new URL(location.href)
+    link.hash = selected.id
+    try {
+        await navigator.clipboard.writeText(link.href)
+        get('#feedback').textContent = location.protocol === 'file:' ? 'Local link copied. It works on this computer only.' : 'Check link copied.'
+    } catch {
+        get('#manual').hidden = false
+        get('#link').value = link.href
+        get('#link').select()
+        get('#feedback').textContent = 'Select and copy the check link.'
+    }
+}
+
+get('#defect').onclick = () => record('Defect')
+get('#accept').onclick = () => {
+    get('#confirm-text').textContent = 'Use the current ' + selected.device.toLowerCase() + ' screenshot for ' +
+        selected.title + ' as the new baseline in this demo?'
+    get('#confirm').hidden = false
+    get('#confirm-accept').focus()
+}
+get('#confirm-accept').onclick = () => record('Baseline accepted')
+get('#cancel').onclick = () => {
+    get('#confirm').hidden = true
+    get('#accept').focus()
+}
+get('#undo').onclick = () => {
+    const check = history.pop()
+    decisions.delete(check.id)
+    get('#feedback').textContent = 'Decision undone for ' + check.title + ' · ' + check.device + '.'
+    select(check, true)
+}
+get('#revisit').onclick = () => select(checks[0], true)
+window.addEventListener('hashchange', () => select(currentFromHash() || checks[0]))
+render()
+</script>
+</body>
+</html>

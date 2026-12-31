@@ -98,8 +98,11 @@ class SyngrisiApi {
 
     constructor(cfg: ConstructorParam) {
         paramsGuard(cfg, 'SyngrisiApi, constructor, cfg', ConfigSchema)
-        this.config = cfg
-        this.config.apiHash = hasha(cfg.apiKey || '')
+        this.config = {
+            ...cfg,
+            url: cfg.url.endsWith('/') ? cfg.url : `${cfg.url}/`,
+            apiHash: hasha(cfg.apiKey || ''),
+        }
     }
 
     /**

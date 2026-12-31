@@ -8,6 +8,7 @@ node_modules
 /coverage/
 /dist/
 /.snapshots-images/
+/.syngrisi-local/
 /.nyc_output/
 /src_to_json/
 logs/**

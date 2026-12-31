@@ -2,7 +2,7 @@ import { Given, When } from '@fixtures';
 import * as path from 'path';
 import * as fs from 'fs';
 import { SyngrisiDriver } from '@syngrisi/wdio-sdk';
-import * as crypto from 'crypto';
+import { MongoClient } from 'mongodb';
 
 function getCachedFileBuffer(filePath: string): Buffer {
     return fs.readFileSync(filePath);
@@ -50,8 +50,20 @@ When('I create check {string} with image {string} and tolerance {float} in run {
     await vDriver.stopTestSession();
 });
 
-When('I set baseline {string} tolerance to {float}', async function (baselineName, tolerance) {
-    const mongoose = require('mongoose');
-    const Baseline = mongoose.connection.collection('baselines');
-    await Baseline.updateOne({ name: baselineName }, { $set: { toleranceThreshold: tolerance } });
+When('I set baseline {string} tolerance to {float}', async ({ appServer }, baselineName, tolerance) => {
+    const connectionString = appServer.config?.connectionString || process.env.SYNGRISI_DB_URI;
+    if (!connectionString) {
+        throw new Error('Cannot update baseline tolerance: missing connection string');
+    }
+    const client = new MongoClient(connectionString);
+    await client.connect();
+    try {
+        const db = client.db();
+        await db.collection('vrsbaselines').updateOne(
+            { name: baselineName },
+            { $set: { toleranceThreshold: tolerance } },
+        );
+    } finally {
+        await client.close();
+    }
 });

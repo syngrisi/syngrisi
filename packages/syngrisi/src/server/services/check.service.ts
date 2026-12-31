@@ -8,21 +8,22 @@ import {
     App,
 } from '@models';
 
-import { Types, Schema } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { PaginateOptions } from '@models/plugins/utils';
-import { calculateAcceptedStatus, buildIdentObject } from '@utils';
+import { calculateAcceptedStatus, buildIdentObject, ApiError } from '@utils';
 import * as snapshotService from './snapshot.service';
 import { domSnapshotService } from './dom-snapshot.service';
-import * as orm from '@lib/dbItems';
 import log from '@lib/logger';
 import { BaselineDocument } from '@models/Baseline.model';
 import { LogOpts, RequestUser } from '@root/src/types';
 import { webhookService } from './webhook.service';
 import { compareCheck } from './comparison.service';
 import { CreateCheckParamsExtended } from '../../types/Check';
+import { localDir } from '../lib/localMode';
+import { requireVisual, visualWrite } from '../lib/visual';
 
 async function calculateTestStatus(testId: string): Promise<string> {
-    const checksInTest = await Check.find({ test: testId });
+    const checksInTest = await requireVisual().many(Check, { test: testId }, {}, ['status']);
     const statuses = checksInTest.map((x: CheckDocument) => x.status[0]);
     let testCalculatedStatus = 'Failed';
     if (statuses.every((x: string) => (x === 'new') || (x === 'passed'))) {
@@ -35,36 +36,15 @@ async function calculateTestStatus(testId: string): Promise<string> {
 }
 
 
-export interface baselineParamsType extends Document {
-    snapshootId?: string;
-    name: string;
-    app: string;
-    branch: string;
-    browserName: string;
-    browserVersion?: string;
-    browserFullVersion?: string;
-    viewport: string;
-    os: string;
-    markedAs?: 'bug' | 'accepted';
-    lastMarkedDate?: Date;
-    createdDate?: Date;
-    updatedDate?: Date;
-    markedById?: Schema.Types.ObjectId;
-    markedByUsername?: string;
-    ignoreRegions?: string;
-    boundRegions?: string;
-    matchType?: 'antialiasing' | 'nothing' | 'colors' | 'tolerant';
-    toleranceThreshold?: number;
-    meta?: object;
-    actualSnapshotId: Schema.Types.ObjectId;
-    markedDate: Date;
-}
+type BaselineParams = Pick<CheckDocument,
+    'name' | 'app' | 'branch' | 'browserName' | 'browserVersion' | 'browserFullVersion' | 'viewport' | 'os'
+    | 'markedAs' | 'markedById' | 'markedByUsername' | 'markedDate' | 'actualSnapshotId'
+>;
 
-
-const validateBaselineParam = (params: baselineParamsType): void => {
-    const mandatoryParams = ['markedAs', 'markedById', 'markedByUsername', 'markedDate'];
+const validateBaselineParam = (params: BaselineParams): void => {
+    const mandatoryParams: (keyof BaselineParams)[] = ['markedAs', 'markedById', 'markedByUsername', 'markedDate'];
     for (const param of mandatoryParams) {
-        if (!params[param as keyof baselineParamsType]) {
+        if (!params[param]) {
             const errMsg = `invalid baseline parameters, '${param}' is empty, params: ${JSON.stringify(params)}`;
             log.error(errMsg);
             throw new Error(errMsg);
@@ -72,21 +52,27 @@ const validateBaselineParam = (params: baselineParamsType): void => {
     }
 };
 
-async function createNewBaseline(params: baselineParamsType): Promise<BaselineDocument> {
+async function createNewBaseline(params: BaselineParams): Promise<BaselineDocument> {
+    const store = requireVisual();
     const logOpts = {
         scope: 'createNewBaseline',
         msgType: 'CREATE',
     };
 
-
     validateBaselineParam(params);
+    const snapshotId = params.actualSnapshotId;
+    if (!snapshotId) throw new Error('Cannot create a baseline without a snapshot');
 
-    const identFields = buildIdentObject(params);
+    const { name, viewport, browserName, os, app, branch } = params;
+    const identFields = buildIdentObject({ name, viewport, browserName, os, app: app?.toString(), branch });
 
-    const lastBaseline = await Baseline.findOne(identFields).sort({ createdDate: -1 }).exec();
-    const filter = { ...identFields, snapshootId: params.actualSnapshotId };
+    const lastBaseline = await store.one(Baseline, { ...identFields }, { createdDate: -1 });
+    const filter = { ...identFields, snapshootId: snapshotId };
 
     const baselineParams: Record<string, unknown> = { ...identFields };
+    // Record the capture version without changing the baseline identity.
+    if (params.browserVersion) baselineParams.browserVersion = params.browserVersion;
+    if (params.browserFullVersion) baselineParams.browserFullVersion = params.browserFullVersion;
     if (lastBaseline?.ignoreRegions) {
         baselineParams.ignoreRegions = lastBaseline.ignoreRegions;
     }
@@ -94,45 +80,27 @@ async function createNewBaseline(params: baselineParamsType): Promise<BaselineDo
         baselineParams.toleranceThreshold = lastBaseline.toleranceThreshold;
     }
 
-    const update = {
-        $setOnInsert: {
-            ...baselineParams,
-            snapshootId: params.actualSnapshotId,
-            createdDate: new Date(),
-        },
-        $set: {
-            markedAs: params.markedAs,
-            markedById: params.markedById,
-            markedByUsername: params.markedByUsername,
-            lastMarkedDate: params.markedDate,
-        },
+    const insertDefaults = {
+        ...baselineParams,
+        snapshootId: snapshotId,
+        createdDate: new Date(),
+    };
+    const patchFields = {
+        markedAs: params.markedAs,
+        markedById: params.markedById,
+        markedByUsername: params.markedByUsername,
+        lastMarkedDate: params.markedDate,
     };
 
     try {
-        const baseline = await Baseline.findOneAndUpdate(
-            filter,
-            update,
-            { new: true, upsert: true },
-        ).exec();
+        const ensured = await store.ensure(Baseline, filter, { ...insertDefaults, ...patchFields });
+        const baseline = await store.patch(Baseline, ensured._id, patchFields);
+        if (!baseline) throw new Error('Baseline disappeared during update');
 
         log.debug(`baseline upserted for snapshot id: ${params.actualSnapshotId}`, logOpts);
         log.silly({ baseline });
-        return baseline as BaselineDocument;
-    } catch (err: any) {
-        if (err?.code === 11000) {
-            log.warn(`baseline duplicate key detected for filter ${JSON.stringify(filter)}, retrying fetch`, logOpts);
-            const existing = await Baseline.findOne(filter).exec();
-            if (existing) {
-                existing.markedAs = params.markedAs;
-                existing.markedById = params.markedById;
-                existing.markedByUsername = params.markedByUsername;
-                existing.lastMarkedDate = params.markedDate;
-                existing.createdDate = new Date();
-                existing.snapshootId = params.actualSnapshotId;
-                return existing.save();
-            }
-        }
-
+        return baseline;
+    } catch (err) {
         log.error(`cannot upsert baseline: ${err instanceof Error ? err.message : String(err)}`, logOpts);
         throw err;
     }
@@ -142,6 +110,7 @@ const extractSnapshotId = (snapshot: unknown): string | undefined => {
     if (!snapshot) return undefined;
     if (typeof snapshot === 'string') return snapshot;
     if (typeof snapshot === 'object') {
+        if (isBsonId(snapshot)) return String(snapshot);
         const snapshotObj = snapshot as { _id?: unknown, id?: unknown, toString?: () => string };
         if (snapshotObj._id) return String(snapshotObj._id);
         if (snapshotObj.id) return String(snapshotObj.id);
@@ -150,13 +119,19 @@ const extractSnapshotId = (snapshot: unknown): string | undefined => {
     return undefined;
 };
 
+// ObjectId.id is a binary buffer and must not be treated as a populated ref.
+const isBsonId = (value: unknown): boolean => {
+    const type = (value as { _bsontype?: string } | null)?._bsontype;
+    return value instanceof ObjectId || type === 'ObjectId' || type === 'ObjectID';
+};
+
 const unwrapIdentValue = (
     value: unknown,
     visited: WeakSet<object> = new WeakSet(),
 ): unknown => {
     if (!value) return undefined;
     if (typeof value !== 'object') return value;
-    if (value instanceof Types.ObjectId || (value as { _bsontype?: string })?._bsontype === 'ObjectID') {
+    if (isBsonId(value)) {
         return value;
     }
     const obj = value as { _id?: unknown, id?: unknown };
@@ -176,7 +151,7 @@ const extractIdentValueAsString = (value: unknown): string => {
     const unwrapped = unwrapIdentValue(value);
     if (!unwrapped) return '';
     if (typeof unwrapped === 'string') return unwrapped;
-    if (unwrapped instanceof Types.ObjectId || (unwrapped as { _bsontype?: string })?._bsontype === 'ObjectID') {
+    if (isBsonId(unwrapped)) {
         return unwrapped.toString();
     }
     return String(unwrapped);
@@ -186,12 +161,12 @@ const normalizeIdentValueForQuery = (field: string, value: unknown): unknown => 
     if (value === undefined || value === null) return undefined;
     const unwrapped = unwrapIdentValue(value);
     if (field === 'app') {
-        if (unwrapped instanceof Types.ObjectId || (unwrapped as { _bsontype?: string })?._bsontype === 'ObjectID') {
+        if (isBsonId(unwrapped)) {
             return unwrapped;
         }
         const strValue = extractIdentValueAsString(unwrapped);
         if (!strValue) return undefined;
-        return Types.ObjectId.isValid(strValue) ? new Types.ObjectId(strValue) : strValue;
+        return ObjectId.isValid(strValue) ? new ObjectId(strValue) : strValue;
     }
     return extractIdentValueAsString(unwrapped);
 };
@@ -201,6 +176,7 @@ const enrichChecksWithCurrentAcceptance = async (
 ): Promise<Record<string, unknown>[]> => {
     if (!checks || checks.length === 0) return [];
 
+    const store = requireVisual();
     const plainChecks = checks.map((check) => (
         (check && typeof (check as CheckDocument).toJSON === 'function')
             ? (check as CheckDocument).toJSON()
@@ -244,33 +220,13 @@ const enrichChecksWithCurrentAcceptance = async (
 
     if (baselineQueries.length > 0) {
         try {
-            const baselines = await Baseline.aggregate([
-                {
-                    $match: { $or: baselineQueries },
-                },
-                {
-                    $sort: { createdDate: -1 },
-                },
-                {
-                    $group: {
-                        _id: {
-                            name: '$name',
-                            viewport: '$viewport',
-                            browserName: '$browserName',
-                            os: '$os',
-                            app: '$app',
-                            branch: '$branch',
-                        },
-                        doc: { $first: '$$ROOT' },
-                    },
-                },
-                {
-                    $replaceRoot: { newRoot: '$doc' },
-                },
-            ]).exec();
+            const baselines: Record<string, unknown>[] = [];
+            for (const query of baselineQueries) {
+                const baseline = await store.one(Baseline, query, { createdDate: -1 });
+                if (baseline) baselines.push(baseline.toObject() as unknown as Record<string, unknown>);
+            }
 
-            baselines.forEach((baseline) => {
-                const baselineObj = baseline as unknown as Record<string, unknown>;
+            baselines.forEach((baselineObj) => {
                 const identKey = identFields.map((field) => extractIdentValueAsString(baselineObj?.[field])).join('|');
                 baselinesMap.set(identKey, baselineObj);
                 log.debug(`[enrichChecks] Found baseline for identKey=${identKey}, snapshootId=${baselineObj.snapshootId}`, {
@@ -334,7 +290,9 @@ const accept = async (
     id: string,
     baselineId: string,
     user: RequestUser,
+    expectedBaselineId?: string | null,
 ): Promise<Record<string, unknown>> => {
+    const store = requireVisual();
     const logOpts = {
         msgType: 'ACCEPT',
         itemType: 'check',
@@ -343,35 +301,71 @@ const accept = async (
         scope: 'accept',
     };
     log.debug(`accept check: ${id}`, logOpts);
-    const check = await Check.findById(id).exec();
+    const check = await getById(id);
     if (!check) throw new Error(`cannot find check with id: ${id}`);
-    const test = await Test.findById(check.test).exec();
+
+    const expectedBaseline = typeof expectedBaselineId === 'string' ? expectedBaselineId.trim() : '';
+    if (expectedBaseline.length > 0) {
+        const latestBaseline = await store.one(
+            Baseline,
+            {
+                name: check.name,
+                viewport: check.viewport,
+                browserName: check.browserName,
+                os: check.os,
+                app: check.app,
+                branch: check.branch,
+                markedAs: 'accepted',
+            },
+            { createdDate: -1 },
+        );
+        if (latestBaseline) {
+            const activeSnapId = extractSnapshotId(latestBaseline.snapshootId) || '';
+            const activeBaseId = String(latestBaseline._id || '');
+            if (expectedBaseline !== activeSnapId && expectedBaseline !== activeBaseId) {
+                throw new ApiError(
+                    409,
+                    'The active baseline changed after this check was opened. Reload before accepting.',
+                );
+            }
+        } else {
+            const checkBaseId = extractSnapshotId(check.baselineId) || '';
+            const checkActualId = extractSnapshotId(check.actualSnapshotId) || '';
+            if (expectedBaseline !== checkBaseId && expectedBaseline !== checkActualId) {
+                throw new ApiError(
+                    409,
+                    'The active baseline changed after this check was opened. Reload before accepting.',
+                );
+            }
+        }
+    }
+
+    const test = await store.one(Test, { _id: check.test });
     if (!test) throw new Error(`cannot find test with id: ${check.test}`);
-    check.markedById = user._id;
+    check.markedById = typeof user._id === 'string' && ObjectId.isValid(user._id)
+        ? new ObjectId(user._id)
+        : (user._id as ObjectId);
     check.markedByUsername = user.username;
     check.markedDate = new Date();
     check.markedAs = 'accepted';
     check.status = (check.status[0] === 'new') ? ['new'] : ['passed'];
-    // check.status = ['passed'];
     check.updatedDate = new Date();
 
     if (baselineId) {
-        check.baselineId = new Types.ObjectId(baselineId);
+        check.baselineId = new ObjectId(baselineId);
     }
 
     log.debug(`update check with options: '${JSON.stringify(check.toObject())}'`, logOpts);
-    const baseline = await createNewBaseline(check.toObject());
+    const baseline = await createNewBaseline(check);
 
-    // Link DOM snapshot to the baseline for RCA feature
-    try {
-        await domSnapshotService.linkDomSnapshotToBaseline(id, baseline._id.toString());
-        log.debug(`DOM snapshot linked to baseline: '${baseline._id}'`, logOpts);
-    } catch (domErr) {
-        // DOM snapshot linking is non-critical
-        log.warn(`Failed to link DOM snapshot to baseline: ${domErr}`, logOpts);
-    }
+    await domSnapshotService.linkDomSnapshotToBaseline(id, baseline._id.toString());
+    log.debug(`DOM snapshot linked to baseline: '${baseline._id}'`, logOpts);
 
-    await check.save();
+    await store.patch(Check, check._id, {
+        markedById: check.markedById, markedByUsername: check.markedByUsername,
+        markedDate: check.markedDate, markedAs: check.markedAs, status: check.status,
+        updatedDate: check.updatedDate, ...(baselineId && { baselineId: check.baselineId }),
+    });
 
     const testCalculatedStatus = await calculateTestStatus(String(check.test));
     const testCalculatedAcceptedStatus = await calculateAcceptedStatus(check.test);
@@ -380,17 +374,19 @@ const accept = async (
     test.markedAs = testCalculatedAcceptedStatus;
     test.updatedDate = new Date();
 
-    await Suite.findByIdAndUpdate(check.suite, { updatedDate: Date.now() });
+    await store.patch(Suite, check.suite, { updatedDate: new Date() });
     log.debug(`update test with status: '${testCalculatedStatus}', marked: '${testCalculatedAcceptedStatus}'`, logOpts, {
         msgType: 'UPDATE',
         itemType: 'test',
-        ref: test._id,
+        ref: String(test._id),
     });
-    await test.save();
-    await check.save();
+    await store.patch(Test, test._id, { status: test.status, markedAs: test.markedAs, updatedDate: test.updatedDate });
     log.debug(`check with id: '${id}' was updated`, logOpts);
     const [enrichedCheck] = await enrichChecksWithCurrentAcceptance([check]);
-    webhookService.triggerWebhooks('check.updated', enrichedCheck).catch((e) => log.error(`Webhook error: ${e}`));
+    const notify = () => {
+        webhookService.triggerWebhooks('check.updated', enrichedCheck).catch((e) => log.error(`Webhook error: ${e}`));
+    };
+    store.afterCommit(notify);
     return enrichedCheck;
 };
 
@@ -407,6 +403,7 @@ export const collectCheckSnapshotIds = (
 };
 
 async function removeCheck(id: string, user: RequestUser): Promise<CheckDocument> {
+    const store = requireVisual();
     const logMeta = {
         scope: 'removeCheck',
         itemType: 'check',
@@ -416,12 +413,12 @@ async function removeCheck(id: string, user: RequestUser): Promise<CheckDocument
     };
 
     try {
-        const check = (await Check.findByIdAndDelete(id).exec()) as unknown as CheckDocument;
+        const check = await store.remove(Check, id);
         if (!check) throw new Error(`cannot find check with id: ${id}`);
 
         log.debug(`check with id: '${id}' was removed, update test: ${check.test}`, logMeta);
 
-        const test = await Test.findById(check.test).exec();
+        const test = await store.one(Test, { _id: check.test });
         if (!test) throw new Error(`cannot find test with id: ${check.test}`);
 
         const testCalculatedStatus = await calculateTestStatus(String(check.test));
@@ -429,21 +426,18 @@ async function removeCheck(id: string, user: RequestUser): Promise<CheckDocument
         test.status = testCalculatedStatus;
         test.markedAs = testCalculatedAcceptedStatus;
         test.updatedDate = new Date();
-        await orm.updateItemDate('VRSSuite', check.suite);
-        await test.save();
+
+        await store.pull(Test, test._id, 'checks', check._id);
+        await store.patch(Suite, check.suite, { updatedDate: new Date() });
+        await store.patch(Test, test._id, { status: test.status, markedAs: test.markedAs, updatedDate: test.updatedDate });
 
         for (const snapshotId of collectCheckSnapshotIds(check)) {
             log.debug(`try to remove the snapshot: ${snapshotId}`, logMeta);
             await snapshotService.remove(snapshotId);
         }
 
-        // Remove DOM snapshots associated with the check
-        try {
-            await domSnapshotService.removeDomSnapshotsByCheckId(id);
-            log.debug(`DOM snapshots removed for check: ${id}`, logMeta);
-        } catch (domErr) {
-            log.warn(`Failed to remove DOM snapshots for check ${id}: ${domErr}`, logMeta);
-        }
+        await domSnapshotService.removeDomSnapshotsByCheckId(id);
+        log.debug(`DOM snapshots removed for check: ${id}`, logMeta);
 
         return check;
     } catch (e: unknown) {
@@ -462,10 +456,11 @@ const remove = async (id: string, user: RequestUser): Promise<CheckDocument> => 
         msgType: 'REMOVE',
     };
     log.info(`remove check with, id: '${id}', user: '${user.username}'`, logOpts);
-    return removeCheck(id, user);
+    return visualWrite(() => removeCheck(id, user));
 };
 
-const update = async (id: string, opts: Partial<CheckDocument>, user: string): Promise<CheckDocument> => {
+const update = (id: string, opts: Partial<CheckDocument>, user: string): Promise<CheckDocument> => visualWrite(async () => {
+    const store = requireVisual();
     const logMeta: LogOpts = {
         msgType: 'UPDATE',
         itemType: 'check',
@@ -475,23 +470,24 @@ const update = async (id: string, opts: Partial<CheckDocument>, user: string): P
     };
     log.debug(`update check with id '${id}' with params '${JSON.stringify(opts, null, 2)}'`, logMeta);
 
-    const check = await Check.findOneAndUpdate({ _id: id }, opts, { new: true }).exec();
+    const check = await store.patch(Check, id, { ...opts, updatedDate: new Date() });
     if (!check) throw new Error(`cannot find check with id: ${id}`);
 
-    const test = await Test.findOne({ _id: check.test }).exec();
+    const test = await store.one(Test, { _id: check.test });
     if (!test) throw new Error(`cannot find test with id: ${check.test}`);
 
     test.status = await calculateTestStatus(String(check.test));
 
-    await orm.updateItemDate('VRSCheck', check);
-    await orm.updateItemDate('VRSTest', test);
-    await test.save();
-    await check.save();
-    webhookService.triggerWebhooks('check.updated', check).catch((e) => log.error(`Webhook error: ${e}`));
+    await store.patch(Test, test._id, { status: test.status, updatedDate: new Date() });
+    const notify = () => {
+        webhookService.triggerWebhooks('check.updated', check).catch((e) => log.error(`Webhook error: ${e}`));
+    };
+    store.afterCommit(notify);
     return check;
-};
+});
 
-const recompare = async (id: string, user: RequestUser): Promise<Record<string, unknown>> => {
+const recompare = (id: string, user: RequestUser): Promise<Record<string, unknown>> => visualWrite(async () => {
+    const store = requireVisual();
     const logOpts: LogOpts = {
         scope: 'recompareCheck',
         itemType: 'check',
@@ -500,7 +496,7 @@ const recompare = async (id: string, user: RequestUser): Promise<Record<string, 
         msgType: 'COMPARE',
     };
 
-    const check = await Check.findById(id).exec();
+    const check = await getById(id);
     if (!check) throw new Error(`cannot find check with id: ${id}`);
 
     if (!check.baselineId) {
@@ -510,12 +506,12 @@ const recompare = async (id: string, user: RequestUser): Promise<Record<string, 
         throw new Error(`cannot recompare check '${id}': actualSnapshotId is empty`);
     }
 
-    const baselineSnapshot = await Snapshot.findById(check.baselineId).exec();
+    const baselineSnapshot = await store.one(Snapshot, { _id: check.baselineId });
     if (!baselineSnapshot) {
         throw new Error(`cannot recompare check '${id}': baseline snapshot '${check.baselineId}' not found`);
     }
 
-    const actualSnapshot = await Snapshot.findById(check.actualSnapshotId).exec();
+    const actualSnapshot = await store.one(Snapshot, { _id: check.actualSnapshotId });
     if (!actualSnapshot) {
         throw new Error(`cannot recompare check '${id}': actual snapshot '${check.actualSnapshotId}' not found`);
     }
@@ -541,7 +537,7 @@ const recompare = async (id: string, user: RequestUser): Promise<Record<string, 
         failReasons: [],
         actualSnapshotId: check.actualSnapshotId.toString(),
         hashCode: '',
-        toleranceThreshold: (check as any).toleranceThreshold,
+        toleranceThreshold: check.toleranceThreshold,
     };
 
     const compareResult = await compareCheck(
@@ -558,53 +554,64 @@ const recompare = async (id: string, user: RequestUser): Promise<Record<string, 
     check.updatedDate = new Date();
 
     if (compareResult.diffId) {
-        check.diffId = new Types.ObjectId(compareResult.diffId);
+        check.diffId = new ObjectId(compareResult.diffId);
     } else {
         check.diffId = undefined;
     }
 
-    await check.save();
+    await store.patch(Check, check._id, {
+        status: check.status, result: check.result, failReasons: check.failReasons,
+        updatedDate: check.updatedDate, diffId: check.diffId,
+    });
 
-    const test = await Test.findById(check.test).exec();
+    const test = await store.one(Test, { _id: check.test });
     if (test) {
         const testCalculatedStatus = await calculateTestStatus(String(check.test));
         const testCalculatedAcceptedStatus = await calculateAcceptedStatus(check.test);
         test.status = testCalculatedStatus;
         test.markedAs = testCalculatedAcceptedStatus;
         test.updatedDate = new Date();
-        await test.save();
-        await Suite.findByIdAndUpdate(check.suite, { updatedDate: Date.now() });
+        await store.patch(Test, test._id, { status: test.status, markedAs: test.markedAs, updatedDate: test.updatedDate });
+        await store.patch(Suite, check.suite, { updatedDate: new Date() });
     }
 
     const newDiffId = check.diffId ? check.diffId.toString() : null;
     if (oldDiffId && oldDiffId !== newDiffId) {
-        snapshotService.remove(oldDiffId).catch((e) => {
-            log.warn(`failed to remove old diff snapshot '${oldDiffId}': ${String(e)}`, logOpts);
-        });
+        await snapshotService.remove(oldDiffId);
     }
 
     const [enrichedCheck] = await enrichChecksWithCurrentAcceptance([check]);
-    webhookService.triggerWebhooks('check.updated', enrichedCheck).catch((e) => log.error(`Webhook error: ${e}`));
+    const notify = () => {
+        webhookService.triggerWebhooks('check.updated', enrichedCheck).catch((e) => log.error(`Webhook error: ${e}`));
+    };
+    store.afterCommit(notify);
     return enrichedCheck;
-};
+});
 
-const createCheckDocument = async (checkParams: any, session?: any): Promise<CheckDocument> => {
-    const [check] = await Check.create([checkParams], { session });
-    webhookService.triggerWebhooks('check.created', check).catch((e) => log.error(`Webhook error: ${e}`));
+const createCheckDocument = async (checkParams: CreateCheckParamsExtended): Promise<CheckDocument> => {
+    const store = requireVisual();
+    const check = await store.insert(Check, { ...checkParams });
+    const notify = () => {
+        webhookService.triggerWebhooks('check.created', check).catch((e) => log.error(`Webhook error: ${e}`));
+    };
+    store.afterCommit(notify);
     // Mark failed-with-diff checks in triage-enabled projects as awaiting analysis, so the UI can
     // show an "in progress" indicator until the scheduler/manual run classifies them.
     try {
-        const status: string[] = Array.isArray(check.status) ? check.status as any : [check.status as any];
-        if (status.includes('failed') && check.diffId) {
-            const app: any = await App.findById(check.app).select('triageEnabled').exec();
+        if (!localDir && check.status.includes('failed') && check.diffId) {
+            const app = await store.one(App, { _id: check.app });
             if (app?.triageEnabled) {
-                await Check.updateOne({ _id: check._id }, { $set: { 'triage.pending': true } }).exec();
-                (check as any).triage = { pending: true };
+                const triage = { pending: true };
+                await store.patch(Check, check._id, { triage });
+                Object.assign(check, { triage });
                 // Kick the scheduler so analysis starts right away instead of waiting for the poll.
                 // Lazy import avoids a module-load cycle (scheduler → triage → check.service).
-                import('@lib/schedulers/triageScheduler')
-                    .then((m) => m.triageScheduler.kick())
-                    .catch((e) => log.warn(`triage kick failed for check ${check._id}: ${e}`, { scope: 'triage.pending' }));
+                const kickScheduler = () => {
+                    import('@lib/schedulers/triageScheduler')
+                        .then((m) => m.triageScheduler.kick())
+                        .catch((e) => log.warn(`triage kick failed for check ${check._id}: ${e}`, { scope: 'triage.pending' }));
+                };
+                store.afterCommit(kickScheduler);
             }
         }
     } catch (e) {
@@ -613,21 +620,24 @@ const createCheckDocument = async (checkParams: any, session?: any): Promise<Che
     return check;
 };
 
-const getById = async (id: string, populate?: string) => {
-    const query = Check.findById(id);
-    if (populate) query.populate(populate);
-    return query.exec();
+const getById = async (id: string, populate?: string): Promise<CheckDocument | null> => {
+    const store = requireVisual();
+    if (!populate) return store.one(Check, { _id: id });
+    const { results } = await store.page(Check, { _id: id }, { populate, limit: 1 });
+    return results[0] ?? null;
 };
 
-const paginate = async (filter: Record<string, unknown>, options: PaginateOptions) => Check.paginate(filter, options);
-const findByRun = async (runId: string, projection = '') => Check.find({ run: runId }).select(projection).lean().exec();
+const paginate = async (filter: Record<string, unknown>, options: PaginateOptions) => (
+    requireVisual().page(Check, filter, options)
+);
+const findByRun = async (runId: string, projection = '') => {
+    const fields = projection.split(/\s+/).filter(Boolean);
+    return requireVisual().many(Check, { run: runId }, {}, fields.length ? fields : undefined);
+};
 // Failed checks for the triage-queue view (with their run populated).
-const findForTriageQueue = async (filter: Record<string, unknown>) => Check.find(filter)
-    .select('name run test status triage createdDate')
-    .populate('run', 'name createdDate')
-    .sort({ createdDate: -1 })
-    .limit(1000)
-    .exec();
+const findForTriageQueue = async (filter: Record<string, unknown>) => (
+    await requireVisual().page(Check, filter, { sortBy: 'createdDate:desc', limit: 1000, populate: 'run' })
+).results;
 
 export {
     getById,

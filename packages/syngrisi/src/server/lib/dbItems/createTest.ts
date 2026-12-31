@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { createItemProm } from './createItemProm';
+import { Test } from '@models';
+import { requireVisual } from '../visual';
 
 export async function createTest(params: any): Promise<any> {
-    return createItemProm('VRSTest', params);
+    return requireVisual().insert(Test, params);
 }

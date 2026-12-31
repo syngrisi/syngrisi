@@ -1,18 +1,21 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import mongoose from 'mongoose';
-import log from "@logger";
-
+import { getVisualModelDescriptor } from '@models';
+import { requireVisual } from '../visual';
+import log from '@logger';
 
 const logOpts = {
     scope: 'dbitems',
     msgType: 'DB',
 };
 
-export async function updateItemDate(mdClass: string, id: any, session?: any): Promise<any> {
+export async function updateItemDate(mdClass: string, itemOrId: any, _session?: any): Promise<any> {
+    const id = typeof itemOrId === 'object' && itemOrId !== null && '_id' in itemOrId ? itemOrId._id : itemOrId;
     log.debug(`update date for the item: '${mdClass}' with id: '${id}'`, logOpts);
-    const itemModel = await mongoose.model(mdClass).findById(id).session(session || null);
-    const updatedItem = await itemModel?.updateOne({ updatedDate: Date.now() }, { session });
-    log.debug(`'${mdClass}' date updated: '${JSON.stringify(itemModel)}'`, logOpts);
-    return updatedItem;
+    if (!id) return undefined;
+    const descriptor = getVisualModelDescriptor(mdClass);
+    if (!descriptor) {
+        throw new Error(`Unsupported visual model: ${mdClass}`);
+    }
+    return requireVisual().patch(descriptor, id, { updatedDate: new Date(Date.now()) });
 }

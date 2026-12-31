@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 import * as readline from 'readline';
-import { runMongoCode } from '../lib/utils';
-import { handleDatabaseConsistencyTask } from '../core';
-import { ConsoleOutputWriter } from '../lib/output-writer';
+import { requireMongoVisualStorage, runMongoCode } from '../lib/utils';
 
 interface CliOptions {
     clean?: boolean;
@@ -82,21 +80,23 @@ async function main() {
     const args = process.argv.slice(2);
     const options = parseArgs(args);
 
-    console.log('Running task: Handle Database Consistency');
-    console.log(`Mode: ${options.clean ? 'CLEAN (will remove items)' : 'DRY RUN (statistics only)'}\n`);
-
-    // Ask for confirmation if --clean is used and --yes is not
-    if (options.clean && !options.yes) {
-        console.log('⚠️  WARNING: This will permanently delete inconsistent items from the database and filesystem!');
-        const confirmed = await confirm('\nAre you sure you want to proceed? (y/N): ');
-        if (!confirmed) {
-            console.log('Operation cancelled.');
-            process.exit(0);
-        }
-        console.log('');
-    }
-
     try {
+        requireMongoVisualStorage();
+        console.log('Running task: Handle Database Consistency');
+        console.log(`Mode: ${options.clean ? 'CLEAN (will remove items)' : 'DRY RUN (statistics only)'}\n`);
+
+        // Ask for confirmation if --clean is used and --yes is not
+        if (options.clean && !options.yes) {
+            console.log('⚠️  WARNING: This will permanently delete inconsistent items from the database and filesystem!');
+            const confirmed = await confirm('\nAre you sure you want to proceed? (y/N): ');
+            if (!confirmed) {
+                console.log('Operation cancelled.');
+                process.exit(0);
+            }
+            console.log('');
+        }
+        const { handleDatabaseConsistencyTask } = await import('../core');
+        const { ConsoleOutputWriter } = await import('../lib/output-writer');
         await runMongoCode(async () => {
             const output = new ConsoleOutputWriter();
             await handleDatabaseConsistencyTask({ clean: options.clean || false }, output);
@@ -120,7 +120,6 @@ async function main() {
 
 export { main };
 
-// Run if called directly (ES modules compatible check)
 const isMainModule = import.meta.url === `file://${process.argv[1]}`;
 if (isMainModule) {
     main();

@@ -1,7 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Types } from 'mongoose';
-import { Baseline, Check } from '@models';
-import { remove as removeSnapshot } from '@services/snapshot.service';
+import { ObjectId } from '@mikro-orm/mongodb';
+import {
+    type MongoModelAdapter,
+    createMongoModelAdapter,
+    removeSnapshotDefault,
+} from '../lib';
 import { IOutputWriter } from '../lib/output-writer';
 import {
     RemovableBaseline,
@@ -21,17 +24,17 @@ export interface HandleOldBaselinesOptions {
 }
 
 type Deps = {
-    BaselineModel?: typeof Baseline;
-    CheckModel?: typeof Check;
-    removeSnapshotFn?: typeof removeSnapshot;
+    BaselineModel?: Pick<MongoModelAdapter, 'countDocuments' | 'find' | 'deleteMany' | 'distinct'>;
+    CheckModel?: Pick<MongoModelAdapter, 'distinct'>;
+    removeSnapshotFn?: (id: string) => Promise<unknown>;
 };
 
 interface BaselineLean {
-    _id: Types.ObjectId;
-    snapshootId?: Types.ObjectId | null;
+    _id: ObjectId;
+    snapshootId?: ObjectId | null;
     createdDate?: Date;
     name?: string;
-    app?: Types.ObjectId | string | null;
+    app?: ObjectId | string | null;
     branch?: string;
     browserName?: string;
     viewport?: string;
@@ -52,12 +55,9 @@ function toSelectable(b: BaselineLean): SelectableBaseline {
     };
 }
 
-function toObjectId(id: string): Types.ObjectId | null {
-    try {
-        return new Types.ObjectId(id);
-    } catch {
-        return null;
-    }
+function toObjectId(id: string): ObjectId | null {
+    if (!ObjectId.isValid(id)) return null;
+    return new ObjectId(id);
 }
 
 /**
@@ -66,12 +66,12 @@ function toObjectId(id: string): Types.ObjectId | null {
  */
 export async function collectReferencedSnapshotIds(
     snapIds: string[],
-    CheckModel: typeof Check,
-    BaselineModel: typeof Baseline,
+    CheckModel: Pick<MongoModelAdapter, 'distinct'>,
+    BaselineModel: Pick<MongoModelAdapter, 'distinct'>,
     batchSize: number,
 ): Promise<Set<string>> {
     const referenced = new Set<string>();
-    const objectIds: Types.ObjectId[] = [];
+    const objectIds: ObjectId[] = [];
 
     for (const id of snapIds) {
         const oid = toObjectId(id);
@@ -113,9 +113,9 @@ export async function handleOldBaselinesTask(
     output: IOutputWriter,
     deps: Deps = {},
 ): Promise<{ candidates: RemovableBaseline[]; removed: number }> {
-    const BaselineModel = deps.BaselineModel || Baseline;
-    const CheckModel = deps.CheckModel || Check;
-    const removeSnapshotFn = deps.removeSnapshotFn || removeSnapshot;
+    const BaselineModel = deps.BaselineModel || createMongoModelAdapter('vrsbaselines');
+    const CheckModel = deps.CheckModel || createMongoModelAdapter('vrschecks');
+    const removeSnapshotFn = deps.removeSnapshotFn || removeSnapshotDefault;
 
     const days = Number.isFinite(options.days) ? options.days : 120;
     const keepLast = effectiveKeepLast(options.keepLast);
@@ -171,7 +171,10 @@ export async function handleOldBaselinesTask(
     }
 
     output.write('>> removing old baselines');
-    const ids = candidates.map((c) => new Types.ObjectId(c.id));
+    const ids = candidates
+        .map((c) => c.id)
+        .filter((id) => ObjectId.isValid(id))
+        .map((id) => new ObjectId(id));
     let removed = 0;
     for (let i = 0; i < ids.length; i += batchSize) {
         const batch = ids.slice(i, i + batchSize);

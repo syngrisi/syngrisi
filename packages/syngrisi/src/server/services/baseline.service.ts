@@ -1,6 +1,6 @@
-import { Snapshot, Check, App, Baseline, Run } from '@models';
+import { Snapshot, Check, App, Baseline, Run, type FilterQuery } from '@models';
 import { buildIdentObject, prettyCheckParams, ApiError } from '@utils';
-import log from "@logger";
+import log from '@logger';
 import { LogOpts } from '@types';
 import { RequiredIdentOptionsType } from '@schemas';
 import { SnapshotDocument } from '@models/Snapshot.model';
@@ -9,11 +9,14 @@ import { HttpStatus } from '@utils';
 import { IdentType } from '@utils/buildIdentObject';
 import { BaselineDocument } from '../models/Baseline.model';
 import { CreateCheckParamsExtended } from '../../types/Check';
-import { Types } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
+import { domSnapshotService } from './dom-snapshot.service';
+import * as snapshotService from './snapshot.service';
+import { requireVisual, visualWrite } from '../lib/visual';
 
 async function findAcceptedBaselineByIdent(ident: IdentType) {
-    const identFieldsAccepted = Object.assign(buildIdentObject(ident), { markedAs: 'accepted' });
-    return Baseline.findOne(identFieldsAccepted, {}, { sort: { createdDate: -1 } });
+    const identFieldsAccepted: FilterQuery<BaselineDocument> = { ...buildIdentObject(ident), markedAs: 'accepted' };
+    return requireVisual().one(Baseline, { ...identFieldsAccepted }, { createdDate: -1 });
 }
 
 export async function getAcceptedBaseline(params: IdentType) {
@@ -26,7 +29,7 @@ export async function getAcceptedBaseline(params: IdentType) {
     // branch's accepted baseline instead of treating the check as new/not_accepted. Accepting a
     // check still creates a baseline scoped to the check's own branch (see check.service.ts accept).
     // This fallback is opt-in via `branchFallbackEnabled` (default false).
-    const app = await App.findById(params.app).select('mainBranch branchFallbackEnabled').lean();
+    const app = await requireVisual().one(App, { _id: params.app });
     if (app?.branchFallbackEnabled && app?.mainBranch && app.mainBranch !== params.branch) {
         const fallbackBaseline = await findAcceptedBaselineByIdent({ ...params, branch: app.mainBranch });
         if (fallbackBaseline) {
@@ -39,21 +42,26 @@ export async function getAcceptedBaseline(params: IdentType) {
 }
 
 export async function getLastSuccessCheck(identifier: RequiredIdentOptionsType) {
-    const condition = [{
-        ...identifier,
-        status: 'new',
-    }, {
-        ...identifier,
-        status: 'passed',
-    }];
-    return (await Check.find({ $or: condition }).sort({ updatedDate: -1 }).limit(1))[0];
+    return requireVisual().one(
+        Check,
+        { ...identifier, status: { $in: ['new', 'passed'] } } as FilterQuery<unknown>,
+        { updatedDate: -1 },
+    );
+}
+
+export async function hasNotPendingChecksByIdent(identifier: RequiredIdentOptionsType): Promise<boolean> {
+    const found = await requireVisual().one(
+        Check,
+        { ...identifier, status: { $nin: ['pending'] } } as FilterQuery<unknown>,
+        { updatedDate: -1 },
+        ['_id'],
+    );
+    return Boolean(found);
 }
 
 export async function getNotPendingChecksByIdent(identifier: RequiredIdentOptionsType) {
-    return Check.find({
-        ...identifier,
-        status: { $ne: 'pending' },
-    }).sort({ updatedDate: -1 }).exec();
+    const checks = await requireVisual().many(Check, identifier, { updatedDate: -1 });
+    return checks.filter((check) => !check.status.includes('pending'));
 }
 
 export const isBaselineValid = (baseline: BaselineDocument) => {
@@ -86,7 +94,7 @@ export async function inspectBaseline(
     currentSnapshot: SnapshotDocument,
     logOpts: LogOpts
 ): Promise<{ inspectBaselineParams: CreateCheckParamsExtended, currentBaselineSnapshot: SnapshotDocument }> {
-
+    const store = requireVisual();
     let currentBaselineSnapshot: SnapshotDocument | null = null;
     const params: Partial<(CreateCheckParamsExtended)> = {};
     params.failReasons = [];
@@ -96,12 +104,12 @@ export async function inspectBaseline(
             newCheckParams.failReasons.push('invalid_baseline');
         }
         Object.assign(params, updateCheckParamsFromBaseline(newCheckParams, storedBaseline));
-        currentBaselineSnapshot = await Snapshot.findById(storedBaseline.snapshootId);
+        currentBaselineSnapshot = await store.one(Snapshot, { _id: storedBaseline.snapshootId });
         if (!currentBaselineSnapshot) {
             log.warn(`Baseline check name: '${newCheckParams.name}', id: '${storedBaseline.snapshootId}' exists, but snapshot is missing (Zombie Baseline). Treating as no baseline.`, logOpts);
             // Fallback logic as if baseline didn't exist or wasn't valid
-            const checksWithSameIdent = await getNotPendingChecksByIdent(checkIdent);
-            if (checksWithSameIdent.length > 0) {
+            const hasSameIdent = await hasNotPendingChecksByIdent(checkIdent);
+            if (hasSameIdent) {
                 params.failReasons.push('not_accepted');
                 // If we have history but no valid baseline snapshot, rely on current
                 params.baselineId = currentSnapshot.id.toString();
@@ -114,8 +122,8 @@ export async function inspectBaseline(
             // Don't throw, just recover
         }
     } else {
-        const checksWithSameIdent = await getNotPendingChecksByIdent(checkIdent);
-        if (checksWithSameIdent.length > 0) {
+        const hasSameIdent = await hasNotPendingChecksByIdent(checkIdent);
+        if (hasSameIdent) {
             log.error(`checks with ident'${JSON.stringify(checkIdent)}' exist, but baseline is absent`, logOpts);
             params.failReasons.push('not_accepted');
             params.baselineId = currentSnapshot.id.toString();
@@ -132,22 +140,23 @@ export async function inspectBaseline(
 }
 
 export const getBaselines = async (filter: RequiredIdentOptionsType, options: PaginateOptions) => {
+    const store = requireVisual();
     const logOpts: LogOpts = {
         scope: 'getBaselines',
         itemType: 'baseline',
         msgType: 'GET',
     };
-    const app = await App.findOne({ name: filter.app });
+    const app = await store.one(App, { name: filter.app });
     if (!app) {
         log.error(`Cannot find the app: '${filter.app}'`, logOpts);
         return {};
     }
     filter.app = app.id;
     log.debug(`Get baselines with filter: '${JSON.stringify(filter)}', options: '${JSON.stringify(options)}'`, logOpts);
-    return Baseline.paginate(filter, options);
+    return store.page(Baseline, filter, options);
 };
 
-export type BaselineUsageRow = { _id: Types.ObjectId | string, count: number };
+export type BaselineUsageRow = { _id: Pick<ObjectId, 'toHexString'> | string, count: number };
 export type BaselineUsageMap = Record<string, number>;
 
 /**
@@ -162,10 +171,8 @@ export const buildUsageCountMap = (usageRows: BaselineUsageRow[]): BaselineUsage
     }, {} as BaselineUsageMap);
 };
 
-/**
- * Get usage counts for given baseline snapshot ids.
- */
-export const remove = async (id: string, user: { username: string }) => {
+export const remove = (id: string, user: { username: string }) => visualWrite(async () => {
+    const store = requireVisual();
     const logOpts: LogOpts = {
         scope: 'removeBaseline',
         itemType: 'baseline',
@@ -175,37 +182,38 @@ export const remove = async (id: string, user: { username: string }) => {
     };
     log.info(`remove baseline with, id: '${id}', user: '${user.username}'`, logOpts);
 
-    const baseline = await Baseline.findByIdAndDelete(id).exec();
+    const baseline = await store.remove(Baseline, id);
     if (!baseline) {
         throw new ApiError(HttpStatus.NOT_FOUND, `cannot remove baseline with id: '${id}', not found`);
     }
+    await domSnapshotService.removeDomSnapshotsByBaselineId(id);
+    if (baseline.snapshootId) await snapshotService.remove(String(baseline.snapshootId));
     return baseline;
-};
+});
 
-export const getUsageCountsBySnapshotIds = async (snapshootIds: Array<Types.ObjectId | string | undefined | null>): Promise<BaselineUsageMap> => {
+export const getUsageCountsBySnapshotIds = async (snapshootIds: Array<ObjectId | string | undefined | null>): Promise<BaselineUsageMap> => {
     const normalizedIds = snapshootIds
         .map((id) => {
             if (!id) return null;
             try {
                 return typeof id === 'string'
-                    ? new Types.ObjectId(id)
-                    : (id as Types.ObjectId);
+                    ? new ObjectId(id)
+                    : (id as ObjectId);
             } catch {
                 return null;
             }
         })
-        .filter((id): id is Types.ObjectId => Boolean(id));
+        .filter((id): id is ObjectId => Boolean(id));
 
     if (!normalizedIds.length) return {};
 
-    const usageRows = await Check.aggregate(
-        [
-            { $match: { baselineId: { $in: normalizedIds } } },
-            { $group: { _id: '$baselineId', count: { $sum: 1 } } },
-        ],
-    );
-
-    return buildUsageCountMap(usageRows);
+    const rows = await requireVisual().many(Check, { baselineId: { $in: normalizedIds } }, {}, ['baselineId']);
+    const counts: BaselineUsageMap = {};
+    for (const check of rows) {
+        const id = String(check.baselineId);
+        counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return counts;
 };
 
 export type PromoteBaselinesParams = {
@@ -227,6 +235,7 @@ export type PromoteBaselinesResult = { promoted: number, fromBranch: string, toB
  * one for toBranch without needing to explicitly demote any prior accepted baseline there.
  */
 export async function promoteBaselines(params: PromoteBaselinesParams): Promise<PromoteBaselinesResult> {
+    const store = requireVisual();
     const { appId, fromBranch, toBranch, user } = params;
     const logOpts: LogOpts = {
         scope: 'promoteBaselines',
@@ -235,7 +244,8 @@ export async function promoteBaselines(params: PromoteBaselinesParams): Promise<
         msgType: 'PROMOTE',
     };
 
-    const sourceBaselines = await Baseline.find({ app: appId, branch: fromBranch, markedAs: 'accepted' } as any).exec();
+    const criteria = { app: appId, branch: fromBranch, markedAs: 'accepted' } satisfies FilterQuery<BaselineDocument>;
+    const sourceBaselines = await store.many(Baseline, criteria, { createdDate: 1, _id: 1 });
     log.info(`promoting ${sourceBaselines.length} accepted baseline(s) for app: '${appId}' from branch: '${fromBranch}' to branch: '${toBranch}'`, logOpts);
 
     let promoted = 0;
@@ -252,26 +262,30 @@ export async function promoteBaselines(params: PromoteBaselinesParams): Promise<
         const filter = { ...identFields, snapshootId: source.snapshootId };
 
         const baselineParams: Record<string, unknown> = { ...identFields };
+        // Record the capture version without changing the baseline identity.
+        if (source.browserVersion) baselineParams.browserVersion = source.browserVersion;
+        if (source.browserFullVersion) baselineParams.browserFullVersion = source.browserFullVersion;
         if (source.ignoreRegions) baselineParams.ignoreRegions = source.ignoreRegions;
         if (source.boundRegions) baselineParams.boundRegions = source.boundRegions;
         if (source.matchType) baselineParams.matchType = source.matchType;
         if (typeof source.toleranceThreshold === 'number') baselineParams.toleranceThreshold = source.toleranceThreshold;
 
-        const update = {
-            $setOnInsert: {
-                ...baselineParams,
-                snapshootId: source.snapshootId,
-                createdDate: new Date(),
-            },
-            $set: {
-                markedAs: 'accepted',
-                markedById: user._id,
-                markedByUsername: user.username,
-                lastMarkedDate: new Date(),
-            },
+        const insertDefaults = {
+            ...baselineParams,
+            snapshootId: source.snapshootId,
+            createdDate: new Date(),
+        };
+        const patchFields = {
+            markedAs: 'accepted',
+            markedById: user._id,
+            markedByUsername: user.username,
+            lastMarkedDate: new Date(),
         };
 
-        await Baseline.findOneAndUpdate(filter as any, update, { new: true, upsert: true }).exec();
+        const target = await store.ensure(Baseline, filter, { ...insertDefaults, ...patchFields });
+        await store.patch(Baseline, target._id, patchFields);
+        const dom = await domSnapshotService.getDomSnapshotByBaselineId(String(source._id));
+        if (dom) await domSnapshotService.referenceDom(dom, String(target._id));
         promoted += 1;
     }
 
@@ -286,14 +300,15 @@ export type PromoteRunParams = { runId: string, user: { _id: unknown; username: 
  * promotes each distinct branch (skipping the mainBranch itself) to the mainBranch.
  */
 export async function promoteRun(params: PromoteRunParams): Promise<PromoteBaselinesResult> {
+    const store = requireVisual();
     const { runId, user } = params;
 
-    const run = await Run.findById(runId).exec();
+    const run = await store.one(Run, { _id: runId });
     if (!run) {
         throw new ApiError(HttpStatus.NOT_FOUND, `cannot promote baselines, run not found, id: '${runId}'`);
     }
 
-    const app = await App.findById(run.app).exec();
+    const app = await store.one(App, { _id: run.app });
     if (!app) {
         throw new ApiError(HttpStatus.NOT_FOUND, `cannot promote baselines, app not found for run: '${runId}'`);
     }
@@ -302,7 +317,9 @@ export async function promoteRun(params: PromoteRunParams): Promise<PromoteBasel
     }
     const toBranch = app.mainBranch;
 
-    const branches: string[] = await Check.distinct('branch', { run: runId } as any);
+    const branches: string[] = [
+        ...new Set((await store.many(Check, { run: runId }, {}, ['branch'])).flatMap(c => c.branch ? [c.branch] : [])),
+    ];
 
     let promoted = 0;
     for (const fromBranch of branches) {

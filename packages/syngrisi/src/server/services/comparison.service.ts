@@ -1,6 +1,7 @@
+import { requireVisual } from '../lib/visual';
 import path from 'path';
 import { promises as fsp } from 'fs';
-import { Baseline } from '@models';
+import { Baseline, Snapshot } from '@models';
 import { SnapshotDocument } from '@models/Snapshot.model';
 import { config } from '@config';
 import { getDiff } from '@lib/comparison';
@@ -16,7 +17,7 @@ import { executeBeforeCompareHook, executeAfterCompareHook } from '../plugins';
 export interface CompareSnapshotsOptions {
     vShifting?: boolean;
     ignore?: string;
-    ignoredBoxes?: any[];
+    ignoredBoxes?: { left: number; top: number; right: number; bottom: number }[];
 }
 
 export const isWithinToleranceThreshold = (rawMismatch: number, threshold: number) => {
@@ -24,6 +25,13 @@ export const isWithinToleranceThreshold = (rawMismatch: number, threshold: numbe
     const normalizedThreshold = Math.max(0, Math.min(100, threshold));
     return rawMismatch > 0 && rawMismatch <= normalizedThreshold;
 };
+
+async function saveStabilizedSnapshot(snapshot: SnapshotDocument, offset: number) {
+    snapshot.vOffset = offset;
+    // Comparison plugins may have edited other snapshot fields before stabilization.
+    const patch = Object.fromEntries(snapshot.directModifiedPaths().map(key => [key, snapshot.get(key)]));
+    return requireVisual().patch(Snapshot, snapshot._id, patch);
+}
 
 export const compareSnapshots = async (baselineSnapshot: SnapshotDocument, actual: SnapshotDocument, opts: CompareSnapshotsOptions = {}) => {
     const logOpts = {
@@ -66,12 +74,10 @@ export const compareSnapshots = async (baselineSnapshot: SnapshotDocument, actua
         }
         if (diff.stabMethod && diff.vOffset) {
             if (diff.stabMethod === 'downup') {
-                actual.vOffset = -diff.vOffset;
-                await actual.save();
+                await saveStabilizedSnapshot(actual, -diff.vOffset);
             }
             if (diff.stabMethod === 'updown') {
-                baselineSnapshot.vOffset = -diff.vOffset;
-                await baselineSnapshot.save();
+                await saveStabilizedSnapshot(baselineSnapshot, -diff.vOffset);
             }
         }
         return diff;
@@ -100,15 +106,12 @@ export interface CompareResult {
     dimensionDifference: DimensionType;
 }
 
-import { ClientSession } from 'mongoose';
-
 export const compareCheck = async (
     expectedSnapshot: SnapshotDocument,
     actualSnapshot: SnapshotDocument,
     newCheckParams: CreateCheckParamsExtended,
     skipSaveOnCompareError: boolean,
     currentUser: RequestUser,
-    session?: ClientSession
 ): Promise<CompareResult> => {
     const logOpts: LogOpts = {
         scope: 'createCheck.compare',
@@ -131,7 +134,7 @@ export const compareCheck = async (
         try {
             log.debug(`'the check with name: '${newCheckParams.name}' isn't new, make comparing'`, logOpts);
 
-            const baseline = await Baseline.findOne({ snapshootId: expectedSnapshot._id }).exec();
+            const baseline = await requireVisual().one(Baseline, { snapshootId: expectedSnapshot._id });
             const compareOptions: CompareSnapshotsOptions = { vShifting: newCheckParams.vShifting };
 
             if (baseline) {
@@ -231,7 +234,7 @@ export const compareCheck = async (
                     diffSnapshot = await createSnapshot({
                         name: newCheckParams.name,
                         fileData: checkCompareResult.getBuffer!(),
-                    }, session);
+                    });
                     compareResult.diffId = diffSnapshot.id;
                     compareResult.diffSnapshot = diffSnapshot;
                 }

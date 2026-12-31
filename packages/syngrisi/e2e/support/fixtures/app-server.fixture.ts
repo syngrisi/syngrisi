@@ -155,8 +155,13 @@ export const appServerFixture = base.extend<{ appServer: AppServerFixture }>({
         'SYNGRISI_PLUGIN_JWT_AUTH_AUDIENCE',
         'SYNGRISI_PLUGIN_JWT_AUTH_REQUIRED_SCOPES',
         'SYNGRISI_PLUGIN_JWT_AUTH_ISSUER_MATCH',
+        'SYNGRISI_RCA',
+        'SYNGRISI_DISABLE_DOM_DATA',
+        'SYNGRISI_AI_TRIAGE_ENABLED',
+        'SYNGRISI_AI_TRIAGE_PROVIDER_JSON',
+        'CHECK_MISMATCH_THRESHOLD',
       ];
-      const originalEnv: Record<string, string | undefined> = {};
+      const originalEnv: Record<string, string | undefined> = { ...process.env };
       envKeysToReset.forEach((key) => {
         originalEnv[key] = process.env[key];
       });
@@ -169,6 +174,11 @@ export const appServerFixture = base.extend<{ appServer: AppServerFixture }>({
             return [key, value];
           }),
       );
+      // MongoDB cleanup cannot reset the visual SQLite store. Use a fresh file
+      // per scenario and include its path in the server reuse key.
+      if ((envOverrides.SYNGRISI_VISUAL_DRIVER ?? process.env.SYNGRISI_VISUAL_DRIVER) === 'mikro-sqlite') {
+        envOverrides.SYNGRISI_VISUAL_SQLITE_FILE = testInfo.outputPath('visual.sqlite');
+      }
       Object.entries(envOverrides).forEach(([k, v]) => {
         // Tag-set keys must be restored in teardown too, or they leak into every
         // following scenario of this worker (they are not in envKeysToReset).
@@ -695,7 +705,12 @@ export const appServerFixture = base.extend<{ appServer: AppServerFixture }>({
           ].join('');
           writeBackendLog(logText);
         }
-        // originalEnv holds envKeysToReset plus any @env: tag keys captured above
+        // Restore initial process.env snapshot, removing any transient keys added by steps
+        for (const key of Object.keys(process.env)) {
+          if (!(key in originalEnv)) {
+            delete process.env[key];
+          }
+        }
         Object.keys(originalEnv).forEach((key) => {
           const initial = originalEnv[key];
           if (initial === undefined) {

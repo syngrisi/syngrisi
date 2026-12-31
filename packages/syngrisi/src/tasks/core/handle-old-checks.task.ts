@@ -1,16 +1,11 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { promises as fsp } from 'fs';
 import path from 'path';
-import mongoose from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { config } from '@config';
 import { subDays, dateToISO8601 } from '@utils';
 import { createTable } from '@utils/stringTable';
+import { type ActiveMongoDb, requireMongoDb } from '../../server/lib/mongoStorage';
 import { IOutputWriter } from '../lib/output-writer';
-import {
-    Snapshot,
-    Check,
-    Baseline,
-} from '../lib';
 
 function parseHrtimeToSeconds(hrtime: [number, number]): string {
     return (hrtime[0] + (hrtime[1] / 1e9)).toFixed(3);
@@ -49,13 +44,16 @@ async function countPngFiles(dirPath: string): Promise<number> {
     return count;
 }
 
-async function collectBaselineSnapshotIds(): Promise<string[]> {
-    const aggregation = Baseline.aggregate([
+function toObjectIds(ids: string[]): ObjectId[] {
+    return ids.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
+}
+
+async function collectBaselineSnapshotIds(db: ActiveMongoDb): Promise<string[]> {
+    const results = await db.collection('vrsbaselines').aggregate([
         { $match: { snapshootId: { $ne: null } } },
         { $group: { _id: '$snapshootId' } },
-        { $project: { _id: 1 } }
-    ]);
-    const results = await aggregation.exec();
+        { $project: { _id: 1 } },
+    ]).toArray();
     return results
         .map(doc => normalizeId(doc._id))
         .filter((id): id is string => Boolean(id));
@@ -63,14 +61,15 @@ async function collectBaselineSnapshotIds(): Promise<string[]> {
 
 type CheckSnapshotMatch = Record<string, unknown>;
 
-async function collectCheckSnapshotIds(matchFilter: CheckSnapshotMatch = {}) {
+async function collectCheckSnapshotIds(db: ActiveMongoDb, matchFilter: CheckSnapshotMatch = {}) {
+    const checksCol = db.collection('vrschecks');
     const buildPipeline = (field: 'baselineId' | 'actualSnapshotId' | 'diffId') => ([
         { $match: { ...matchFilter, [field]: { $ne: null } } },
         { $group: { _id: `$${field}` } },
-        { $project: { _id: 1 } }
+        { $project: { _id: 1 } },
     ]);
 
-    const normalizeDocs = (docs: { _id: unknown }[]) => docs
+    const normalizeDocs = (docs: Record<string, unknown>[]) => docs
         .map((doc) => normalizeId(doc._id))
         .filter((id): id is string => Boolean(id));
 
@@ -79,9 +78,9 @@ async function collectCheckSnapshotIds(matchFilter: CheckSnapshotMatch = {}) {
         actualResults,
         diffResults,
     ] = await Promise.all([
-        Check.aggregate(buildPipeline('baselineId')).exec(),
-        Check.aggregate(buildPipeline('actualSnapshotId')).exec(),
-        Check.aggregate(buildPipeline('diffId')).exec(),
+        checksCol.aggregate(buildPipeline('baselineId')).toArray(),
+        checksCol.aggregate(buildPipeline('actualSnapshotId')).toArray(),
+        checksCol.aggregate(buildPipeline('diffId')).toArray(),
     ]);
 
     return {
@@ -171,48 +170,54 @@ export async function handleOldChecksTask(
 
         output.write('STAGE #1 Calculate common stats');
 
+        const db = requireMongoDb();
+        const checksCol = db.collection('vrschecks');
+        const snapshotsCol = db.collection('vrssnapshots');
+
         const trashHoldDate = subDays(new Date(), options.days);
         // When appId is set, every Check-match filter below is additionally scoped to that
         // project (per-project retention). Undefined appId → instance-wide behavior, unchanged.
-        const appMatch: Record<string, unknown> = options.appId ? { app: options.appId } : {};
+        const appMatch: Record<string, unknown> = options.appId
+            ? { app: ObjectId.isValid(options.appId) ? new ObjectId(options.appId) : options.appId }
+            : {};
 
         output.write('> count all checks');
-        const allChecksCountBefore = await Check.countDocuments().exec();
+        const allChecksCountBefore = await checksCol.countDocuments();
         output.write('> count snapshots');
-        const allSnapshotsCountBefore = await Snapshot.countDocuments().exec();
+        const allSnapshotsCountBefore = await snapshotsCol.countDocuments();
         output.write('> get files data');
         const allFilesBefore = await countPngFiles(config.defaultImagesPath);
 
         output.write('> count old checks');
-        const oldChecksCount = await Check.countDocuments({ ...appMatch, createdDate: { $lt: trashHoldDate } }).exec();
+        const oldChecksCount = await checksCol.countDocuments({ ...appMatch, createdDate: { $lt: trashHoldDate } });
 
         output.write('>>> collect all baselineId snapshot IDs from old Checks ');
         // Use aggregation to avoid 16MB distinct limit
-        const baselineIdResults = await Check.aggregate([
+        const baselineIdResults = await checksCol.aggregate([
             { $match: { ...appMatch, createdDate: { $lt: trashHoldDate }, baselineId: { $ne: null } } },
             { $group: { _id: '$baselineId' } },
-            { $project: { _id: 1 } }
-        ]).exec();
+            { $project: { _id: 1 } },
+        ]).toArray();
         const oldChecksBaselineSnapshotIds = baselineIdResults
             .map(doc => normalizeId(doc._id))
             .filter((id): id is string => Boolean(id));
 
         output.write('>>> collect all actualSnapshotId from old Checks ');
-        const actualSnapshotIdResults = await Check.aggregate([
+        const actualSnapshotIdResults = await checksCol.aggregate([
             { $match: { ...appMatch, createdDate: { $lt: trashHoldDate }, actualSnapshotId: { $ne: null } } },
             { $group: { _id: '$actualSnapshotId' } },
-            { $project: { _id: 1 } }
-        ]).exec();
+            { $project: { _id: 1 } },
+        ]).toArray();
         const oldChecksActualSnapshotIds = actualSnapshotIdResults
             .map(doc => normalizeId(doc._id))
             .filter((id): id is string => Boolean(id));
 
         output.write('>>> collect all diffId snapshot IDs from old Checks ');
-        const diffIdResults = await Check.aggregate([
+        const diffIdResults = await checksCol.aggregate([
             { $match: { ...appMatch, createdDate: { $lt: trashHoldDate }, diffId: { $ne: null } } },
             { $group: { _id: '$diffId' } },
-            { $project: { _id: 1 } }
-        ]).exec();
+            { $project: { _id: 1 } },
+        ]).toArray();
         const oldChecksDiffSnapshotIds = diffIdResults
             .map(doc => normalizeId(doc._id))
             .filter((id): id is string => Boolean(id));
@@ -222,15 +227,15 @@ export async function handleOldChecksTask(
         const allOldSnapshotsUniqueIds = Array.from(new Set([
             ...oldChecksBaselineSnapshotIds.filter(x => x != null),
             ...oldChecksActualSnapshotIds.filter(x => x != null),
-            ...oldChecksDiffSnapshotIds.filter(x => x != null)
+            ...oldChecksDiffSnapshotIds.filter(x => x != null),
         ]));
 
         output.write('>>> collect filenames from old snapshots');
         // Only load filenames, not entire snapshot documents
-        const oldSnapshotsData = await Snapshot.find(
-            { _id: { $in: allOldSnapshotsUniqueIds } },
-            { filename: 1 }
-        ).lean().exec() as { filename?: string }[];
+        const oldSnapshotsData = await snapshotsCol.find(
+            { _id: { $in: toObjectIds(allOldSnapshotsUniqueIds) } },
+            { projection: { filename: 1 } },
+        ).toArray() as { filename?: string }[];
 
         // Calculate total size of old snapshot files
         output.write('>>> calculate total size of old snapshot files');
@@ -277,24 +282,23 @@ export async function handleOldChecksTask(
             output.write(`STAGE #2 Remove checks that older that: '${options.days}' days, '${dateToISO8601(trashHoldDate)}'\n`);
 
             // Check if MongoDB is running as a replica set (required for transactions)
-            let session: mongoose.ClientSession | null = null;
+            let session: ReturnType<ActiveMongoDb['client']['startSession']> | null = null;
             let useTransactions = false;
 
             try {
                 // Check MongoDB topology to determine if transactions are supported
-                const admin = mongoose.connection.db?.admin();
-                const serverInfo = await admin?.serverStatus();
-                const isReplicaSet = serverInfo?.repl?.setName !== undefined;
+                const hello = await db.command({ hello: 1 });
+                const isReplicaSet = Boolean(hello.setName || hello.msg === 'isdbgrid');
 
                 if (isReplicaSet) {
-                    session = await mongoose.startSession();
+                    session = db.client.startSession();
                     session.startTransaction();
                     useTransactions = true;
                     output.write('> using transactions for data consistency (replica set detected)');
                 } else {
                     output.write('> standalone MongoDB detected, proceeding without transactions');
                 }
-            } catch (error) {
+            } catch {
                 output.write('> could not determine MongoDB topology, proceeding without transactions');
                 session = null;
             }
@@ -303,8 +307,8 @@ export async function handleOldChecksTask(
             let collectedBaselineSnapshotIds: string[] = [];
             try {
                 output.write('> collect current snapshot references');
-                collectedCheckSnapshotIds = await collectCheckSnapshotIds({ ...appMatch, createdDate: { $gte: trashHoldDate } });
-                collectedBaselineSnapshotIds = await collectBaselineSnapshotIds();
+                collectedCheckSnapshotIds = await collectCheckSnapshotIds(db, { ...appMatch, createdDate: { $gte: trashHoldDate } });
+                collectedBaselineSnapshotIds = await collectBaselineSnapshotIds(db);
                 output.write('>>> snapshot references collected');
             } catch (collectError) {
                 output.write('>>> failed to collect snapshot references');
@@ -312,10 +316,13 @@ export async function handleOldChecksTask(
             }
 
             try {
+                const deleteOptions = useTransactions && session ? { session } : undefined;
+
                 output.write('> remove checks');
-                const checkRemovingResult = useTransactions && session
-                    ? await Check.deleteMany({ ...appMatch, createdDate: { $lt: trashHoldDate } }, { session })
-                    : await Check.deleteMany({ ...appMatch, createdDate: { $lt: trashHoldDate } });
+                const checkRemovingResult = await checksCol.deleteMany(
+                    { ...appMatch, createdDate: { $lt: trashHoldDate } },
+                    deleteOptions,
+                );
                 output.write(`>>> removed: '${checkRemovingResult.deletedCount}'`);
 
                 output.write('> remove snapshots');
@@ -337,9 +344,10 @@ export async function handleOldChecksTask(
                         && !checksActualSnapshotIds.has(id)
                         && !baselinesSnapshotIds.has(id);
                 });
-                const removedByBaselineSnapshotsResult = useTransactions && session
-                    ? await Snapshot.deleteMany({ _id: { $in: deletableBaselineSnapshots } }, { session })
-                    : await Snapshot.deleteMany({ _id: { $in: deletableBaselineSnapshots } });
+                const removedByBaselineSnapshotsResult = await snapshotsCol.deleteMany(
+                    { _id: { $in: toObjectIds(deletableBaselineSnapshots) } },
+                    deleteOptions,
+                );
                 output.write(`>>> removed: '${removedByBaselineSnapshotsResult.deletedCount}'`);
 
                 output.write('>> remove actual snapshots');
@@ -350,26 +358,24 @@ export async function handleOldChecksTask(
                         && !checksActualSnapshotIds.has(id)
                         && !baselinesSnapshotIds.has(id);
                 });
-                const removedByActualSnapshotsResult = useTransactions && session
-                    ? await Snapshot.deleteMany({ _id: { $in: deletableActualSnapshots } }, { session })
-                    : await Snapshot.deleteMany({ _id: { $in: deletableActualSnapshots } });
+                const removedByActualSnapshotsResult = await snapshotsCol.deleteMany(
+                    { _id: { $in: toObjectIds(deletableActualSnapshots) } },
+                    deleteOptions,
+                );
                 output.write(`>>> removed: '${removedByActualSnapshotsResult.deletedCount}'`);
 
                 output.write('>> remove all old diff snapshots');
                 // NOTE: Diff snapshots are temporary comparison artifacts and are not referenced by Baselines.
                 // Baselines only reference golden/baseline images via snapshootId field, never diff images.
                 // Therefore, diff snapshots can be safely deleted without checking Baseline references.
-                const removedByDiffSnapshotsResult = useTransactions && session
-                    ? await Snapshot.deleteMany({
+                const removedByDiffSnapshotsResult = await snapshotsCol.deleteMany(
+                    {
                         $and: [
-                            { _id: { $in: oldChecksDiffSnapshotIds } },
+                            { _id: { $in: toObjectIds(oldChecksDiffSnapshotIds) } },
                         ],
-                    }, { session })
-                    : await Snapshot.deleteMany({
-                        $and: [
-                            { _id: { $in: oldChecksDiffSnapshotIds } },
-                        ],
-                    });
+                    },
+                    deleteOptions,
+                );
                 output.write(`>>> removed: '${removedByDiffSnapshotsResult.deletedCount}'`);
 
                 // Commit the transaction after all DB operations (if using transactions)
@@ -385,11 +391,11 @@ export async function handleOldChecksTask(
 
                 output.write('> get all current snapshots filenames');
                 // Use aggregation to avoid 16MB distinct limit
-                const currentFilenamesResults = await Snapshot.aggregate([
+                const currentFilenamesResults = await snapshotsCol.aggregate([
                     { $match: { filename: { $ne: null } } },
                     { $group: { _id: '$filename' } },
-                    { $project: { _id: 1 } }
-                ]).exec();
+                    { $project: { _id: 1 } },
+                ]).toArray();
                 const allCurrentSnapshotsFilenames = currentFilenamesResults.map(doc => doc._id as string);
                 const currentSnapshotsSet = new Set(allCurrentSnapshotsFilenames);
 
@@ -403,11 +409,11 @@ export async function handleOldChecksTask(
 
                 // Re-check current snapshots right before deletion to prevent race condition
                 output.write('>> re-validating files to delete to prevent race condition');
-                const revalidateFilenamesResults = await Snapshot.aggregate([
+                const revalidateFilenamesResults = await snapshotsCol.aggregate([
                     { $match: { filename: { $ne: null } } },
                     { $group: { _id: '$filename' } },
-                    { $project: { _id: 1 } }
-                ]).exec();
+                    { $project: { _id: 1 } },
+                ]).toArray();
                 const currentSnapshotsBeforeDeletion = new Set(revalidateFilenamesResults.map(doc => doc._id as string));
                 filesToDelete = filesToDelete.filter((filename: string) => !currentSnapshotsBeforeDeletion.has(filename));
                 output.write(`>> validated: ${filesToDelete.length} files safe to delete`);
@@ -427,9 +433,9 @@ export async function handleOldChecksTask(
                 output.write('STAGE #3 Calculate common stats after Removing');
 
                 output.write('> count all checks');
-                const allChecksCountAfter = await Check.countDocuments().exec();
+                const allChecksCountAfter = await checksCol.countDocuments();
                 output.write('> count snapshots');
-                const allSnapshotsCountAfter = await Snapshot.countDocuments().exec();
+                const allSnapshotsCountAfter = await snapshotsCol.countDocuments();
                 output.write('> get files data');
                 const allFilesAfter = await countPngFiles(config.defaultImagesPath);
 
@@ -449,7 +455,7 @@ export async function handleOldChecksTask(
                 throw operationError;
             } finally {
                 if (session) {
-                    session.endSession();
+                    await session.endSession();
                 }
             }
         }

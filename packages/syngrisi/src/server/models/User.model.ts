@@ -1,19 +1,38 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
-import plm from 'passport-local-mongoose';
-import { toJSON, paginate } from './plugins';
-import { PluginExtededModel } from './plugins/utils';
+import { ObjectId } from '@mikro-orm/mongodb';
+import { type UserRole } from '../schemas/userRoles';
+import type { DocumentObjectOptions, StoredDocument } from './modelDescriptor';
 
-// ESM/CJS interop: passport-local-mongoose exports `default` containing the plugin function
-const passportLocalMongoose = (plm as any).default || plm;
+export type { UserRole };
 
-export type UserRole = 'admin' | 'reviewer' | 'user';
-
-export interface UserDocument extends Document {
+export interface UserFields {
+    _id?: ObjectId | string;
     username: string;
     firstName: string;
     lastName: string;
     role: UserRole;
     password?: string;
+    salt?: string;
+    token?: string;
+    apiKey?: string;
+    authSource?: 'local' | 'jwt' | 'ldap' | 'api';
+    createdDate?: Date;
+    updatedDate?: Date;
+    expiration?: Date;
+    meta?: Record<string, unknown>;
+    provider?: 'local' | 'saml' | 'oauth';
+    providerId?: string;
+    __v?: number;
+    createdAt?: Date;
+    updatedAt?: Date;
+}
+
+export interface UserDocument extends StoredDocument {
+    username: string;
+    firstName: string;
+    lastName: string;
+    role: UserRole;
+    password?: string;
+    salt?: string;
     token?: string;
     apiKey?: string;
     authSource?: 'local' | 'jwt' | 'ldap' | 'api';
@@ -23,83 +42,93 @@ export interface UserDocument extends Document {
     meta?: Record<string, unknown>;
     provider: 'local' | 'saml' | 'oauth';
     providerId?: string;
-    isEmailTaken: (username: string) => Promise<boolean>;
-    setPassword: (password: string) => Promise<UserDocument>;
 }
 
-const UserSchema = new Schema<UserDocument>({
-    username: {
-        type: String,
-        unique: true,
-        required: [true, 'UserSchema: The "username" field must be required'],
-    },
-    firstName: {
-        type: String,
-        required: [true, 'UserSchema: The "firstName" field must be required'],
-    },
-    lastName: {
-        type: String,
-        required: [true, 'UserSchema: The "lastName" field must be required'],
-    },
-    role: {
-        type: String,
-        enum: ['admin', 'reviewer', 'user'],
-        required: [true, 'UserSchema: The "role" field must be required'],
-    },
-    provider: {
-        type: String,
-        default: 'local',
-    },
-    providerId: {
-        type: String,
-    },
-    password: {
-        type: String,
-        private: true,
-    },
-    token: {
-        type: String,
-        private: true,
-    },
-    apiKey: {
-        type: String,
-        private: true,
-    },
-    authSource: {
-        type: String,
-        enum: ['local', 'jwt', 'ldap', 'api'],
-        default: 'local',
-    },
-    createdDate: {
-        type: Date,
-    },
-    updatedDate: {
-        type: Date,
-    },
-    expiration: {
-        type: Date,
-    },
-    meta: {
-        type: Object,
-    },
-});
+const PRIVATE_USER_KEYS = new Set(['password', 'token', 'apiKey', 'salt', '__v', 'createdAt', 'updatedAt']);
 
-UserSchema.statics.isEmailTaken = async function (username, excludeUserId) {
-    const user = await this.findOne({ username, _id: { $ne: excludeUserId } });
-    return !!user;
-};
+function toUserObjectId(rawId: unknown): ObjectId {
+    if (rawId instanceof ObjectId) return rawId;
+    if (typeof rawId === 'string' && ObjectId.isValid(rawId)) return new ObjectId(rawId);
+    if (rawId && typeof rawId === 'object' && 'toHexString' in rawId && typeof (rawId as { toHexString: () => string }).toHexString === 'function') {
+        const hex = (rawId as { toHexString: () => string }).toHexString();
+        if (ObjectId.isValid(hex)) return new ObjectId(hex);
+    }
+    return new ObjectId();
+}
 
-UserSchema.plugin(toJSON);
-UserSchema.plugin(paginate);
-UserSchema.plugin(passportLocalMongoose, { hashField: 'password' });
+function buildUserDocument(input: Record<string, unknown>): UserDocument {
+    const _id = toUserObjectId(input._id);
+    const values: Record<string, unknown> = {
+        ...input,
+        _id,
+        provider: (input.provider as UserDocument['provider'] | undefined) ?? 'local',
+        authSource: (input.authSource as UserDocument['authSource'] | undefined) ?? 'local',
+    };
+    Object.defineProperties(values, {
+        id: {
+            get: () => _id.toHexString(),
+            enumerable: false,
+        },
+        get: {
+            value: (path: string) => path.split('.').reduce<unknown>(
+                (item, key) => (item as Record<string, unknown> | null)?.[key],
+                values,
+            ),
+            enumerable: false,
+        },
+        directModifiedPaths: {
+            value: () => [],
+            enumerable: false,
+        },
+        toObject: {
+            value: (options: DocumentObjectOptions = {}) => {
+                const out: Record<string, unknown> = { ...values };
+                if (options.virtuals) out.id = _id.toHexString();
+                return out;
+            },
+            enumerable: false,
+        },
+        toJSON: {
+            value: (options?: DocumentObjectOptions | string) => {
+                const settings = typeof options === 'object' && options ? options : {};
+                const out: Record<string, unknown> = {};
+                for (const [key, val] of Object.entries(values)) {
+                    if (val === undefined) continue;
+                    if (settings.transform !== false && PRIVATE_USER_KEYS.has(key)) continue;
+                    out[key] = val;
+                }
+                if (settings.transform !== false) {
+                    out.id = _id.toHexString();
+                    delete out._id;
+                    out._id = _id;
+                }
+                return out;
+            },
+            enumerable: false,
+        },
+    });
+    return values as unknown as UserDocument;
+}
 
-// passport-local-mongoose remaps its hash field onto `password` (hashField:
-// 'password') by re-adding the path via `schema.add(...)`, which replaces the
-// path's SchemaType and drops the `private: true` option declared above. Restore
-// it so the shared `toJSON` plugin keeps stripping the password hash from every
-// serialized user, matching `token`/`apiKey` (which the plugin does not touch).
-(UserSchema.path('password').options as { private?: boolean }).private = true;
+class User {
+    static readonly modelName = 'VRSUser';
+    static readonly collection = Object.freeze({ name: 'vrsusers' });
 
-const User: Model<UserDocument> = mongoose.model<UserDocument>('VRSUser', UserSchema);
+    constructor(input: UserFields) {
+        return buildUserDocument(input as unknown as Record<string, unknown>) as unknown as User;
+    }
 
-export default User as PluginExtededModel<UserDocument>;
+    static hydrate(row: Record<string, unknown>): UserDocument {
+        return buildUserDocument(row);
+    }
+}
+
+interface UserConstructor {
+    readonly modelName: 'VRSUser';
+    readonly collection: { readonly name: 'vrsusers' };
+    readonly __docType?: UserDocument;
+    new (input: UserFields): UserDocument;
+    hydrate(row: Record<string, unknown>): UserDocument;
+}
+
+export default User as unknown as UserConstructor;

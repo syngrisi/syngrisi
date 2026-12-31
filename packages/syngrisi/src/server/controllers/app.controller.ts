@@ -3,9 +3,11 @@ import { catchAsync, deserializeIfJSON, pick } from '@utils';
 import { appService } from '@services';
 import { Request, Response } from "express"
 import { config } from "@config";
-import mongoose from 'mongoose';
 import { env } from "@env";
-import { AppSettings, App } from '../models';
+import { getMongoDb } from '../lib/mongoStorage';
+import { requireVisual, visualWrite } from '../lib/visual';
+import { App } from '../models';
+import { appSettings } from '@settings';
 
 const info = catchAsync(async (req: Request, res: Response) => {
     res.status(HttpStatus.OK).json({
@@ -17,8 +19,8 @@ const info = catchAsync(async (req: Request, res: Response) => {
 });
 
 const systemInfo = catchAsync(async (req: Request, res: Response) => {
-    const ssoEnabledSetting = await AppSettings.findOne({ name: 'sso_enabled' });
-    const ssoProtocolSetting = await AppSettings.findOne({ name: 'sso_protocol' });
+    const ssoEnabledSetting = await appSettings.readCurrent('sso_enabled');
+    const ssoProtocolSetting = await appSettings.readCurrent('sso_protocol');
 
     const ssoEnabled = env.SSO_ENABLED || (ssoEnabledSetting?.value as unknown as string) === 'true';
     const ssoProtocol = env.SSO_PROTOCOL || (ssoProtocolSetting?.value as unknown as string) || '';
@@ -30,7 +32,7 @@ const systemInfo = catchAsync(async (req: Request, res: Response) => {
 
     let mongoVersion = '';
     try {
-        const admin = mongoose.connection.db?.admin();
+        const admin = getMongoDb()?.admin();
         if (admin) {
             const serverInfo = await admin.serverInfo();
             mongoVersion = serverInfo.version;
@@ -72,7 +74,8 @@ const updateTriagePolicy = catchAsync(async (req: Request, res: Response) => {
     if (req.body.branchFallbackEnabled !== undefined) set.branchFallbackEnabled = req.body.branchFallbackEnabled;
     if (req.body.retentionDays !== undefined) set.retentionDays = Number(req.body.retentionDays);
     if (req.body.retentionEnabled !== undefined) set.retentionEnabled = req.body.retentionEnabled;
-    const app = await App.findByIdAndUpdate(id, { $set: set }, { new: true }).exec();
+    const store = requireVisual();
+    const app = await visualWrite(() => store.patch(App, id, set));
     if (!app) {
         res.status(HttpStatus.NOT_FOUND).json({ error: 'App not found' });
         return;

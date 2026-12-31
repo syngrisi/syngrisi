@@ -11,7 +11,7 @@ import { createRequestBodySchema } from '../../schemas/utils/createRequestBodySc
 import { createRequestOpenApiBodySchema } from '../../schemas/utils/createRequestOpenApiBodySchema';
 import { ensureSameOrigin, authLimiter } from '@middlewares';
 import passport from 'passport';
-import { AppSettings } from '../../models';
+import { appSettings } from '@settings';
 import { initSSOStrategies, getSSOSecretsStatus, getOAuth2StrategyName, AUTH_STRATEGY } from '../../services/auth-sso.service';
 import { samlProvider } from '../../services/sso';
 import { env } from '../../envConfig';
@@ -105,7 +105,7 @@ router.post(
 
 // Get SSO status (public endpoint)
 router.get('/sso/status', async (req, res) => {
-    const ssoEnabledSetting = await AppSettings.findOne({ name: 'sso_enabled' });
+    const ssoEnabledSetting = await appSettings.readCurrent('sso_enabled');
     const isEnabled = process.env.SSO_ENABLED === 'true' || (ssoEnabledSetting?.value as unknown as string) === 'true';
     res.json({ ssoEnabled: isEnabled });
 });
@@ -170,13 +170,11 @@ if (process.env.NODE_ENV === 'test' || process.env.SYNGRISI_TEST_MODE === 'true'
 // Main SSO entry point with CSRF protection via state parameter
 router.get('/sso', authLimiter, async (req, res, next) => {
     try {
-        const settings = await AppSettings.find({
-            name: { $in: ['sso_enabled', 'sso_protocol'] }
-        });
+        const settings = await Promise.all(['sso_enabled', 'sso_protocol'].map(name => appSettings.readCurrent(name)));
         const getSetting = (name: string) => {
             const envName = name.toUpperCase();
             if (process.env[envName]) return process.env[envName];
-            return settings.find(s => s.name === name)?.value as string | undefined;
+            return settings.find(s => s?.name === name)?.value as string | undefined;
         };
 
         if (getSetting('sso_enabled') !== 'true') {

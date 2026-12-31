@@ -31,7 +31,7 @@ router.get(
 
 // eslint-disable-next-line custom/check-route-registration
 router.get(
-    '/baselines',
+    ['/baselines', '/review-queue'],
     ensureLoggedIn(),
     catchAsync(staticIndex) as Midleware
 );

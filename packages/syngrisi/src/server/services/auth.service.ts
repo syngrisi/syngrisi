@@ -1,10 +1,18 @@
+import { ObjectId } from '@mikro-orm/mongodb';
 import { hashSync, generateApiKey as createApiKey } from '@utils/hash';
 import { User } from '@models';
 import log from "../lib/logger";
-import { RequestUser } from '@types';
-import { ApiError, errMsg } from '@utils';
+import { ApiError } from '@utils';
 import { appSettings } from "@settings";
 import { HttpStatus } from '@utils';
+import { requireMongoDb } from '../lib/mongoStorage';
+import { hashUserPassword, verifyUserPassword } from '../lib/userPassword';
+
+type UserAuthRow = {
+    _id: ObjectId;
+    password?: string;
+    salt?: string;
+};
 
 function getApiKey(): string {
     return createApiKey();
@@ -24,11 +32,12 @@ const generateApiKey = async (username: string): Promise<string> => {
     );
     const hash = hashSync(apiKey);
 
-    const user: RequestUser | null = await User.findOne({ username });
-    if (!user) throw new Error(`cannot find the user with username: '${username}'`);
-
-    user.apiKey = hash;
-    await user.save();
+    const db = requireMongoDb();
+    const updated = await db.collection(User.collection.name).findOneAndUpdate(
+        { username },
+        { $set: { apiKey: hash, updatedDate: new Date() } },
+    );
+    if (!updated) throw new Error(`cannot find the user with username: '${username}'`);
     return apiKey;
 };
 
@@ -42,19 +51,27 @@ const changeUserPassword = async (username: string, currentPassword: string, new
 
     log.debug(`change password for '${username}'`, logOpts);
 
-    const user: RequestUser | null = await User.findOne({ username });
-    if (!user) {
+    const db = requireMongoDb();
+    const collection = db.collection<UserAuthRow>(User.collection.name);
+    const row = await collection.findOne(
+        { username },
+        { projection: { _id: 1, password: 1, salt: 1 } },
+    );
+    if (!row) {
         log.error('user is not logged in', logOpts);
         throw new Error('user is not logged in');
     }
-
-    try {
-        await user.changePassword(currentPassword, newPassword);
-    } catch (e: unknown) {
-        log.error(e, logOpts);
-        throw new Error(errMsg(e));
+    const valid = await verifyUserPassword(currentPassword, row.password, row.salt);
+    if (!valid) {
+        const error = new Error('Password or username is incorrect');
+        log.error(error, logOpts);
+        throw error;
     }
-
+    const { salt, password } = await hashUserPassword(newPassword);
+    await collection.updateOne(
+        { _id: row._id },
+        { $set: { salt, password, updatedDate: new Date() } },
+    );
     log.debug(`password was successfully changed for user: ${username}`, logOpts);
 };
 
@@ -70,14 +87,18 @@ const changePasswordFirstRun = async (newPassword: string): Promise<void> => {
 
     if ((await AppSettings.isAuthEnabled()) && ((await AppSettings.isFirstRun()))) {
         log.debug(`first run, change password for default 'Administrator'`, logOpts);
-        const user = await User.findOne({ username: 'Administrator' }).exec();
-
-        if (!user) throw new ApiError(HttpStatus.NOT_FOUND, `cannot change password at first run, user withusername: 'Administrator', not found`);
-
-        logOpts.ref = String(user?.username);
-
-        await user.setPassword(newPassword);
-        await user.save();
+        const db = requireMongoDb();
+        const { salt, password } = await hashUserPassword(newPassword);
+        const updated = await db.collection(User.collection.name).findOneAndUpdate(
+            { username: 'Administrator' },
+            { $set: { salt, password, updatedDate: new Date() } },
+        );
+        if (!updated) {
+            throw new ApiError(
+                HttpStatus.NOT_FOUND,
+                `cannot change password at first run, user withusername: 'Administrator', not found`,
+            );
+        }
         log.debug('password was successfully changed for default Administrator', logOpts);
         await AppSettings.set('first_run', false);
     } else {

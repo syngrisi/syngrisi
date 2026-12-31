@@ -6,6 +6,7 @@ import os from 'os';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { config } from '@config';
+import { readJob, writeJob } from '../admin-data/job-store';
 import { adminDataJobService, AdminDataJob } from '../admin-data-job.service';
 
 // adminDataJobService reads/writes job.json files under config.adminDataJobsPath.
@@ -20,11 +21,11 @@ let originalAdminDataJobsPath: string;
 before(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'syn-jobs-'));
     originalAdminDataJobsPath = config.adminDataJobsPath;
-    (config as any).adminDataJobsPath = tmpDir;
+    config.adminDataJobsPath = tmpDir;
 });
 
 after(async () => {
-    (config as any).adminDataJobsPath = originalAdminDataJobsPath;
+    config.adminDataJobsPath = originalAdminDataJobsPath;
     await fsp.rm(tmpDir, { recursive: true, force: true });
 });
 
@@ -114,3 +115,20 @@ test('deleteJob succeeds and removes the workDir for a completed job', async () 
 // so cancelJob can no longer be exercised without a live connection. The
 // cancel/finalize lifecycle is now covered authoritatively (with proper Mongo
 // setup) by admin-data-job.service.test.ts (plan 016's own regression suite).
+
+test('a partial job status write never hides the last complete job from polling clients', async t => {
+    const job = await writeJobFixture(makeJob({ type: 'db_backup', status: 'running' }));
+    const originalWrite = fsp.writeFile;
+    const interrupted = t.mock.method(fsp, 'writeFile', async (target: string) => {
+        await originalWrite(target, '{');
+        throw new Error('interrupted status update');
+    });
+    const completed = { ...job, status: 'completed' as const };
+    await assert.rejects(writeJob(completed), /interrupted status update/);
+    interrupted.mock.restore();
+    assert.deepEqual(await readJob(job.id), job);
+    assert.deepEqual(await fsp.readdir(job.workDir), ['job.json']);
+
+    await writeJob(completed);
+    assert.deepEqual(await readJob(job.id), completed);
+});

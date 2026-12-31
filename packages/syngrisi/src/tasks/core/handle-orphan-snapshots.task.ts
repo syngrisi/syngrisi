@@ -1,7 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Types } from 'mongoose';
-import { Baseline, Check, Snapshot } from '@models';
-import { remove as removeSnapshot } from '@services/snapshot.service';
+import { ObjectId } from '@mikro-orm/mongodb';
+import {
+    type MongoModelAdapter,
+    createMongoModelAdapter,
+    removeSnapshotDefault,
+} from '../lib';
 import { IOutputWriter } from '../lib/output-writer';
 
 const DEFAULT_BATCH_SIZE = 500;
@@ -12,10 +15,10 @@ export interface HandleOrphanSnapshotsOptions {
 }
 
 type Deps = {
-    BaselineModel?: typeof Baseline;
-    CheckModel?: typeof Check;
-    SnapshotModel?: typeof Snapshot;
-    removeSnapshotFn?: typeof removeSnapshot;
+    BaselineModel?: Pick<MongoModelAdapter, 'aggregate'>;
+    CheckModel?: Pick<MongoModelAdapter, 'aggregate'>;
+    SnapshotModel?: Pick<MongoModelAdapter, 'countDocuments' | 'find'>;
+    removeSnapshotFn?: (id: string) => Promise<unknown>;
 };
 
 const normalizeId = (id: unknown): string | null => {
@@ -28,8 +31,8 @@ const normalizeId = (id: unknown): string | null => {
 };
 
 async function collectReferencedSnapshotIds(
-    BaselineModel: typeof Baseline,
-    CheckModel: typeof Check,
+    BaselineModel: Pick<MongoModelAdapter, 'aggregate'>,
+    CheckModel: Pick<MongoModelAdapter, 'aggregate'>,
     output: IOutputWriter,
 ): Promise<Set<string>> {
     const referenced = new Set<string>();
@@ -80,10 +83,10 @@ export async function handleOrphanSnapshotsTask(
     output: IOutputWriter,
     deps: Deps = {},
 ): Promise<{ orphanCount: number; removed: number }> {
-    const BaselineModel = deps.BaselineModel || Baseline;
-    const CheckModel = deps.CheckModel || Check;
-    const SnapshotModel = deps.SnapshotModel || Snapshot;
-    const removeSnapshotFn = deps.removeSnapshotFn || removeSnapshot;
+    const BaselineModel = deps.BaselineModel || createMongoModelAdapter('vrsbaselines');
+    const CheckModel = deps.CheckModel || createMongoModelAdapter('vrschecks');
+    const SnapshotModel = deps.SnapshotModel || createMongoModelAdapter('vrssnapshots');
+    const removeSnapshotFn = deps.removeSnapshotFn || removeSnapshotDefault;
 
     const dryRun = options.dryRun !== false;
     const batchSize = options.batchSize && options.batchSize > 0
@@ -106,7 +109,7 @@ export async function handleOrphanSnapshotsTask(
     const orphanIds: string[] = [];
     const cursor = SnapshotModel.find({}, { _id: 1 }).lean().cursor();
     let scanned = 0;
-    for await (const doc of cursor as AsyncIterable<{ _id: Types.ObjectId }>) {
+    for await (const doc of cursor as AsyncIterable<{ _id: ObjectId }>) {
         scanned += 1;
         const id = doc._id.toString();
         if (!referenced.has(id)) {

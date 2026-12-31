@@ -17,7 +17,7 @@ server for comparison against baseline images, and easily manage visual testing 
 To install the Syngrisi Playwright SDK, run:
 
 ```bash
-npm install @syngrisi/playwright-sdk
+yarn add -D @syngrisi/playwright-sdk
 ```
 
 ## Base Workflow Overview
@@ -53,80 +53,50 @@ flowchart TD
 
 ## Usage
 
-The following is a standard workflow to use the SDK in your tests:
-
-### 1. Initialize the Driver
-
-Before starting your test session, initialize the driver with the necessary configuration.
+Set `SYNGRISI_URL` to your server URL and `SYNGRISI_API_KEY` if the server requires an API key.
 
 ```js
+import { randomUUID } from 'node:crypto';
+import { expect, test } from '@playwright/test';
 import { PlaywrightDriver } from '@syngrisi/playwright-sdk';
 
-const config = {
-    page: page, // Playwright page object
-    url: 'your-syngrisi-url',
-    apiKey: 'your-api-key',
-    autoAccept: false // Optional: auto-accept new baselines (default: false)
-};
+test('homepage visual check', async ({ page }) => {
+    const driver = new PlaywrightDriver({
+        page,
+        url: process.env.SYNGRISI_URL ?? 'http://localhost:3000',
+        apiKey: process.env.SYNGRISI_API_KEY ?? ''
+    });
 
-const driver = new PlaywrightDriver(config);
-```
+    await driver.startTestSession({
+        params: {
+            test: 'Homepage',
+            app: 'Example App',
+            run: 'Visual tests',
+            runident: randomUUID(),
+            branch: 'main',
+            suite: 'Smoke tests'
+        }
+    });
 
-### 2. Start a Test Session
+    try {
+        await page.goto('https://example.com');
+        await driver.waitForFonts();
 
-Start a test session with the desired parameters.
-
-```js
-const sessionParams = {
-    os: 'Windows',
-    viewport: '1920x1080',
-    browserName: 'chromium',
-    browserVersion: '89.0',
-    test: 'Homepage Test',
-    app: 'Your App',
-    run: 'Run 1',
-    branch: 'main',
-    runident: 'unique-run-identifier',
-    suite: 'My Test Suite',
-    tags: ['tag1', 'tag2']
-};
-
-await driver.startTestSession({ params: sessionParams });
-```
-
-### 3. Perform a visual Check
-
-Perform a visual check by providing the check name, image buffer, and any additional parameters.
-
-```js
-// Wait for webfonts before capturing — screenshots taken before a
-// `font-display: swap` font finishes loading produce flaky "shifted text" diffs
-await driver.waitForFonts();
-
-// Full page screenshot
-const fullPageScreenshot = await page.screenshot({ fullPage: true });
-await driver.check({
-    checkName: 'Full Page',
-    imageBuffer: fullPageScreenshot,
-    params: {
-        viewport: '1200x800',
-        browserName: 'chromium',
-        os: 'Windows',
-        app: 'MyProject',
-        branch: 'develop'
-    }
-});
-
-// Element screenshot with per-check autoAccept
-const headerScreenshot = await page.locator('#header').screenshot();
-await driver.check({
-    checkName: 'Header',
-    imageBuffer: headerScreenshot,
-    params: {
-        autoAccept: true // Auto-accept this specific check if new
+        const result = await driver.check({
+            checkName: 'Homepage',
+            imageBuffer: await page.screenshot({ fullPage: true, animations: 'disabled' }),
+            params: {}
+        });
+        const status = 'status' in result ? result.status : undefined;
+        const statuses = Array.isArray(status) ? status : [status];
+        expect(statuses, 'Homepage must pass its Syngrisi baseline comparison').toEqual(['passed']);
+    } finally {
+        await driver.stopTestSession();
     }
 });
 ```
+
+`check()` returns the comparison status. The Playwright test passes only when Syngrisi reports `passed`. A first check without a baseline returns `new`. Accept that snapshot in Syngrisi to establish the baseline for later comparisons. If a failure includes the `not_accepted` reason, review the pending baseline in Syngrisi. The `finally` block closes the session even if navigation, the screenshot, or the assertion fails.
 
 ### Auto-Accept Mode
 
@@ -147,11 +117,11 @@ const driver = new PlaywrightDriver({
 });
 ```
 
-2. **Check level** (overrides driver setting for specific check):
+2. **Check level** (overrides the driver setting for an individual check within an active session):
 ```js
 await driver.check({
     checkName: 'Header',
-    imageBuffer: screenshot,
+    imageBuffer: await page.locator('h1').screenshot({ animations: 'disabled' }),
     params: {
         autoAccept: true // or false to disable for this check
     }
@@ -174,14 +144,6 @@ await driver.check({
 ```
 
 Tolerance can also be configured on the baseline via the Syngrisi UI or API (`PUT /v1/baselines/{id}`). Per-check tolerance always takes priority over baseline tolerance.
-
-### 4. Stop the Test Session
-
-Once all checks are completed, stop the test session.
-
-```js
-await driver.stopTestSession();
-```
 
 ## Additional Methods
 

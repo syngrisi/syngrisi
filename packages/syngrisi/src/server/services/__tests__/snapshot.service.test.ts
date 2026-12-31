@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Types } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
 import { removeSnapshotFile } from '../snapshot.service';
 
 const makeSnapshot = (filename = 'abc.png') => {
-    const _id = new Types.ObjectId();
+    const _id = new ObjectId();
     return { _id, filename } as any;
 };
 
@@ -23,7 +23,7 @@ test('removeSnapshotFile does NOT unlink when another snapshot shares the filena
     const snapshot = makeSnapshot();
     let called = false;
     await removeSnapshotFile(snapshot, {
-        SnapshotModel: { find: async () => [{ _id: new Types.ObjectId() }] } as any,
+        SnapshotModel: { find: async () => [{ _id: new ObjectId() }] } as any,
         unlink: (async () => { called = true; }) as any,
     });
     assert.equal(called, false);

@@ -1,8 +1,6 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
-import { toJSON, paginate } from './plugins';
-import { PluginExtededModel } from './plugins/utils';
+import { defineModelDescriptor, type StoredDocument } from './modelDescriptor';
 
-export interface LogDocument extends Document {
+export interface LogDocument extends StoredDocument {
     timestamp?: Date;
     level?: string;
     message?: string;
@@ -10,27 +8,5 @@ export interface LogDocument extends Document {
     hostname?: string;
 }
 
-const LogSchema: Schema<LogDocument> = new Schema({
-    timestamp: {
-        type: Date,
-    },
-    level: {
-        type: String,
-    },
-    message: {
-        type: String,
-    },
-    meta: {
-        type: Object,
-    },
-    hostname: {
-        type: Object,
-    },
-});
-
-LogSchema.plugin(toJSON);
-LogSchema.plugin(paginate);
-
-const Log: Model<LogDocument> = mongoose.model<LogDocument>('VRSLog', LogSchema);
-export default Log as PluginExtededModel<LogDocument>;
-
+const Log = defineModelDescriptor<LogDocument>('VRSLog', 'vrslogs');
+export default Log;

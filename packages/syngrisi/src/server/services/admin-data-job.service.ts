@@ -5,9 +5,11 @@ import { randomUUID } from 'crypto';
 import { createGzip, createGunzip } from 'zlib';
 import { promisify } from 'util';
 import { pipeline } from 'stream';
-import mongoose from 'mongoose';
 import { UploadedFile } from 'express-fileupload';
 import { config } from '@config';
+import { env } from '@env';
+import ApiError from '@utils/ApiError';
+import { getMongoDb } from '../lib/mongoStorage';
 import { safeJoinWithin } from './../utils/safeJoinWithin';
 import {
     type AdminDataJobType,
@@ -61,14 +63,16 @@ type ActiveTaskState = {
 };
 
 const activeTasks = new Map<string, ActiveTaskState>();
+const databaseUsesSqlite = env.SYNGRISI_VISUAL_DRIVER === 'mikro-sqlite' || env.SYNGRISI_SETTINGS_DRIVER === 'mikro-sqlite';
+const unsupportedDatabaseBackup = () => new ApiError(501, 'Database backup and restore require MongoDB visual and settings storage');
 
 const PRE_RESTORE_EXPORT_DIRNAME = 'pre-restore-export';
 const PRE_RESTORE_RECOVER_DIRNAME = 'pre-restore-recover';
 const PRE_RESTORE_BACKUP_FILENAME = 'pre-restore-backup.tar.gz';
 
 // Small filesystem-independent lock used to make job admission (Problem B)
-// mutually exclusive. Backed by the shared Mongoose connection, same as the
-// rest of this service — no new client/dependency.
+// mutually exclusive. Backed by the shared MongoDB storage connection, same as
+// the rest of this service — no new client/dependency.
 const JOB_ADMISSION_LOCK_COLLECTION = 'admin_data_job_locks';
 const JOB_ADMISSION_LOCK_ID = 'admin-data-job-admission';
 
@@ -142,7 +146,7 @@ export async function claimJobSlot(gate: JobAdmissionGate, getBlockingJobId: () 
 type AdminDataJobLockDoc = { _id: string; count: number };
 
 function getJobLocksCollection() {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -247,7 +251,7 @@ async function createJob(type: AdminDataJobType, params: Record<string, unknown>
 }
 
 async function runDbBackup(job: AdminDataJob) {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -353,7 +357,7 @@ export async function runRestoreWithSafetyBackup(steps: RestoreRecoverySteps): P
 }
 
 async function createPreRestoreSafetyBackup(job: AdminDataJob, archivePath: string) {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -401,7 +405,7 @@ async function createPreRestoreSafetyBackup(job: AdminDataJob, archivePath: stri
 }
 
 async function restoreFromSafetyArchive(job: AdminDataJob, archivePath: string) {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -442,7 +446,7 @@ async function restoreFromSafetyArchive(job: AdminDataJob, archivePath: string) 
 }
 
 async function runDbRestore(job: AdminDataJob) {
-    const db = mongoose.connection.db;
+    const db = getMongoDb();
     if (!db) {
         throw new Error('MongoDB connection is not available');
     }
@@ -764,6 +768,7 @@ async function persistUploadToJobDir(file: UploadedFile, jobDir: string, fileNam
 }
 
 async function createDbBackupJob() {
+    if (databaseUsesSqlite) throw unsupportedDatabaseBackup();
     const job = await createJob('db_backup', {});
     await startJob(job);
     return readJob(job.id);
@@ -776,6 +781,14 @@ async function createScreenshotsBackupJob() {
 }
 
 async function createDbRestoreJob(file: UploadedFile) {
+    if (databaseUsesSqlite) {
+        // Multipart parsing has already stored this request's upload on disk.
+        const uploadDir = path.resolve(config.tmpDir, 'uploads');
+        if (file.tempFilePath && path.dirname(path.resolve(file.tempFilePath)) === uploadDir) {
+            await fsp.rm(file.tempFilePath, { force: true });
+        }
+        throw unsupportedDatabaseBackup();
+    }
     const job = await createJob('db_restore', {});
     const uploadPath = await persistUploadToJobDir(file, path.join(job.workDir, 'staging'), file.name || 'db-restore.tar.gz');
     await updateJob(job.id, {

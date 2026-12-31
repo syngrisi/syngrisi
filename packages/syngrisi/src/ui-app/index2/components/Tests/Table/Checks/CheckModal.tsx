@@ -19,13 +19,20 @@ import { GenericService } from '@shared/services';
 
 const CheckDetails = lazy(() => import('@index/components/Tests/Table/Checks/CheckDetails/CheckDetails').then(m => ({ default: m.CheckDetails })));
 
+export interface ReviewSession {
+    items: { _id: string }[];
+    pending: boolean;
+    decide: (id: string, action: 'accepted' | 'bug', snapshot: string) => void;
+}
+
 interface Props {
+    review?: ReviewSession;
     relatedRendered?: boolean;
     apikey?: string;
     testList?: any[];
 }
 
-export function CheckModal({ relatedRendered = true, apikey, testList = [] }: Props) {
+export function CheckModal({ review, relatedRendered = true, apikey, testList = [] }: Props) {
     const { query, setQuery } = useParams();
     const [checkModalOpened, checkModalHandlers] = useDisclosure(false);
     const pollCountRef = useRef(0);
@@ -44,6 +51,7 @@ export function CheckModal({ relatedRendered = true, apikey, testList = [] }: Pr
     }, [query.modalIsOpen, query.checkId]);
 
     const closeHandler = () => {
+        if (review?.pending) return;
         checkModalHandlers.close();
         setQuery({ checkId: undefined });
         setQuery({ modalIsOpen: undefined });
@@ -142,7 +150,7 @@ export function CheckModal({ relatedRendered = true, apikey, testList = [] }: Pr
         },
     );
 
-    const checkData = checkQuery?.data?.results[0]!;
+    const checkData = review && initCheckId !== query.checkId ? undefined : checkQuery.data?.results[0];
     return (
         <Modal
             className="modal"
@@ -174,12 +182,7 @@ export function CheckModal({ relatedRendered = true, apikey, testList = [] }: Pr
                 style={{ position: 'fixed', right: 10, top: 10 }}
                 variant="transparent"
                 color="gray"
-                onClick={
-                    () => {
-                        closeHandler();
-                        checkModalHandlers.close();
-                    }
-                }
+                onClick={closeHandler}
             >
                 <IconX size={32} />
             </ActionIcon>
@@ -203,6 +206,7 @@ export function CheckModal({ relatedRendered = true, apikey, testList = [] }: Pr
                                 <Suspense fallback={<Stack mt={60}><LoadingOverlay visible /><Text>Loading check details...</Text></Stack>}>
                                     <CheckDetails
                                         key={checkData._id}
+                                        review={review}
                                         initCheckData={checkData}
                                         checkQuery={checkQuery}
                                         closeHandler={closeHandler}

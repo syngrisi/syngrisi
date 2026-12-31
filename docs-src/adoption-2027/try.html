@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>Syngrisi · Visual regression testing</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#111d36;font:16px/1.55 system-ui,sans-serif;background:#fafbff}a{color:#284bd4;text-underline-offset:4px}main,header,footer{max-width:1230px;padding:0 5%;margin:auto}header,footer,.row,.tabs,.actions,.brand{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding-block:22px;border-bottom:1px solid #dde3ef}header a,footer a{text-decoration:none;font-size:14px;font-weight:600;color:#304064}a:hover{text-decoration:underline}.brand{font-size:23px;letter-spacing:-1px;gap:8px;color:#111d36}.brand svg{width:34px;height:34px}
+button,.btn{font:inherit;font-weight:650;font-size:14px;cursor:pointer;border:1px solid #d3daec;background:white;color:#233255;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:12px 17px;text-decoration:none;min-height:44px}button:hover,.btn:hover{border-color:#3152dc;text-decoration:none}.primary{color:white;background:#304fe3;border-color:#304fe3;box-shadow:0 3px 7px #314fe329}.primary:hover{background:#193bcc}
+.hero{display:grid;grid-template-columns:42fr 58fr;align-items:center;gap:4%;padding:72px 0 66px}h1,h2,h3{letter-spacing:-.05em;line-height:1.08;margin:0;text-wrap:balance}h1{font-size:clamp(42px,4.45vw,67px);margin:17px 0 22px}h1 span{color:#304fe3}h2{font-size:clamp(29px,3vw,42px);margin:12px 0}h3{font-size:22px}p{color:#52617d;margin:12px 0 22px}.intro p{font-size:18px;max-width:410px}.actions{justify-content:start;gap:9px}small{display:block;color:#596783;font-size:13px;margin-top:14px}.tag{font:700 12px/1.6 ui-monospace,monospace;letter-spacing:.09em;color:#2948bb;text-transform:uppercase}
+.stage{background:radial-gradient(#bfcaec 1px,transparent 1.3px) 0 0/15px 15px,#e8edff;border-radius:25px;padding:30px 20px}.viewer{border:1px solid #d4dbeb;border-radius:16px;background:white;box-shadow:0 15px 28px #23307415;padding:18px;min-width:0}.pill{font-size:12px;color:#a62941;background:#ffe8ed;padding:4px 9px;border-radius:20px;font-weight:650}.tabs{gap:4px;justify-content:start;margin:14px 0}.tabs button{flex:1;min-height:36px;padding:6px;background:#f3f5fa;border:1px solid transparent;font-size:12px;color:#53617a;border-radius:7px}.tabs button[aria-pressed=true]{background:#e7ecff;border-color:#a9baff;color:#2743be}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+figure{margin:0;min-width:0}figcaption{font-size:12px;font-weight:650;color:#546079;margin:0 0 6px}.order{border:1px solid #e1e5ef;border-radius:10px;padding:10px;font-size:13px;font-weight:650}
+.product{display:flex;justify-content:center;background:linear-gradient(145deg,#fff4da,#fbd2a9);border-radius:6px;overflow:hidden;margin-bottom:9px}.product svg{width:100%;height:122px}#samples[data-device="1"] .product svg{transform:scale(.85)}#samples[data-device="2"] .product svg{transform:scale(.72)}.pay{border-radius:6px;background:#15213a;color:white;text-align:center;margin-top:12px;padding:8px 0;font-size:12px}.missing{background:white;color:transparent}.show .missing{outline:2px dashed #e04a62;background:repeating-linear-gradient(135deg,#fff4f6,#fff4f6 5px,#ffe8ec 5px,#ffe8ec 10px);color:#982139}.viewer .row:last-of-type{margin-top:16px}#reveal{font-size:13px;padding:8px 11px;min-height:38px}#seen{font-size:12px;color:#52617d}#answer{font-size:14px;margin:10px 0 0;color:#81233c}#answer:empty{display:none}
+section{padding:52px 0;border-top:1px solid #dae1ef}.drop{padding:20px;border-radius:14px;background:white;border:1px dashed #a9b4d2;display:block;min-width:0;font-weight:650}input{display:block;width:100%;margin:14px 0 0;font-size:14px}input::file-selector-button{padding:10px;border:none;border-radius:6px;background:#e6edff;color:#2445c8;cursor:pointer}
+canvas{max-width:100%;height:auto;margin:14px auto}#report{font-weight:600;overflow-wrap:anywhere}.result{margin:14px 0}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin:32px 0 12px}.steps b{display:block;color:#3151d8;margin-bottom:12px;font-family:monospace}footer{padding-block:24px;border-top:1px solid #d9e0f1;font-size:14px}details{background:#12203d;color:white;border-radius:16px;padding:22px;margin-top:20px}summary{cursor:pointer;font-weight:650}details a{color:#b7ccff}details p{color:#e3eaff}code{display:block;background:#233558;color:white;font-size:16px;padding:14px;border-radius:8px}
+@media(max-width:950px){.hero{grid-template-columns:1fr;gap:28px;padding:38px 0}.intro p{max-width:650px}.stage{padding:20px}.intro h1{max-width:660px}.steps{grid-template-columns:1fr;gap:10px}}
+@media(max-width:600px){header .row a:first-child{display:none}header{padding-block:14px}body{font-size:15px}.hero{padding:26px 0;gap:18px}h1{font-size:37px;margin:10px 0 14px}.intro p{font-size:16px;margin:10px 0 16px}.stage{padding:7px;border-radius:16px}.viewer{padding:11px}.order{padding:6px;font-size:11px}.order .row{gap:3px}.grid{gap:6px}.product svg{height:90px}.pay{font-size:11px}.tabs button{font-size:11px;padding:4px 1px}.actions a{padding:10px;font-size:13px}section{padding:32px 0}#compare .grid{grid-template-columns:1fr}.viewer .row{gap:6px}.brand{font-size:20px}.brand svg{width:27px}.tag{font-size:11px}}
+</style>
+<header>
+<a href="#home" class="brand"><svg aria-hidden="true" width="77" height="73" viewBox="0 0 77 73" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M0 3C0 1.89543 0.895431 1 2 1H52C65.8071 1 77 12.1929 77 26V70C77 71.1046 76.1046 72 75 72H25C11.1929 72 0 60.8071 0 47V3Z" fill="white"/>
+<path d="M64.3174 65.0734L14.5338 40.8697C12.645 39.9514 12.645 37.2603 14.5338 36.342L64.3174 12.1383C65.9894 11.3254 67.9353 12.5431 67.9353 14.4022V62.8096C67.9353 64.6686 65.9894 65.8863 64.3174 65.0734Z" fill="#2B8A3E" fill-opacity="0.62"/>
+<path d="M11.5532 60.8312L61.3369 36.6275C63.2257 35.7092 63.2256 33.0181 61.3369 32.0998L11.5532 7.89611C9.88129 7.08326 7.93533 8.30091 7.93533 10.16V58.5674C7.93533 60.4264 9.88129 61.6441 11.5532 60.8312Z" fill="#1C7ED6" fill-opacity="0.62"/>
+</svg> Syngrisi</a>
+<div class="row"><a href="review.html">Review demo</a><a href="#setup">Quick start ↗</a></div>
+</header>
+<main id="home">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<linearGradient id="band"><stop stop-color="#a53412"/><stop offset=".35" stop-color="#ff9039"/><stop offset=".7" stop-color="#ffb464"/><stop offset="1" stop-color="#bb4218"/></linearGradient>
+<linearGradient id="cup" x2="1" y2="1"><stop stop-color="#ffd48c"/><stop offset=".35" stop-color="#ff902e"/><stop offset="1" stop-color="#b3330b"/></linearGradient>
+<g id="ear"><rect x="-17" y="-24" width="24" height="49" rx="11" fill="#622518"/><rect x="-14" y="-25" width="21" height="48" rx="9" fill="#943d1d"/><rect x="-5" y="-25" width="26" height="50" rx="13" fill="url(#cup)"/><ellipse cx="12" cy="0" rx="8" ry="18" fill="#ee611c"/><ellipse cx="13" cy="-2" rx="6" ry="14" fill="url(#cup)"/></g>
+<g id="phones" transform="rotate(-14 90 70)"><path d="M42 89 C17 -5 163 -5 138 89" stroke="#952f13" stroke-width="15" fill="none"/><path d="M41 84 C21 -6 159 -6 139 84" stroke="url(#band)" stroke-width="12" fill="none"/><path d="M43 53 Q66 0 124 34" stroke="#ffd78d" stroke-width="2" fill="none"/><use href="#ear" transform="translate(45 90) rotate(-17) scale(-1 1)"/><use href="#ear" transform="translate(135 90) rotate(17)"/></g>
+</defs></svg>
+<div class="hero">
+<div class="intro"><div class="tag">Open-source visual testing</div>
+<h1>Three failed checks.<br><span>One missing checkout button.</span></h1>
+<p>See what changed across screen sizes. Decide what needs fixing before it reaches your customers.</p>
+<div class="actions"><a class="btn primary" href="#compare">Compare my screenshots</a><a class="btn" href="review.html">Try review →</a></div>
+<small>Try it in this browser. No account or server required.</small></div>
+<div class="stage">
+<div class="viewer">
+<div class="row"><b>Checkout <span style="color:#697792;font-weight:400">/ Example</span></b><span class="pill">3 changes</span></div>
+<nav class="tabs" aria-label="Example viewport"><button>Mobile · 390</button><button>Tablet · 768</button><button>Desktop · 1440</button></nav>
+<div id="samples" class="grid show">
+<figure><figcaption>Baseline</figcaption><div class="order"><div class="product"><svg viewBox="0 0 180 140" aria-hidden="true"><ellipse cx="87" cy="128" rx="58" ry="5" fill="#b15420" opacity=".16"/><use href="#phones"/></svg></div><div class="row"><span>Studio 01</span><span>$129</span></div><div class="pay">Pay $129</div></div></figure>
+<figure><figcaption>Current</figcaption><div class="order"><div class="product"><svg viewBox="0 0 180 140" aria-hidden="true"><ellipse cx="87" cy="128" rx="58" ry="5" fill="#b15420" opacity=".16"/><use href="#phones"/></svg></div><div class="row"><span>Studio 01</span><span>$129</span></div><div class="pay missing">Missing button</div></div></figure>
+</div>
+<div class="row"><button id="reveal" aria-pressed="true">Hide difference</button><span id="seen"></span></div>
+<p id="answer" role="status"></p>
+</div></div></div>
+<section id="compare"><div class="tag">Local comparison</div>
+<h2>Find the change in your own screenshots.</h2>
+<p>Choose two PNG or JPEG files of the same dimensions, up to 4 megapixels and 16 MB each. Your files stay in this tab.</p>
+<div class="grid"><label class="drop">01 &nbsp; Baseline<input type="file" accept="image/png,image/jpeg"></label><label class="drop">02 &nbsp; Current<input type="file" accept="image/png,image/jpeg"></label></div>
+<div class="row result"><div id="report" role="status"></div><button id="clear">Clear files</button></div>
+<canvas hidden aria-label="Changed pixels highlighted in pink"></canvas>
+<small>This preview compares decoded pixels exactly. The Syngrisi server also supports thresholds and ignored regions. Nothing here updates a baseline.</small></section>
+<section><div class="tag">Syngrisi for teams</div><h2>From a failed check to a decision.</h2>
+<div class="steps">
+<article><b>01 / Compare</b><h3>Focus on the change.</h3><p>Compare against the approved screenshot. Mask a live clock or a rotating offer while keeping the checkout button in view.</p></article>
+<article><b>02 / Review</b><h3>Check related screens.</h3><p>Enable similarity matching to find other affected sizes. Inspect each candidate before accepting a new baseline.</p><a href="review.html">Try the review prototype →</a></article>
+<article><b>03 / Share</b><h3>Give the team evidence.</h3><p>Mark a regression and share a link to the exact check. Keep screenshots and their history on infrastructure you control.</p></article>
+</div>
+<details id="setup"><summary>Set up Syngrisi for automated tests</summary>
+<p>First persistent check without MongoDB or a server (Node.js 22.19+, local SQLite + Git):</p>
+<code>./quick-start/syngrisi https://example.com</code>
+<p>See the <a href="../../quick-start/README.md">local Quick Start</a>, or scaffold a shared team server (Node.js 22+ and MongoDB):</p>
+<code>yarn create sy</code>
+<p>Already have a project? <a href="../../packages/playwright-sdk/README.md">Connect Playwright</a> or <a href="../../README.md#-quick-start">read the setup guide</a> in the repository.</p></details>
+</section>
+</main>
+<footer>Syngrisi · MIT license <a href="#home">Back to example ↑</a></footer>
+<script>
+const get = selector => document.querySelector(selector)
+const visited = new Set()
+const screens = document.querySelectorAll('.tabs button')
+function explain() {
+    get('#seen').textContent = visited.size + ' of 3 screens viewed'
+    get('#answer').textContent = visited.size === 3 ? 'The Pay button is missing on all three screens.' : ''
+}
+screens.forEach((button, index) => button.onclick = () => {
+    screens.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
+    get('#samples').dataset.device = index
+    visited.add(index)
+    explain()
+})
+screens[0].click()
+get('#reveal').onclick = event => {
+    const show = get('#samples').classList.toggle('show')
+    get('.missing').setAttribute('aria-hidden', String(!show))
+    event.currentTarget.setAttribute('aria-pressed', String(show))
+    event.currentTarget.textContent = show ? 'Hide difference' : 'Show difference'
+}
+get('a[href="#setup"]').onclick = () => { get('#setup').open = true }
+if (location.hash === '#setup') get('#setup').open = true
+const inputs = [...document.querySelectorAll('input')]
+const canvas = get('canvas')
+const context = canvas.getContext('2d', {willReadFrequently:true})
+let revision = 0
+function reset() {
+    revision++
+    canvas.hidden = true
+    canvas.width = canvas.height = 0
+    get('#report').textContent = ''
+}
+async function compare() {
+    reset()
+    const current = revision
+    const files = inputs.map(input => input.files[0])
+    if (!files.every(Boolean)) return
+    try {
+        const frames = []
+        for (const file of files) {
+            if (!['image/jpeg','image/png'].includes(file.type) || file.size > 16000000)
+                throw Error('Use PNG or JPEG files up to 16 MB each.')
+            const image = await createImageBitmap(file)
+            try {
+                if (current !== revision) return
+                if (image.width * image.height > 4000000) throw Error('Reduce each image to 4 megapixels or less.')
+                if (frames.length && (canvas.width !== image.width || canvas.height !== image.height))
+                    throw Error('Image sizes differ. Choose images with the same dimensions.')
+                canvas.width = image.width
+                canvas.height = image.height
+                context.drawImage(image, 0, 0)
+                frames.push(context.getImageData(0, 0, canvas.width, canvas.height))
+            } finally { image.close() }
+        }
+        const [a,b] = frames.map(frame => frame.data)
+        let changed = 0
+        for (let i = 0; i < b.length; i += 4) {
+            if (a[i] === b[i] && a[i+1] === b[i+1] && a[i+2] === b[i+2] && a[i+3] === b[i+3]) {
+                b[i+3] = Math.round(b[i+3] * .45)
+                continue
+            }
+            changed++
+            b[i] = 240
+            b[i+1] = 20
+            b[i+2] = 94
+            b[i+3] = 255
+        }
+        context.putImageData(frames[1],0,0)
+        canvas.hidden = false
+        get('#report').textContent = changed ? 'Changed pixels in pink — ' + changed.toLocaleString('en') + ' of ' + (b.length/4).toLocaleString('en') + '.' : 'The images match.'
+    } catch (error) {
+        if (current === revision) get('#report').textContent = error instanceof DOMException ? 'Cannot read this image.' : error.message
+    }
+}
+inputs.forEach(input => input.onchange = compare)
+get('#clear').onclick = () => { inputs.forEach(input => input.value = ''); reset() }
+</script>
+</html>

@@ -5,10 +5,10 @@ import { createGzip, createGunzip } from 'zlib';
 import { promisify } from 'util';
 import { pipeline } from 'stream';
 import tar from 'tar-stream';
-import mongoose from 'mongoose';
+import { deserialize, serialize } from 'bson';
+import { type ActiveMongoDb, withMongoStorage } from '../../server/lib/mongoStorage';
 
 const pipelineAsync = promisify(pipeline);
-const { BSON } = mongoose.mongo;
 
 type DbBackupManifest = {
     format: 'syngrisi-db-backup-v1';
@@ -115,12 +115,7 @@ async function extractTarGzArchive(archivePath: string, destinationDir: string) 
     });
 }
 
-async function writeCollectionDump(connection: mongoose.Connection, collectionName: string, outputPath: string) {
-    const db = connection.db;
-    if (!db) {
-        throw new Error('MongoDB connection is not available');
-    }
-
+async function writeCollectionDump(db: ActiveMongoDb, collectionName: string, outputPath: string) {
     await ensureDir(path.dirname(outputPath));
     const gzip = createGzip();
     const output = fs.createWriteStream(outputPath);
@@ -129,7 +124,7 @@ async function writeCollectionDump(connection: mongoose.Connection, collectionNa
     let documentCount = 0;
     const cursor = db.collection(collectionName).find({}, { timeout: false });
     for await (const doc of cursor) {
-        gzip.write(BSON.serialize(doc));
+        gzip.write(serialize(doc));
         documentCount += 1;
     }
 
@@ -143,12 +138,7 @@ async function writeCollectionDump(connection: mongoose.Connection, collectionNa
     return documentCount;
 }
 
-async function importCollectionDump(connection: mongoose.Connection, collectionName: string, dumpPath: string) {
-    const db = connection.db;
-    if (!db) {
-        throw new Error('MongoDB connection is not available');
-    }
-
+async function importCollectionDump(db: ActiveMongoDb, collectionName: string, dumpPath: string) {
     const collection = db.collection(collectionName);
     const batch: Record<string, unknown>[] = [];
 
@@ -175,7 +165,7 @@ async function importCollectionDump(connection: mongoose.Connection, collectionN
 
             const documentBuffer = pending.subarray(0, documentSize);
             pending = pending.subarray(documentSize);
-            batch.push(BSON.deserialize(documentBuffer) as Record<string, unknown>);
+            batch.push(deserialize(documentBuffer) as Record<string, unknown>);
 
             if (batch.length >= 1000) {
                 await flush();
@@ -190,12 +180,7 @@ async function importCollectionDump(connection: mongoose.Connection, collectionN
     await flush();
 }
 
-async function recreateIndexes(connection: mongoose.Connection, collectionName: string, indexes: Array<Record<string, unknown>>) {
-    const db = connection.db;
-    if (!db) {
-        throw new Error('MongoDB connection is not available');
-    }
-
+async function recreateIndexes(db: ActiveMongoDb, collectionName: string, indexes: Array<Record<string, unknown>>) {
     const filtered = indexes.filter((index) => index.name !== '_id_');
     if (filtered.length === 0) {
         return;
@@ -206,92 +191,80 @@ async function recreateIndexes(connection: mongoose.Connection, collectionName: 
         return { key, ...options };
     });
 
-    await db.collection(collectionName).createIndexes(definitions as any);
-}
-
-async function connectToMongo(connectionString: string) {
-    const connection = await mongoose.createConnection(connectionString).asPromise();
-    return connection;
+    await db.collection(collectionName).createIndexes(
+        definitions as Parameters<ReturnType<ActiveMongoDb['collection']>['createIndexes']>[0],
+    );
 }
 
 export async function createDatabaseBackupArchive(connectionString: string, outputPath: string): Promise<void> {
-    const connection = await connectToMongo(connectionString);
     const exportDir = path.join(path.dirname(outputPath), 'db-export');
 
-    try {
-        await ensureDir(exportDir);
-        const db = connection.db;
-        if (!db) {
-            throw new Error('MongoDB connection is not available');
+    await withMongoStorage(connectionString, async (db) => {
+        try {
+            await ensureDir(exportDir);
+
+            const collectionInfos = await db.listCollections({}, { nameOnly: true }).toArray();
+            const collections = collectionInfos.map((item) => item.name).filter((name) => !name.startsWith('system.'));
+            const manifest: DbBackupManifest = {
+                format: 'syngrisi-db-backup-v1',
+                exportedAt: new Date().toISOString(),
+                databaseName: db.databaseName,
+                collections: [],
+            };
+
+            for (const collectionName of collections) {
+                const dumpFileName = `${collectionName}.bson.gz`;
+                const dumpPath = path.join(exportDir, dumpFileName);
+                const documentCount = await writeCollectionDump(db, collectionName, dumpPath);
+                const indexes = await db.collection(collectionName).indexes();
+                manifest.collections.push({
+                    name: collectionName,
+                    dumpFile: dumpFileName,
+                    documentCount,
+                    indexes: indexes.map((index) => JSON.parse(JSON.stringify(index))),
+                });
+            }
+
+            const manifestPath = path.join(exportDir, 'manifest.json');
+            await fsp.writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+
+            await createTarGzArchive(outputPath, [
+                { path: manifestPath, name: 'manifest.json' },
+                ...manifest.collections.map((collection) => ({
+                    path: path.join(exportDir, collection.dumpFile),
+                    name: `collections/${collection.dumpFile}`,
+                })),
+            ]);
+        } finally {
+            await fsp.rm(exportDir, { recursive: true, force: true });
         }
-
-        const collectionInfos = await db.listCollections({}, { nameOnly: true }).toArray();
-        const collections = collectionInfos.map((item) => item.name).filter((name) => !name.startsWith('system.'));
-        const manifest: DbBackupManifest = {
-            format: 'syngrisi-db-backup-v1',
-            exportedAt: new Date().toISOString(),
-            databaseName: db.databaseName,
-            collections: [],
-        };
-
-        for (const collectionName of collections) {
-            const dumpFileName = `${collectionName}.bson.gz`;
-            const dumpPath = path.join(exportDir, dumpFileName);
-            const documentCount = await writeCollectionDump(connection, collectionName, dumpPath);
-            const indexes = await db.collection(collectionName).indexes();
-            manifest.collections.push({
-                name: collectionName,
-                dumpFile: dumpFileName,
-                documentCount,
-                indexes: indexes.map((index) => JSON.parse(JSON.stringify(index))),
-            });
-        }
-
-        const manifestPath = path.join(exportDir, 'manifest.json');
-        await fsp.writeFile(manifestPath, JSON.stringify(manifest, null, 2));
-
-        await createTarGzArchive(outputPath, [
-            { path: manifestPath, name: 'manifest.json' },
-            ...manifest.collections.map((collection) => ({
-                path: path.join(exportDir, collection.dumpFile),
-                name: `collections/${collection.dumpFile}`,
-            })),
-        ]);
-    } finally {
-        await connection.close();
-        await fsp.rm(exportDir, { recursive: true, force: true });
-    }
+    });
 }
 
 export async function restoreDatabaseBackupArchive(connectionString: string, archivePath: string): Promise<void> {
-    const connection = await connectToMongo(connectionString);
     const extractDir = path.join(path.dirname(archivePath), `restore-${Date.now()}`);
 
-    try {
-        await extractTarGzArchive(archivePath, extractDir);
-        const manifestPath = path.join(extractDir, 'manifest.json');
-        const manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf8')) as DbBackupManifest;
+    await withMongoStorage(connectionString, async (db) => {
+        try {
+            await extractTarGzArchive(archivePath, extractDir);
+            const manifestPath = path.join(extractDir, 'manifest.json');
+            const manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf8')) as DbBackupManifest;
 
-        if (manifest.format !== 'syngrisi-db-backup-v1') {
-            throw new Error('Unsupported database backup format');
+            if (manifest.format !== 'syngrisi-db-backup-v1') {
+                throw new Error('Unsupported database backup format');
+            }
+
+            await db.dropDatabase();
+
+            for (const collectionInfo of manifest.collections) {
+                const dumpPath = path.join(extractDir, 'collections', collectionInfo.dumpFile);
+                await importCollectionDump(db, collectionInfo.name, dumpPath);
+                await recreateIndexes(db, collectionInfo.name, collectionInfo.indexes);
+            }
+        } finally {
+            await fsp.rm(extractDir, { recursive: true, force: true });
         }
-
-        const db = connection.db;
-        if (!db) {
-            throw new Error('MongoDB connection is not available');
-        }
-
-        await db.dropDatabase();
-
-        for (const collectionInfo of manifest.collections) {
-            const dumpPath = path.join(extractDir, 'collections', collectionInfo.dumpFile);
-            await importCollectionDump(connection, collectionInfo.name, dumpPath);
-            await recreateIndexes(connection, collectionInfo.name, collectionInfo.indexes);
-        }
-    } finally {
-        await connection.close();
-        await fsp.rm(extractDir, { recursive: true, force: true });
-    }
+    });
 }
 
 export async function createScreenshotsArchive(imagesPath: string, outputPath: string): Promise<void> {

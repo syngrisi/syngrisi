@@ -3,6 +3,18 @@ import { User } from '@models';
 import adminData from '../../../seeds/admin.json';
 import guestData from '../../../seeds/guest.json';
 import log from "@logger";
+import { ensureMongoIndexes, requireMongoDb } from '../mongoStorage';
+
+const indexedBasicUserDbs = new WeakSet<object>();
+
+async function getMongoUsersCollection() {
+    const db = requireMongoDb();
+    if (!indexedBasicUserDbs.has(db)) {
+        await ensureMongoIndexes(db, User.collection.name, [{ properties: ['username'], unique: true }]);
+        indexedBasicUserDbs.add(db);
+    }
+    return db.collection(User.collection.name);
+}
 
 const logOpts = {
     scope: 'on_start',
@@ -50,12 +62,13 @@ const buildUserInsertPayload = (userData: SeedUser) => ({
 
 export async function createBasicUsers(): Promise<void> {
     const createdUsers: Array<{ username: string; apiKey?: string }> = [];
+    const collection = await getMongoUsersCollection();
 
     const adminInsert = buildUserInsertPayload(adminData);
-    const adminResult = await User.updateOne(
+    const adminResult = await collection.updateOne(
         { username: 'Administrator' },
         { $setOnInsert: adminInsert },
-        { upsert: true }
+        { upsert: true },
     );
     if (adminResult.upsertedCount > 0) {
         log.info('create the default Administrator', logOpts);
@@ -79,7 +92,7 @@ export async function createBasicUsers(): Promise<void> {
             createdUsers.map(async (user) => {
                 const indexed = await waitForCondition(
                     async () => {
-                        const found = await User.findOne({ username: user.username });
+                        const found = await collection.findOne({ username: user.username }, { projection: { _id: 1 } });
                         return !!found;
                     },
                     10000, // 10 second timeout (increased from 2s to prevent race conditions)
@@ -96,17 +109,17 @@ export async function createBasicUsers(): Promise<void> {
     }
 
     // Verify users exist after creation
-    const adminCheck = await User.findOne({ username: 'Administrator' }).exec();
-    const guestCheck = await User.findOne({ username: 'Guest' }).exec();
+    const adminCheck = await collection.findOne({ username: 'Administrator' }, { projection: { _id: 1 } });
+    const guestCheck = await collection.findOne({ username: 'Guest' }, { projection: { _id: 1 } });
     log.info(`✓ Basic users verified - Administrator: ${!!adminCheck}, Guest: ${!!guestCheck}`, logOpts);
 }
 
 export async function ensureGuestUserExists() {
     const guestInsert = buildUserInsertPayload(guestData);
-
-    return User.updateOne(
+    const collection = await getMongoUsersCollection();
+    return collection.updateOne(
         { username: 'Guest' },
         { $setOnInsert: guestInsert },
-        { upsert: true }
+        { upsert: true },
     );
 }

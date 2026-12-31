@@ -1,10 +1,10 @@
-import { Baseline, Check } from '@models';
-import { Types } from 'mongoose';
+import { ObjectId } from '@mikro-orm/mongodb';
+import { type MongoModelAdapter, createMongoModelAdapter } from '../lib';
 import { IOutputWriter } from '@/tasks/lib/output-writer';
 
 type Deps = {
-    BaselineModel?: typeof Baseline
-    CheckModel?: typeof Check
+    BaselineModel?: Pick<MongoModelAdapter, 'countDocuments' | 'find' | 'deleteMany'>;
+    CheckModel?: Pick<MongoModelAdapter, 'distinct'>;
 };
 
 export interface HandleOrphanBaselinesOptions {
@@ -13,9 +13,9 @@ export interface HandleOrphanBaselinesOptions {
 }
 
 interface BaselineLean {
-    _id: Types.ObjectId
+    _id: ObjectId
     name?: string
-    snapshootId?: Types.ObjectId
+    snapshootId?: ObjectId
 }
 
 const DEFAULT_BATCH_SIZE = 500;
@@ -25,8 +25,8 @@ export const handleOrphanBaselinesTask = async (
     output: IOutputWriter,
     deps: Deps = {},
 ) => {
-    const BaselineModel = deps.BaselineModel || Baseline;
-    const CheckModel = deps.CheckModel || Check;
+    const BaselineModel = deps.BaselineModel || createMongoModelAdapter('vrsbaselines');
+    const CheckModel = deps.CheckModel || createMongoModelAdapter('vrschecks');
 
     output.write('> Handle orphan baselines task started');
     output.write(`>> mode: ${dryRun ? 'DRY RUN' : 'EXECUTE'}`);
@@ -34,10 +34,10 @@ export const handleOrphanBaselinesTask = async (
     const totalBaselines = await BaselineModel.countDocuments();
     output.write(`>> total baselines: ${totalBaselines}`);
 
-    const baselines = await BaselineModel.find({}, { snapshootId: 1, name: 1 }).lean<BaselineLean>().exec();
+    const baselines = await BaselineModel.find({}, { snapshootId: 1, name: 1 }).lean<BaselineLean[]>().exec();
     const snapshotIds = baselines
         .map((b) => b.snapshootId)
-        .filter((id): id is Types.ObjectId => Boolean(id));
+        .filter((id): id is ObjectId => Boolean(id));
 
     if (!snapshotIds.length) {
         output.write('>> no baselines with snapshootId found');

@@ -3,6 +3,8 @@ import helmet from 'helmet';
 import compression from 'compression';
 import fileUpload from 'express-fileupload';
 import { cookieParser } from '@utils';
+import { localDir, localRoutes } from './lib/localMode';
+import { getMongoDb } from './lib/mongoStorage';
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
 import passport from 'passport';
@@ -19,7 +21,7 @@ import aiRoutes from './routes/ai.route';
 
 import { compressionFilter, disableCors, apiLimiter, sdkVersionCheck } from './middlewares';
 import { corsEmbedMiddleware } from './middlewares/corsEmbed';
-import { User } from './models';
+import { authenticatePrincipal, deserializePrincipal } from './services/principal.service';
 import httpLoggerMiddleware from '@lib/httpLoggerWinston';
 import errorHandler from './middlewares/errorHandler';
 import { openAPIRouter } from './api-docs/openAPIRouter';
@@ -43,7 +45,8 @@ if (env.NODE_ENV === 'production') {
 log.info('\t- basic http conf', logMeta);
 
 app.use(helmet(config.helmet));
-app.use(disableCors);
+if (localDir) app.use(localRoutes);
+else app.use(disableCors);
 
 app.use(compression({ filter: compressionFilter }));
 // app.use(bodyParser.urlencoded({ extended: true }));
@@ -62,7 +65,8 @@ if (config.enableHttpLogger) app.use(httpLoggerMiddleware);
 
 log.info('\t- authentication', logMeta);
 // Session and Passport setup
-app.use(session({
+const sessionDatabase = getMongoDb();
+if (!localDir) app.use(session({
     secret: config.storeSessionKey,
     resave: false,
     saveUninitialized: false,
@@ -72,28 +76,30 @@ app.use(session({
         sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000,
     },
-    store: MongoStore.create({ mongoUrl: config.connectionString }),
+    store: MongoStore.create(sessionDatabase
+        ? { client: sessionDatabase.client, dbName: sessionDatabase.databaseName }
+        : { mongoUrl: config.connectionString }),
 }));
 app.use(passport.initialize());
-app.use(passport.session());
-// passport-local-mongoose v9 returns async authenticate() - wrap it for passport-local callback API
-const asyncAuthenticate = User.authenticate();
+if (!localDir) app.use(passport.session());
 passport.use(new LocalStrategy({}, async (username, password, done) => {
     try {
-        const result = await asyncAuthenticate(username, password);
+        const result = await authenticatePrincipal(username, password);
         if (result.user) {
             done(null, result.user);
         } else {
-            done(null, false, { message: result.error?.message || 'Authentication failed' });
+            done(null, false, { message: result.message || 'Authentication failed' });
         }
     } catch (err) {
         done(err);
     }
 }));
-initSSOStrategies(passport);
+if (!localDir) initSSOStrategies(passport);
 
-passport.serializeUser(User.serializeUser() as ((user: Express.User, done: (err: unknown) => void) => void));
-passport.deserializeUser(User.deserializeUser());
+passport.serializeUser((user: Express.User, done: (err: unknown, id?: unknown) => void) => {
+    done(null, (user as { username?: string })?.username);
+});
+passport.deserializeUser(deserializePrincipal);
 
 // Credentialed CORS / CSRF / SameSite upgrade for Admin-configured origins (after session).
 app.use(corsEmbedMiddleware);

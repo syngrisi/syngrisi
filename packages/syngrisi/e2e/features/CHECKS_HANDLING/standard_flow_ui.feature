@@ -43,14 +43,14 @@ Feature: Standard Checks Flow - UI
 
     When I open the 1st check "CheckName-StandardFlow"
 
-    Then the css attribute "color" from element ".modal [data-test='check-accept-icon'] svg" is "rgba(64,192,87,1)"
+    Then the css attribute "stroke" from element ".modal [data-test='check-accept-icon'] svg" is "rgb(47, 158, 68)"
     Then the element with locator ".modal [data-test='check-accept-icon'] svg" should have has attribute "data-test-icon-type=fill"
 
     # preview
     When I click element with locator "[data-test='close-check-detail-icon']"
     # check that check wasn't unfolded after accept
     When I wait 10 seconds for the element with locator "[data-table-check-name='CheckName-StandardFlow']" to be visible
-    Then the css attribute "color" from element "[data-test='check-accept-icon'] svg" is "rgba(64,192,87,1)"
+    Then the css attribute "stroke" from element "[data-test='check-accept-icon'] svg" is "rgb(47, 158, 68)"
     Then the element with locator "[data-test='check-accept-icon'] svg" should have has attribute "data-test-icon-type=fill"
     Then the css attribute "color" from element "[data-check-status-name='CheckName-StandardFlow']" is "rgba(34,139,230,1)"
 

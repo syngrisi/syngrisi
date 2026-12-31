@@ -22,6 +22,7 @@ import '@mantine/spotlight/styles.css';
 import config from '@config';
 
 import IndexLayout from '@index/IndexLayout';
+const ReviewQueue = lazy(() => import('@index/components/ReviewQueue'));
 const ChecksList = lazy(() => import('@index/components/ChecksList/ChecksList').then(m => ({ default: m.ChecksList })));
 import { navigationData } from '@shared/navigation/navigationData';
 import { INavDataItem } from '@shared/navigation/interfaces';
@@ -176,6 +177,7 @@ function AppInner() {
                 <Routes>
                     <Route path={config.indexRoute} element={<IndexLayout />} />
                     <Route path="/baselines" element={<IndexLayout />} />
+                    <Route path="/review-queue" element={<ReviewQueue />} />
                     <Route path="/checks-list" element={<ChecksList />} />
                 </Routes>
             </Suspense>

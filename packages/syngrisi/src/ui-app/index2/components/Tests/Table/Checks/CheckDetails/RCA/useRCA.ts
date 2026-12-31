@@ -22,7 +22,7 @@ export interface UseRCAOptions {
 }
 
 export interface UseRCAReturn {
-    state: RCAState;
+    state: RCAState & { analyzedCheckId?: string };
     enable: () => void;
     disable: () => void;
     toggle: () => void;
@@ -47,7 +47,7 @@ const initialState: RCAState = {
 };
 
 export function useRCA(options: UseRCAOptions): UseRCAReturn {
-    const [state, setState] = useState<RCAState>(initialState);
+    const [state, setState] = useState<UseRCAReturn['state']>(initialState);
 
     const { checkId, baselineId, apikey, shareToken } = options;
 
@@ -96,6 +96,7 @@ export function useRCA(options: UseRCAOptions): UseRCAReturn {
             setState((prev) => ({
                 ...prev,
                 isLoading: false,
+                analyzedCheckId: checkId,
                 actualDom: actual,
                 baselineDom: baseline,
                 diffResult,

@@ -5,8 +5,10 @@
  * Provides secure methods for linking/unlinking accounts.
  */
 
+import { ObjectId } from '@mikro-orm/mongodb';
 import log from '@logger';
 import { User } from '../../models';
+import { requireMongoDb } from '../../lib/mongoStorage';
 import { ssoEvents } from './events';
 import { env } from '../../envConfig';
 import type { SSOProviderType, AccountLinkRequest, AccountLinkResult } from './types';
@@ -50,38 +52,46 @@ class AccountLinkingService {
         }
 
         try {
-            // Find the user
-            const user = await User.findById(userId);
-            if (!user) {
+            const db = requireMongoDb();
+            if (!ObjectId.isValid(userId)) {
                 return {
                     success: false,
                     message: 'User not found',
                 };
             }
-
-            // Check if user is local
-            if (user.provider !== 'local') {
+            const col = db.collection(User.collection.name);
+            const row = await col.findOne({ _id: new ObjectId(userId) });
+            if (!row) {
                 return {
                     success: false,
-                    message: `Account is already linked to ${user.provider}`,
+                    message: 'User not found',
                 };
             }
-
-            // Check if providerId is already used by another user
-            const existingUser = await User.findOne({ providerId, provider }) as any;
+            if (row.provider !== 'local') {
+                return {
+                    success: false,
+                    message: `Account is already linked to ${row.provider}`,
+                };
+            }
+            const existingUser = await col.findOne({ providerId, provider });
             if (existingUser && String(existingUser._id) !== userId) {
                 return {
                     success: false,
                     message: 'This SSO account is already linked to another user',
                 };
             }
+            const updated = await col.findOneAndUpdate(
+                { _id: new ObjectId(userId) },
+                { $set: { provider, providerId, updatedDate: new Date() } },
+                { returnDocument: 'after' },
+            );
+            if (!updated) {
+                return {
+                    success: false,
+                    message: 'User not found',
+                };
+            }
 
-            // Link the account
-            user.provider = provider;
-            user.providerId = providerId;
-            await user.save();
-
-            // Emit event
             ssoEvents.emitAccountLinked(userId, email, provider);
 
             log.info('Account linked successfully', {
@@ -94,7 +104,7 @@ class AccountLinkingService {
             return {
                 success: true,
                 message: 'Account linked successfully',
-                user,
+                user: User.hydrate(updated),
             };
         } catch (error) {
             log.error('Error linking account', { ...logMeta, error, userId, provider });
@@ -113,30 +123,43 @@ class AccountLinkingService {
      */
     async unlinkAccount(userId: string): Promise<AccountLinkResult> {
         try {
-            const user = await User.findById(userId);
-            if (!user) {
+            const db = requireMongoDb();
+            if (!ObjectId.isValid(userId)) {
                 return {
                     success: false,
                     message: 'User not found',
                 };
             }
-
-            if (user.provider === 'local') {
+            const col = db.collection(User.collection.name);
+            const row = await col.findOne({ _id: new ObjectId(userId) });
+            if (!row) {
+                return {
+                    success: false,
+                    message: 'User not found',
+                };
+            }
+            if (row.provider === 'local') {
                 return {
                     success: false,
                     message: 'Account is not linked to any SSO provider',
                 };
             }
 
-            const previousProvider = user.provider;
-            const email = user.username;
+            const previousProvider = String(row.provider);
+            const email = String(row.username);
 
-            // Unlink the account
-            user.provider = 'local';
-            user.providerId = undefined;
-            await user.save();
+            const updated = await col.findOneAndUpdate(
+                { _id: new ObjectId(userId) },
+                { $set: { provider: 'local', updatedDate: new Date() }, $unset: { providerId: '' } },
+                { returnDocument: 'after' },
+            );
+            if (!updated) {
+                return {
+                    success: false,
+                    message: 'User not found',
+                };
+            }
 
-            // Emit event
             ssoEvents.emitAccountUnlinked(userId, email, previousProvider as SSOProviderType);
 
             log.info('Account unlinked successfully', {
@@ -149,7 +172,7 @@ class AccountLinkingService {
             return {
                 success: true,
                 message: 'Account unlinked successfully',
-                user,
+                user: User.hydrate(updated),
             };
         } catch (error) {
             log.error('Error unlinking account', { ...logMeta, error, userId });
@@ -164,14 +187,18 @@ class AccountLinkingService {
      * Find user by SSO provider credentials
      */
     async findByProvider(provider: SSOProviderType, providerId: string): Promise<any | null> {
-        return User.findOne({ provider, providerId });
+        const db = requireMongoDb();
+        const row = await db.collection(User.collection.name).findOne({ provider, providerId });
+        return row ? User.hydrate(row) : null;
     }
 
     /**
      * Find user by email
      */
     async findByEmail(email: string): Promise<any | null> {
-        return User.findOne({ username: email });
+        const db = requireMongoDb();
+        const row = await db.collection(User.collection.name).findOne({ username: email });
+        return row ? User.hydrate(row) : null;
     }
 
     /**
@@ -235,9 +262,15 @@ class AccountLinkingService {
         }
 
         try {
+            const db = requireMongoDb();
+            const updated = await db.collection(User.collection.name).findOneAndUpdate(
+                { _id: new ObjectId(String(user._id)) },
+                { $set: { provider, providerId, updatedDate: new Date() } },
+                { returnDocument: 'after' },
+            );
             user.provider = provider;
             user.providerId = providerId;
-            await user.save();
+            const linkedUser = updated ? User.hydrate(updated) : user;
 
             ssoEvents.emitAccountLinked(user._id.toString(), user.username, provider);
 
@@ -251,7 +284,7 @@ class AccountLinkingService {
             return {
                 success: true,
                 message: 'Account auto-linked successfully',
-                user,
+                user: linkedUser,
             };
         } catch (error) {
             log.error('Error auto-linking account', { ...logMeta, error });
