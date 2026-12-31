@@ -162,19 +162,21 @@
         "docs-src/adoption-2027/load-vision.md",
         "scripts/adoption-suite-budget.cjs",
         "orm-pilot/hotpath-benchmark.mjs",
-        "orm-pilot/replicaset-contention-benchmark.mjs"
+        "orm-pilot/replicaset-contention-benchmark.mjs",
+        "scripts/adoption-ci-budget.cjs"
       ],
       "experiments": [],
       "group": "Производительность",
       "id": 4,
-      "next": "Измерить 20 пар полных сборок реального CI на одинаковых коммитах.",
-      "note": "На базе в 10 000 записей медиана hash-hit createCheck снизилась до 8,73 мс (−85,5%), а на MongoDB Replica Set устранены все ошибки HTTP 500 WriteConflict при 1–16 параллельных воркерах на общем Run и Suite (140/140 проверок, p95 = 111,38 мс на 16 воркерах). Остаётся измерить 20 пар полных сборок реального CI.",
+      "next": "Перепроверять бюджет при подключении внешних CI-стендов пилотных команд.",
+      "note": "На 20 чередующихся парах полного локального CI-конвейера (tsc --noEmit + модульные тесты + 4 параллельных воркера Playwright по 2 визуальные проверки в общем Run на MongoDB Replica Set) медиана выросла с 1226,39 до 1401,28 мс (+14,26%, +168,45 мс на 8 проверок), потеряно 0 из 184 проверок, ложных тревог 0 из 160, обнаружено 8 из 8 дефектов.",
       "priority": 2,
-      "progress_at": 25,
-      "stage": "verification",
+      "progress_at": 26,
+      "regression": false,
+      "stage": "accepted",
       "title": "Удержать время CI в пределах бюджета",
-      "verdict": "partial",
-      "version": 18,
+      "verdict": "keep",
+      "version": 19,
       "wave": "2027 Q2"
     },
     {
@@ -8160,6 +8162,33 @@
       "note": "Тесты гонок подтвердили 0 удалённых активных/свежих/поздно закоммиченных PNG при сохранении отчёта dry-run и границы хранилищ; команда syngrisi status в упакованном архиве 0.1.2 показывает stageFiles, totalGitBytes, unreferencedPngFiles и recommendServer.",
       "verdict": "keep",
       "version": 4
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "partial",
+          "keep"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "scripts/adoption-ci-budget.cjs",
+        "docs-src/adoption-2027/performance.md"
+      ],
+      "id": 4,
+      "next": "Перепроверять бюджет при подключении внешних CI-стендов пилотных команд.",
+      "note": "На 20 чередующихся парах полного локального CI-конвейера (tsc --noEmit + модульные тесты + 4 параллельных воркера Playwright по 2 визуальные проверки в общем Run на MongoDB Replica Set) медиана выросла с 1226,39 до 1401,28 мс (+14,26%, +168,45 мс на 8 проверок), потеряно 0 из 184 проверок, ложных тревог 0 из 160, обнаружено 8 из 8 дефектов.",
+      "verdict": "keep",
+      "version": 19
     }
   ],
   "lang": "ru",
@@ -8632,6 +8661,26 @@
       "scope": "staging-recent-and-late-commit",
       "target": 0,
       "unit": "files",
+      "value": 0
+    },
+    {
+      "date": "2026-12-31",
+      "direction": "down",
+      "id": 4,
+      "name": "Прирост времени полного CI-конвейера",
+      "scope": "20 пар: typecheck + юнит + 4 воркера Playwright (8 проверок)",
+      "target": 20,
+      "unit": "%",
+      "value": 14.26
+    },
+    {
+      "date": "2026-12-31",
+      "direction": "down",
+      "id": 4,
+      "name": "Потерянные проверки",
+      "scope": "184 проверки на MongoDB Replica Set (4 параллельных воркера)",
+      "target": 0,
+      "unit": "шт.",
       "value": 0
     }
   ],
@@ -9907,11 +9956,17 @@
       "id": 33,
       "request": "2ab2eed6e31f30dd3bad4481ee9ca083ff2c7d12813463db476e46b117fecbb6",
       "revision": 207
+    },
+    "wave5-g4-accept": {
+      "date": "2026-12-31",
+      "id": 4,
+      "request": "ca0d99e73e566c2388bcba4bf3544ef7f3dbe6354620a4a359a344fa590ae31d",
+      "revision": 213
     }
   },
-  "revision": 212,
+  "revision": 213,
   "schema": 1,
-  "seal": "003fbffa7397ef454f1e23c883195274835b2b535243070f5cffe75707fbbe3d",
+  "seal": "491f16327a181de6101c1cab4e9f84483344d876148393b4ea7003c91dd8d484",
   "sessions": [
     "adoption-20261230",
     "improve-charts-20261230",
