@@ -133,13 +133,25 @@ export async function sqliteReadFilter(modelName: string, where: Fields) {
                         : 'instr(' + column + ', ?) ' + (negative ? '= 0' : start ? '= 1' : '> 0');
                 extra.push({ [raw('(' + expression + ')', end && !start ? [needle, needle] : [needle])]: 1 });
             } else if (key === 'status' && modelName === 'VRSCheck') {
-                const values = op.$in ?? op.$nin ?? [op.$ne ?? op.$eq ?? value];
+                const candidate = op.$ne ?? op.$eq ?? value;
+                const exactArray = !('$in' in op || '$nin' in op || '$ne' in op) && Array.isArray(candidate);
+                const values = op.$in ?? op.$nin ?? (Array.isArray(candidate) ? candidate : [candidate]);
                 if (!Array.isArray(values) || !values.every(v => typeof v === 'string')) {
                     throw Error('Unsupported check status filter');
                 }
-                const exists = raw('exists (select 1 from json_each(status) where value in (' +
-                    values.map(() => '?').join(',') + '))', values);
-                extra.push({ [exists]: ('$ne' in op || '$nin' in op) ? 0 : 1 });
+                if (exactArray) {
+                    const exact = raw(
+                        'status is not null and (select json_group_array(value) from json_each(status)) = json(?)',
+                        [JSON.stringify(values)],
+                    );
+                    extra.push({ [exact]: 1 });
+                } else if (!values.length) {
+                    extra.push({ [raw(('$ne' in op || '$nin' in op) ? '1' : '0')]: 1 });
+                } else {
+                    const exists = raw('exists (select 1 from json_each(status) where value in (' +
+                        values.map(() => '?').join(',') + '))', values);
+                    extra.push({ [exists]: ('$ne' in op || '$nin' in op) ? 0 : 1 });
+                }
             } else if (('$ne' in op && op.$ne !== null) || ('$nin' in op && Array.isArray(op.$nin) && !op.$nin.includes(null))) {
                 extra.push({ $or: [{ [key]: value }, { [key]: null }] });
             } else {

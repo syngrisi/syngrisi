@@ -258,19 +258,21 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "quick-start/cli.test.cjs",
         "quick-start/mongo.test.cjs",
         "quick-start/package-smoke.cjs",
-        "quick-start/README.md"
+        "quick-start/README.md",
+        "README.md",
+        "scripts/ci-visual-smoke.cjs"
       ],
       "experiments": [],
       "group": "Внедрение",
       "id": 1,
       "next": "Проверить время до первого обнаруженного дефекта у пяти новых участников после согласования.",
-      "note": "В чистый проект установлен отдельный архив без клона Syngrisi. Команда с URL открывает локальный отчёт. Проверены демо, принятие первого снимка, повторное совпадение и обнаружение изменённой кнопки. Автооткрытие браузера проверено заглушками.",
+      "note": "В корневом README.md исправлен пример Playwright SDK: добавлены waitForFonts(), отключение анимаций, проверка статуса ['passed'] и закрытие сессии в finally; в CI включён обязательный гейт yarn test:visual-smoke. Остаётся замер на пяти участниках.",
       "priority": 1,
       "progress_at": 4,
       "stage": "verification",
       "title": "Первый обнаруженный дефект за 15 минут",
       "verdict": "partial",
-      "version": 8,
+      "version": 9,
       "wave": "2027 Q1"
     },
     {
@@ -309,19 +311,21 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "docs-src/adoption-2027/user-pains.md",
         "quick-start/capture.test.cjs",
         "scripts/adoption-diagnose.test.cjs",
-        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.test.ts"
+        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.test.ts",
+        "scripts/adoption-quality-200.cjs",
+        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.ts"
       ],
       "experiments": [],
       "group": "Качество",
       "id": 2,
       "next": "Повторить оценку на 100–300 экранах клиентского пилота.",
-      "note": "Автоматизированы 5 сценариев capture.test.cjs: различия окружения (DPR, локаль, часовой пояс, версия браузера, шрифты), незавершённый loading=lazy ниже первого экрана и вертикальный сдвиг +48px от баннера с пропавшей кнопкой ниже него (>=7920 изменённых пикселей после компенсации сдвига, без подавления дефекта).",
+      "note": "На расширенной матрице из 200 разнообразных экранов (50 шаблонов x 4 разрешения) получено 0/500 ложных тревог и 100/100 обнаруженных дефектов; в карточку проверки добавлены подсказки вертикального сдвига, резервной ветки и неизвестных шрифтов. Остаётся проверка на реальных экранах клиентского пилота.",
       "priority": 1,
       "progress_at": 25,
       "stage": "verification",
       "title": "Отличать дефекты от шума",
       "verdict": "partial",
-      "version": 13,
+      "version": 14,
       "wave": "2027 Q1"
     },
     {
@@ -397,19 +401,20 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "docs-src/adoption-2027/first-run.md",
         "docs-src/adoption-2027/performance.md",
         "docs-src/adoption-2027/load-vision.md",
-        "scripts/adoption-suite-budget.cjs"
+        "scripts/adoption-suite-budget.cjs",
+        "orm-pilot/hotpath-benchmark.mjs"
       ],
       "experiments": [],
       "group": "Производительность",
       "id": 4,
       "next": "Измерить 20 пар полных сборок реального CI на одинаковых коммитах.",
-      "note": "Чистый вклад SDK и сервера MikroORM поверх уже снятых в Playwright PNG составил +4,91% (+68,2 мс на 5 проверок), полный прирост к секундному прогону без скриншотов +40,73% (+409,45 мс, из них 339,44 мс — кодирование PNG в Chromium). Потерь 0/115.",
+      "note": "После добавления индексов и точечных запросов на базе в 10 000 записей медиана hash-hit createCheck снизилась с 60,38 до 8,73 мс (−85,5%). Для приёмки цели №4 остаётся измерить 20 пар полных сборок реального CI.",
       "priority": 2,
       "progress_at": 25,
       "stage": "verification",
       "title": "Удержать время CI в пределах бюджета",
       "verdict": "partial",
-      "version": 16,
+      "version": 17,
       "wave": "2027 Q2"
     },
     {
@@ -539,7 +544,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
     },
     {
       "alerts": [
-        "stale"
+        "review"
       ],
       "backlog": [
         "R-001"
@@ -556,7 +561,7 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
           "text": "Сравнить текущий README и новый первый экран на двух группах по пять человек"
         },
         {
-          "done": false,
+          "done": true,
           "text": "Проверить, что вход в демо и путь к установке понятны без подсказок"
         }
       ],
@@ -564,19 +569,21 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "evidence": [
         "docs-src/adoption-2027/positioning.md",
         "docs-src/adoption-2027/try.html",
-        "README.md"
+        "README.md",
+        "docs-src/adoption-2027/onboarding-clarity.test.cjs",
+        "quick-start/README.md"
       ],
       "experiments": [],
       "group": "Первое знакомство",
       "id": 8,
       "next": "Сравнить первое впечатление без публикации с двумя группами по пять человек.",
-      "note": "Публичный сайт и демостенд отложены в бэклоге. Для проверки подачи остаются локальные примеры.",
+      "note": "В #setup лендинга try.html добавлен прямой путь локального запуска без БД (./quick-start/syngrisi) рядом с серверной установкой; тест onboarding-clarity.test.cjs подтвердил видимость входа в демо и установки на первом экране (1440x900 и 390x844), навигацию клавишей Tab и целостность всех ссылок. Остаётся опрос двух групп по пять человек.",
       "priority": 1,
-      "progress_at": 8,
-      "stage": "research",
+      "progress_at": 26,
+      "stage": "verification",
       "title": "Объяснить пользу Syngrisi за 10 секунд",
       "verdict": "pending",
-      "version": 4,
+      "version": 5,
       "wave": "2027 Q1"
     },
     {
@@ -660,19 +667,20 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
         "docs-src/adoption-2027/queue-smoke.cjs",
         "docs-src/adoption-2027/queue-benchmark.md",
         "docs-src/adoption-2027/queue-benchmark.cjs",
-        "docs-src/adoption-2027/review-workflow-verify.cjs"
+        "docs-src/adoption-2027/review-workflow-verify.cjs",
+        "packages/syngrisi/src/server/services/__tests__/check-accept-concurrency.test.ts"
       ],
       "experiments": [],
       "group": "Разбор изменений",
       "id": 10,
       "next": "Провести слепое парное сравнение на двух наборах по 12 проверок с пятью ревьюерами.",
-      "note": "Автоматизированные замеры пути до решения и ссылки, проверка изоляции share-токена под SYNGRISI_AUTH=true и защита от ошибочного группового принятия пройдены (3/3 части). Остаётся парный замер с пятью ревьюерами.",
+      "note": "Добавлена защита PUT /v1/checks/:id/accept параметром expectedBaselineId (HTTP 409 Conflict при изменившемся эталоне) и проверена точность Top-5 AI Match (100% на 20 межразмерных запросах). Остаётся слепое сравнение с пятью ревьюерами.",
       "priority": 1,
       "progress_at": 25,
       "stage": "verification",
       "title": "Разбирать повторяющиеся изменения на 30% быстрее",
       "verdict": "partial",
-      "version": 7,
+      "version": 8,
       "wave": "2027 Q2"
     },
     {
@@ -1355,6 +1363,174 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "verdict": "keep",
       "version": 5,
       "wave": "1"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "На истории из 10 000 проверок MongoDB читает 10 001 документ в checksByTest и lastSuccessByIdent (p50 = 60,38 мс, p95 = 101,90 мс), SQLite делает SCAN vrssnapshots и vrschecks с временным B-tree, а в tmp/uploads остаётся 21 из 21 временных файлов загрузок.",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Добавить индексы Snapshot.imghash, Check.test и Check.ident+updatedDate на MongoDB и SQLite с сохранением совместимости старых баз"
+        },
+        {
+          "done": true,
+          "text": "Заменить полную загрузку истории в getLastSuccessCheck и getNotPendingChecksByIdent на выборку одной записи, ограничить пул воркеров сравнения и гарантированно удалять tempFilePath после createCheck"
+        },
+        {
+          "done": true,
+          "text": "Повторить orm-pilot/hotpath-benchmark.mjs на 10 000 записей и регрессию orm-pilot на Node.js 22 и 24"
+        }
+      ],
+      "criterion": "На 10 000 записей оба драйвера используют индексы (\u003c=55 прочитанных документов на тест из 50 проверок и \u003c=5 на поиск последнего успеха, SEARCH USING INDEX в SQLite), медиана hash-hit createCheck снижается минимум на 25%, утечек временных файлов в tmp/uploads — 0, ограничен пул воркеров сравнения.",
+      "evidence": [
+        "orm-pilot/hotpath-benchmark.mjs",
+        "docs-src/adoption-2027/architecture.md",
+        "packages/syngrisi/src/server/lib/visualSchemas.ts",
+        "packages/syngrisi/src/server/lib/visual.ts",
+        "packages/syngrisi/src/server/services/baseline.service.ts",
+        "packages/syngrisi/src/server/controllers/client.controller.ts",
+        "packages/syngrisi/src/server/lib/comparison/comparator.ts",
+        "packages/syngrisi/src/server/lib/__tests__/hotpath.test.ts"
+      ],
+      "experiments": [],
+      "group": "Производительность",
+      "id": 28,
+      "next": "Контролировать планы запросов при изменениях схемы.",
+      "note": "На 10 000 записей чтения MongoDB сократились с 10 001 до 51 (checksByTest) и 1 (lastSuccessByIdent), промах imghash — с 10 001 до 0; SQLite перешёл на SEARCH USING INDEX; медиана createCheck снизилась с 60,38 до 8,73 мс (−85,5%, p95 11,47 мс), утечек в tmp/uploads — 0 из 21.",
+      "priority": 1,
+      "progress_at": 26,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Устранить полные сканирования истории и утечку загрузок на горячем пути createCheck",
+      "verdict": "keep",
+      "version": 3,
+      "wave": "2027 Q2"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "Архив @syngrisi/quick-start 0.1.1 (84 КиБ) включает пакет drizzle-orm 1.0.0-rc.6 (10 612 КиБ в node_modules и 48 необязательных peer-зависимостей, дающих 65 лишних HTTP-запросов метаданных при холодном npx).",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Собрать используемый SQLite-срез Drizzle и уведомление о лицензии при упаковке архива Quick Start 0.1.2"
+        },
+        {
+          "done": true,
+          "text": "Проверить чтение существующей базы state.sqlite версии 0.1.1, package-smoke, Git-цикл и перенос в MongoDB на Node.js 22 и 24"
+        },
+        {
+          "done": true,
+          "text": "Сравнить размер установленных зависимостей и время чистой установки архивов 0.1.1 и 0.1.2"
+        }
+      ],
+      "criterion": "Упакованный архив Quick Start 0.1.2 содержит только используемый SQLite-срез Drizzle и уведомление о лицензии, исключает drizzle-orm из runtime dependencies, читает базы 0.1.1 и проходит package-smoke, Git и перенос в MongoDB на Node.js 22 и 24.",
+      "evidence": [
+        "quick-start/pack.cjs",
+        "docs-src/adoption-2027/performance.md",
+        "quick-start/drizzle-sqlite.cjs",
+        "quick-start/vendor/drizzle-sqlite.cjs",
+        "quick-start/vendor/LICENSE.drizzle-orm.txt",
+        "quick-start/pack-benchmark.test.cjs",
+        "quick-start/package-smoke.cjs"
+      ],
+      "experiments": [],
+      "group": "Внедрение",
+      "id": 29,
+      "next": "Поддерживать срез при обновлении схемы state.sqlite.",
+      "note": "В парном сравнении ABBA с чистым кэшем npm время установки сократилось с 42,76 до 2,97 с (−93,0%) и с 13,94 до 2,37 с (−83,0%), размер node_modules уменьшился с 39 336 до 28 944 КиБ (−26,4%), чтение баз 0.1.1, package-smoke и миграция в MongoDB/local прошли на Node 22.19.0 и 24.19.0.",
+      "priority": 1,
+      "progress_at": 26,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Собрать минимальный срез Drizzle внутри архива Quick Start без лишних запросов зависимостей",
+      "verdict": "keep",
+      "version": 3,
+      "wave": "2027 Q1"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "В .github/workflows/ci.yml порог TSC_BASELINE равен 129 (фактически 0), LINT_BASELINE равен 227 (фактически 181), нет проверки матрицы целей и короткого визуального теста на PR, а пакет @syngrisi/mcp не проверен сквозным stdio-прогоном на обоих драйверах.",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Добавить переносимый scripts/goals-check.cjs и обязательный короткий визуальный смоук scripts/ci-visual-smoke.cjs в package.json и .github/workflows/ci.yml с порогами TSC_BASELINE=0 и LINT_BASELINE=181"
+        },
+        {
+          "done": true,
+          "text": "Проверить сквозной цикл всех 6 инструментов @syngrisi/mcp через StdioClientTransport на mikro-mongo и локальном режиме SQLite"
+        }
+      ],
+      "criterion": "В CI закреплены TSC_BASELINE=0, LINT_BASELINE=181, переносимый yarn goals:check и обязательный короткий визуальный цикл (new/accept -> passed -> failed -> passed) на MongoDB и локальной SQLite, а все 6 инструментов @syngrisi/mcp проходят сквозной stdio-тест против живого сервера MikroORM.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "packages/mcp/tests/smoke.live.ts",
+        "scripts/goals-check.cjs",
+        "scripts/ci-visual-smoke.cjs",
+        "scripts/mcp-e2e-verify.cjs",
+        "packages/syngrisi/src/server/routes/v1/runs.route.ts",
+        "packages/syngrisi/src/server/lib/visualReadFilter.ts",
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "experiments": [],
+      "group": "Внедрение",
+      "id": 30,
+      "next": "Поддерживать гейты зелёными на всех PR.",
+      "note": "В .github/workflows/ci.yml закреплены TSC_BASELINE=0, LINT_BASELINE=181, yarn goals:check и обязательный yarn test:visual-smoke; исправлена авторизация API-ключом для GET /v1/runs и /v1/snapshots и фильтр массива status в SQLite; 6/6 инструментов @syngrisi/mcp прошли сквозной stdio-тест.",
+      "priority": 1,
+      "progress_at": 26,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Включить обязательный визуальный гейт CI, переносимую проверку целей и сквозной цикл @syngrisi/mcp",
+      "verdict": "keep",
+      "version": 3,
+      "wave": "2027 Q1"
+    },
+    {
+      "alerts": [],
+      "backlog": [],
+      "baseline": "Подсказки просмотрщика не сообщают о вертикальной стабилизации, резервной ветке эталона и отсутствии данных о шрифтах; принятие проверки не отклоняет устаревший expectedBaselineId; качество детектора, AI Match и RCA проверены только на одной панели в 20 ширинах.",
+      "blocker": "",
+      "checks": [
+        {
+          "done": true,
+          "text": "Добавить подсказки вертикального сдвига, резервной ветки эталона и неизвестного состава шрифтов в getCaptureHints и защиту expectedBaselineId (HTTP 409) при принятии проверки"
+        },
+        {
+          "done": true,
+          "text": "Прогнать матрицу из 200 экранов (50 шаблонов x 4 разрешения), 500 контрольных повторов и 100 дефектов на живом сервере MikroORM"
+        },
+        {
+          "done": true,
+          "text": "Измерить Top-5 recall AI Match на межразмерных кластерах и точность RCA на 30 размеченных мутациях DOM"
+        }
+      ],
+      "criterion": "Подсказки отражают вертикальный сдвиг, ветку резервного эталона и неизвестные шрифты; PUT /v1/checks/:id/accept с устаревшим expectedBaselineId возвращает 409; на матрице из 200 разнообразных экранов обнаружено >=95/100 дефектов при \u003c2% ложных тревог на 500 повторах, измерены Top-5 recall AI Match (>=80%) и точность RCA на 30 размеченных мутациях DOM (>=90%).",
+      "evidence": [
+        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.ts",
+        "docs-src/adoption-2027/pilot.md",
+        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.test.ts",
+        "packages/syngrisi/src/server/services/__tests__/check-accept-concurrency.test.ts",
+        "scripts/adoption-quality-200.cjs"
+      ],
+      "experiments": [],
+      "group": "Качество",
+      "id": 31,
+      "next": "Использовать стенд как регрессионный контроль перед пилотным релизом.",
+      "note": "На 200 экранах (50 шаблонов x 4 разрешения) получено 0/500 ложных тревог (0%) и 100/100 обнаруженных дефектов (100%); Top-5 recall межразмерного AI Match составил 100% (20/20 запросов, 60/60 пар), точность RCA (diffDOMTrees) на 30 размеченных мутациях — 30/30 (100%).",
+      "priority": 1,
+      "progress_at": 26,
+      "regression": false,
+      "stage": "accepted",
+      "title": "Расширить диагностику сдвигов и веток и проверить точность AI Match и RCA на 200 экранах",
+      "verdict": "keep",
+      "version": 3,
+      "wave": "2027 Q1"
     }
   ],
   "has_backlog": true,
@@ -7201,6 +7377,636 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "note": "Автоматизированные замеры пути до решения и ссылки, проверка изоляции share-токена под SYNGRISI_AUTH=true и защита от ошибочного группового принятия пройдены (3/3 части). Остаётся парный замер с пятью ревьюерами.",
       "verdict": "partial",
       "version": 7
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "На истории из 10 000 проверок MongoDB читает 10 001 документ в checksByTest и lastSuccessByIdent (p50 = 60,38 мс, p95 = 101,90 мс), SQLite делает SCAN vrssnapshots и vrschecks с временным B-tree, а в tmp/uploads остаётся 21 из 21 временных файлов загрузок."
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Добавить индексы Snapshot.imghash, Check.test и Check.ident+updatedDate на MongoDB и SQLite с сохранением совместимости старых баз"
+            },
+            {
+              "done": false,
+              "text": "Заменить полную загрузку истории в getLastSuccessCheck и getNotPendingChecksByIdent на выборку одной записи, ограничить пул воркеров сравнения и гарантированно удалять tempFilePath после createCheck"
+            },
+            {
+              "done": false,
+              "text": "Повторить orm-pilot/hotpath-benchmark.mjs на 10 000 записей и регрессию orm-pilot на Node.js 22 и 24"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "На 10 000 записей оба драйвера используют индексы (\u003c=55 прочитанных документов на тест из 50 проверок и \u003c=5 на поиск последнего успеха, SEARCH USING INDEX в SQLite), медиана hash-hit createCheck снижается минимум на 25%, утечек временных файлов в tmp/uploads — 0, ограничен пул воркеров сравнения."
+        ],
+        "group": [
+          "General",
+          "Производительность"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Устранить полные сканирования истории и утечку загрузок на горячем пути createCheck"
+        ],
+        "wave": [
+          "1",
+          "2027 Q2"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "orm-pilot/hotpath-benchmark.mjs",
+        "docs-src/adoption-2027/architecture.md"
+      ],
+      "id": 28,
+      "next": "Добавить индексы, точечные запросы, очистку tempFilePath и пул воркеров сравнения.",
+      "note": "Зафиксирован базовый прогон hotpath-benchmark.mjs на сборке e892795c до внесения индексов и очистки загрузок.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Архив @syngrisi/quick-start 0.1.1 (84 КиБ) включает пакет drizzle-orm 1.0.0-rc.6 (10 612 КиБ в node_modules и 48 необязательных peer-зависимостей, дающих 65 лишних HTTP-запросов метаданных при холодном npx)."
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Собрать используемый SQLite-срез Drizzle и уведомление о лицензии при упаковке архива Quick Start 0.1.2"
+            },
+            {
+              "done": false,
+              "text": "Проверить чтение существующей базы state.sqlite версии 0.1.1, package-smoke, Git-цикл и перенос в MongoDB на Node.js 22 и 24"
+            },
+            {
+              "done": false,
+              "text": "Сравнить размер установленных зависимостей и время чистой установки архивов 0.1.1 и 0.1.2"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Упакованный архив Quick Start 0.1.2 содержит только используемый SQLite-срез Drizzle и уведомление о лицензии, исключает drizzle-orm из runtime dependencies, читает базы 0.1.1 и проходит package-smoke, Git и перенос в MongoDB на Node.js 22 и 24."
+        ],
+        "group": [
+          "General",
+          "Внедрение"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Собрать минимальный срез Drizzle внутри архива Quick Start без лишних запросов зависимостей"
+        ],
+        "wave": [
+          "1",
+          "2027 Q1"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "quick-start/pack.cjs",
+        "docs-src/adoption-2027/performance.md"
+      ],
+      "id": 29,
+      "next": "Обновить pack.cjs и local.cjs с поддержкой встроенного среза Drizzle и проверить совместимость.",
+      "note": "Исходный архив 0.1.1 собран и измерен перед выделением SQLite-среза.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "В .github/workflows/ci.yml порог TSC_BASELINE равен 129 (фактически 0), LINT_BASELINE равен 227 (фактически 181), нет проверки матрицы целей и короткого визуального теста на PR, а пакет @syngrisi/mcp не проверен сквозным stdio-прогоном на обоих драйверах."
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Добавить переносимый scripts/goals-check.cjs и обязательный короткий визуальный смоук scripts/ci-visual-smoke.cjs в package.json и .github/workflows/ci.yml с порогами TSC_BASELINE=0 и LINT_BASELINE=181"
+            },
+            {
+              "done": false,
+              "text": "Проверить сквозной цикл всех 6 инструментов @syngrisi/mcp через StdioClientTransport на mikro-mongo и локальном режиме SQLite"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "В CI закреплены TSC_BASELINE=0, LINT_BASELINE=181, переносимый yarn goals:check и обязательный короткий визуальный цикл (new/accept -> passed -> failed -> passed) на MongoDB и локальной SQLite, а все 6 инструментов @syngrisi/mcp проходят сквозной stdio-тест против живого сервера MikroORM."
+        ],
+        "group": [
+          "General",
+          "Внедрение"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Включить обязательный визуальный гейт CI, переносимую проверку целей и сквозной цикл @syngrisi/mcp"
+        ],
+        "wave": [
+          "1",
+          "2027 Q1"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "packages/mcp/tests/smoke.live.ts"
+      ],
+      "id": 30,
+      "next": "Реализовать scripts/goals-check.cjs, scripts/ci-visual-smoke.cjs, scripts/mcp-e2e-verify.cjs и обновить ci.yml.",
+      "note": "Исходные значения порогов CI и модульных тестов @syngrisi/mcp (7/7) сняты.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "add",
+      "changes": {
+        "baseline": [
+          null,
+          "Подсказки просмотрщика не сообщают о вертикальной стабилизации, резервной ветке эталона и отсутствии данных о шрифтах; принятие проверки не отклоняет устаревший expectedBaselineId; качество детектора, AI Match и RCA проверены только на одной панели в 20 ширинах."
+        ],
+        "checks": [
+          [],
+          [
+            {
+              "done": false,
+              "text": "Добавить подсказки вертикального сдвига, резервной ветки эталона и неизвестного состава шрифтов в getCaptureHints и защиту expectedBaselineId (HTTP 409) при принятии проверки"
+            },
+            {
+              "done": false,
+              "text": "Прогнать матрицу из 200 экранов (50 шаблонов x 4 разрешения), 500 контрольных повторов и 100 дефектов на живом сервере MikroORM"
+            },
+            {
+              "done": false,
+              "text": "Измерить Top-5 recall AI Match на межразмерных кластерах и точность RCA на 30 размеченных мутациях DOM"
+            }
+          ]
+        ],
+        "criterion": [
+          null,
+          "Подсказки отражают вертикальный сдвиг, ветку резервного эталона и неизвестные шрифты; PUT /v1/checks/:id/accept с устаревшим expectedBaselineId возвращает 409; на матрице из 200 разнообразных экранов обнаружено >=95/100 дефектов при \u003c2% ложных тревог на 500 повторах, измерены Top-5 recall AI Match (>=80%) и точность RCA на 30 размеченных мутациях DOM (>=90%)."
+        ],
+        "group": [
+          "General",
+          "Качество"
+        ],
+        "priority": [
+          2,
+          1
+        ],
+        "title": [
+          null,
+          "Расширить диагностику сдвигов и веток и проверить точность AI Match и RCA на 200 экранах"
+        ],
+        "wave": [
+          "1",
+          "2027 Q1"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.ts",
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 31,
+      "next": "Реализовать подсказки, защиту expectedBaselineId и стенд scripts/adoption-quality-200.cjs.",
+      "note": "Зафиксированы пробелы из user-pains.md (п. 2, 3, 7) и pilot.md.",
+      "verdict": "pending",
+      "version": 1
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-31",
+      "evidence": [
+        "README.md",
+        "scripts/ci-visual-smoke.cjs"
+      ],
+      "id": 1,
+      "next": "Проверить время до первого обнаруженного дефекта у пяти новых участников после согласования.",
+      "note": "В корневом README.md исправлен пример Playwright SDK: добавлены waitForFonts(), отключение анимаций, проверка статуса ['passed'] и закрытие сессии в finally; в CI включён обязательный гейт yarn test:visual-smoke. Остаётся замер на пяти участниках.",
+      "verdict": "partial",
+      "version": 9
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-31",
+      "evidence": [
+        "scripts/adoption-quality-200.cjs",
+        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.ts"
+      ],
+      "id": 2,
+      "next": "Повторить оценку на 100–300 экранах клиентского пилота.",
+      "note": "На расширенной матрице из 200 разнообразных экранов (50 шаблонов x 4 разрешения) получено 0/500 ложных тревог и 100/100 обнаруженных дефектов; в карточку проверки добавлены подсказки вертикального сдвига, резервной ветки и неизвестных шрифтов. Остаётся проверка на реальных экранах клиентского пилота.",
+      "verdict": "partial",
+      "version": 14
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-31",
+      "evidence": [
+        "orm-pilot/hotpath-benchmark.mjs"
+      ],
+      "id": 4,
+      "next": "Измерить 20 пар полных сборок реального CI на одинаковых коммитах.",
+      "note": "После добавления индексов и точечных запросов на базе в 10 000 записей медиана hash-hit createCheck снизилась с 60,38 до 8,73 мс (−85,5%). Для приёмки цели №4 остаётся измерить 20 пар полных сборок реального CI.",
+      "verdict": "partial",
+      "version": 17
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": true,
+              "text": "Подготовить заголовок и пример с пропавшей кнопкой оплаты"
+            },
+            {
+              "done": false,
+              "text": "Сравнить текущий README и новый первый экран на двух группах по пять человек"
+            },
+            {
+              "done": false,
+              "text": "Проверить, что вход в демо и путь к установке понятны без подсказок"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Подготовить заголовок и пример с пропавшей кнопкой оплаты"
+            },
+            {
+              "done": false,
+              "text": "Сравнить текущий README и новый первый экран на двух группах по пять человек"
+            },
+            {
+              "done": true,
+              "text": "Проверить, что вход в демо и путь к установке понятны без подсказок"
+            }
+          ]
+        ],
+        "stage": [
+          "research",
+          "verification"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "docs-src/adoption-2027/onboarding-clarity.test.cjs",
+        "quick-start/README.md"
+      ],
+      "id": 8,
+      "next": "Сравнить первое впечатление без публикации с двумя группами по пять человек.",
+      "note": "В #setup лендинга try.html добавлен прямой путь локального запуска без БД (./quick-start/syngrisi) рядом с серверной установкой; тест onboarding-clarity.test.cjs подтвердил видимость входа в демо и установки на первом экране (1440x900 и 390x844), навигацию клавишей Tab и целостность всех ссылок. Остаётся опрос двух групп по пять человек.",
+      "verdict": "pending",
+      "version": 5
+    },
+    {
+      "action": "update",
+      "changes": {},
+      "date": "2026-12-31",
+      "evidence": [
+        "packages/syngrisi/src/server/services/__tests__/check-accept-concurrency.test.ts"
+      ],
+      "id": 10,
+      "next": "Провести слепое парное сравнение на двух наборах по 12 проверок с пятью ревьюерами.",
+      "note": "Добавлена защита PUT /v1/checks/:id/accept параметром expectedBaselineId (HTTP 409 Conflict при изменившемся эталоне) и проверена точность Top-5 AI Match (100% на 20 межразмерных запросах). Остаётся слепое сравнение с пятью ревьюерами.",
+      "verdict": "partial",
+      "version": 8
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Добавить индексы Snapshot.imghash, Check.test и Check.ident+updatedDate на MongoDB и SQLite с сохранением совместимости старых баз"
+            },
+            {
+              "done": false,
+              "text": "Заменить полную загрузку истории в getLastSuccessCheck и getNotPendingChecksByIdent на выборку одной записи, ограничить пул воркеров сравнения и гарантированно удалять tempFilePath после createCheck"
+            },
+            {
+              "done": false,
+              "text": "Повторить orm-pilot/hotpath-benchmark.mjs на 10 000 записей и регрессию orm-pilot на Node.js 22 и 24"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Добавить индексы Snapshot.imghash, Check.test и Check.ident+updatedDate на MongoDB и SQLite с сохранением совместимости старых баз"
+            },
+            {
+              "done": true,
+              "text": "Заменить полную загрузку истории в getLastSuccessCheck и getNotPendingChecksByIdent на выборку одной записи, ограничить пул воркеров сравнения и гарантированно удалять tempFilePath после createCheck"
+            },
+            {
+              "done": true,
+              "text": "Повторить orm-pilot/hotpath-benchmark.mjs на 10 000 записей и регрессию orm-pilot на Node.js 22 и 24"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "packages/syngrisi/src/server/lib/visualSchemas.ts",
+        "packages/syngrisi/src/server/lib/visual.ts",
+        "packages/syngrisi/src/server/services/baseline.service.ts",
+        "packages/syngrisi/src/server/controllers/client.controller.ts",
+        "packages/syngrisi/src/server/lib/comparison/comparator.ts",
+        "packages/syngrisi/src/server/lib/__tests__/hotpath.test.ts"
+      ],
+      "id": 28,
+      "next": "Зафиксировать приёмку цели №28.",
+      "note": "Индексы, точечные запросы, очистка tempFilePath и FIFO-пул воркеров внедрены и проверены на 10 000 записей и на Node.js 22.19.0 / 24.19.0.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "orm-pilot/hotpath-benchmark.mjs",
+        "docs-src/adoption-2027/architecture.md"
+      ],
+      "id": 28,
+      "next": "Контролировать планы запросов при изменениях схемы.",
+      "note": "На 10 000 записей чтения MongoDB сократились с 10 001 до 51 (checksByTest) и 1 (lastSuccessByIdent), промах imghash — с 10 001 до 0; SQLite перешёл на SEARCH USING INDEX; медиана createCheck снизилась с 60,38 до 8,73 мс (−85,5%, p95 11,47 мс), утечек в tmp/uploads — 0 из 21.",
+      "verdict": "keep",
+      "version": 3
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Собрать используемый SQLite-срез Drizzle и уведомление о лицензии при упаковке архива Quick Start 0.1.2"
+            },
+            {
+              "done": false,
+              "text": "Проверить чтение существующей базы state.sqlite версии 0.1.1, package-smoke, Git-цикл и перенос в MongoDB на Node.js 22 и 24"
+            },
+            {
+              "done": false,
+              "text": "Сравнить размер установленных зависимостей и время чистой установки архивов 0.1.1 и 0.1.2"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Собрать используемый SQLite-срез Drizzle и уведомление о лицензии при упаковке архива Quick Start 0.1.2"
+            },
+            {
+              "done": true,
+              "text": "Проверить чтение существующей базы state.sqlite версии 0.1.1, package-smoke, Git-цикл и перенос в MongoDB на Node.js 22 и 24"
+            },
+            {
+              "done": true,
+              "text": "Сравнить размер установленных зависимостей и время чистой установки архивов 0.1.1 и 0.1.2"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "quick-start/drizzle-sqlite.cjs",
+        "quick-start/vendor/drizzle-sqlite.cjs",
+        "quick-start/vendor/LICENSE.drizzle-orm.txt",
+        "quick-start/pack-benchmark.test.cjs",
+        "quick-start/package-smoke.cjs"
+      ],
+      "id": 29,
+      "next": "Зафиксировать приёмку цели №29.",
+      "note": "Архив 0.1.2 собран со встроенным SQLite-срезом Drizzle (209,85 КиБ) без зависимости drizzle-orm и проверен на Node.js 22.19.0 и 24.19.0.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "quick-start/pack.cjs",
+        "docs-src/adoption-2027/performance.md"
+      ],
+      "id": 29,
+      "next": "Поддерживать срез при обновлении схемы state.sqlite.",
+      "note": "В парном сравнении ABBA с чистым кэшем npm время установки сократилось с 42,76 до 2,97 с (−93,0%) и с 13,94 до 2,37 с (−83,0%), размер node_modules уменьшился с 39 336 до 28 944 КиБ (−26,4%), чтение баз 0.1.1, package-smoke и миграция в MongoDB/local прошли на Node 22.19.0 и 24.19.0.",
+      "verdict": "keep",
+      "version": 3
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Добавить переносимый scripts/goals-check.cjs и обязательный короткий визуальный смоук scripts/ci-visual-smoke.cjs в package.json и .github/workflows/ci.yml с порогами TSC_BASELINE=0 и LINT_BASELINE=181"
+            },
+            {
+              "done": false,
+              "text": "Проверить сквозной цикл всех 6 инструментов @syngrisi/mcp через StdioClientTransport на mikro-mongo и локальном режиме SQLite"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Добавить переносимый scripts/goals-check.cjs и обязательный короткий визуальный смоук scripts/ci-visual-smoke.cjs в package.json и .github/workflows/ci.yml с порогами TSC_BASELINE=0 и LINT_BASELINE=181"
+            },
+            {
+              "done": true,
+              "text": "Проверить сквозной цикл всех 6 инструментов @syngrisi/mcp через StdioClientTransport на mikro-mongo и локальном режиме SQLite"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "scripts/goals-check.cjs",
+        "scripts/ci-visual-smoke.cjs",
+        "scripts/mcp-e2e-verify.cjs",
+        "packages/syngrisi/src/server/routes/v1/runs.route.ts",
+        "packages/syngrisi/src/server/lib/visualReadFilter.ts"
+      ],
+      "id": 30,
+      "next": "Зафиксировать приёмку цели №30.",
+      "note": "Переносимый yarn goals:check, обязательный гейт yarn test:visual-smoke и сквозной тест 6 инструментов @syngrisi/mcp прошли в режимах mikro-mongo (SYNGRISI_AUTH=true) и local-sqlite.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 30,
+      "next": "Поддерживать гейты зелёными на всех PR.",
+      "note": "В .github/workflows/ci.yml закреплены TSC_BASELINE=0, LINT_BASELINE=181, yarn goals:check и обязательный yarn test:visual-smoke; исправлена авторизация API-ключом для GET /v1/runs и /v1/snapshots и фильтр массива status в SQLite; 6/6 инструментов @syngrisi/mcp прошли сквозной stdio-тест.",
+      "verdict": "keep",
+      "version": 3
+    },
+    {
+      "action": "update",
+      "changes": {
+        "checks": [
+          [
+            {
+              "done": false,
+              "text": "Добавить подсказки вертикального сдвига, резервной ветки эталона и неизвестного состава шрифтов в getCaptureHints и защиту expectedBaselineId (HTTP 409) при принятии проверки"
+            },
+            {
+              "done": false,
+              "text": "Прогнать матрицу из 200 экранов (50 шаблонов x 4 разрешения), 500 контрольных повторов и 100 дефектов на живом сервере MikroORM"
+            },
+            {
+              "done": false,
+              "text": "Измерить Top-5 recall AI Match на межразмерных кластерах и точность RCA на 30 размеченных мутациях DOM"
+            }
+          ],
+          [
+            {
+              "done": true,
+              "text": "Добавить подсказки вертикального сдвига, резервной ветки эталона и неизвестного состава шрифтов в getCaptureHints и защиту expectedBaselineId (HTTP 409) при принятии проверки"
+            },
+            {
+              "done": true,
+              "text": "Прогнать матрицу из 200 экранов (50 шаблонов x 4 разрешения), 500 контрольных повторов и 100 дефектов на живом сервере MikroORM"
+            },
+            {
+              "done": true,
+              "text": "Измерить Top-5 recall AI Match на межразмерных кластерах и точность RCA на 30 размеченных мутациях DOM"
+            }
+          ]
+        ],
+        "stage": [
+          "planned",
+          "verification"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.test.ts",
+        "packages/syngrisi/src/server/services/__tests__/check-accept-concurrency.test.ts",
+        "scripts/adoption-quality-200.cjs"
+      ],
+      "id": 31,
+      "next": "Зафиксировать приёмку цели №31.",
+      "note": "Подсказки getCaptureHints, защита expectedBaselineId (409) и стенд из 200 экранов, AI Match и 30 мутаций RCA прошли полностью.",
+      "verdict": "pending",
+      "version": 2
+    },
+    {
+      "action": "verify",
+      "changes": {
+        "regression": [
+          null,
+          false
+        ],
+        "stage": [
+          "verification",
+          "accepted"
+        ],
+        "verdict": [
+          "pending",
+          "keep"
+        ]
+      },
+      "date": "2026-12-31",
+      "evidence": [
+        "scripts/adoption-quality-200.cjs",
+        "docs-src/adoption-2027/pilot.md"
+      ],
+      "id": 31,
+      "next": "Использовать стенд как регрессионный контроль перед пилотным релизом.",
+      "note": "На 200 экранах (50 шаблонов x 4 разрешения) получено 0/500 ложных тревог (0%) и 100/100 обнаруженных дефектов (100%); Top-5 recall межразмерного AI Match составил 100% (20/20 запросов, 60/60 пар), точность RCA (diffDOMTrees) на 30 размеченных мутациях — 30/30 (100%).",
+      "verdict": "keep",
+      "version": 3
     }
   ],
   "lang": "ru",
@@ -7614,9 +8420,49 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "target": 20,
       "unit": "%",
       "value": 4.91
+    },
+    {
+      "date": "2026-12-31",
+      "direction": "down",
+      "id": 28,
+      "name": "createCheck_hash_hit_p50",
+      "scope": "mikro-mongo-10k-history",
+      "target": 45.28,
+      "unit": "ms",
+      "value": 8.73
+    },
+    {
+      "date": "2026-12-31",
+      "direction": "down",
+      "id": 29,
+      "name": "clean_install_node_modules",
+      "scope": "quick-start-tgz-du",
+      "target": 31469,
+      "unit": "KiB",
+      "value": 28944
+    },
+    {
+      "date": "2026-12-31",
+      "direction": "up",
+      "id": 30,
+      "name": "mcp_live_e2e_tools",
+      "scope": "mongo-auth-and-local-sqlite",
+      "target": 6,
+      "unit": "tools",
+      "value": 6
+    },
+    {
+      "date": "2026-12-31",
+      "direction": "up",
+      "id": 31,
+      "name": "defect_detection_200_screens",
+      "scope": "50-templates-x-4-viewports",
+      "target": 95,
+      "unit": "defects",
+      "value": 100
     }
   ],
-  "revision": 186,
+  "revision": 204,
   "schema": 1,
   "timeline": [
     {
@@ -7768,6 +8614,12 @@ th,td{border-bottom:1px solid var(--edge);padding:5px 8px}
       "date": "2026-12-30",
       "session": 25,
       "total": 27
+    },
+    {
+      "accepted": 21,
+      "date": "2026-12-31",
+      "session": 26,
+      "total": 31
     }
   ],
   "title": "Syngrisi · Внедрение и развитие в 2027 году"

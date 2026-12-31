@@ -65,17 +65,13 @@ Every tool returns a compact human-readable text summary first, then structured 
 the same response. Errors never throw — they come back as `isError: true` with a text
 message. The API key is never included in any tool output or log.
 
-### Known limitation
+### Compatibility note
 
-A few Syngrisi REST endpoints used here (`GET /v1/runs`, `GET /v1/snapshots`) are
-session-auth only in some server versions and don't accept the `apikey` header — this
-package still sends it (harmless), and works around the gap for check-related tools by
-requesting `populate=baselineId,actualSnapshotId,diffId` on `GET /v1/checks` (which does
-accept an API key) instead of calling `/v1/snapshots` separately. `list_runs` /
-`get_run_status`'s default-latest-run resolution may not work against an auth-enabled
-instance when using an API key only, without an authenticated session; it works
-correctly when `SYNGRISI_AUTH=false` or when called from an already-authenticated
-client.
+Current Syngrisi servers accept the `apikey` header on `GET /v1/runs` and `GET /v1/snapshots`
+as well as on `GET /v1/checks`, `GET /v1/tests`, and `GET /v1/app`, and work identically across
+MongoDB (`SYNGRISI_AUTH=true` or `false`) and local SQLite (`SYNGRISI_LOCAL_DIR`) modes. For
+older Syngrisi releases where `/v1/snapshots` was session-only, check-related tools request
+`populate=baselineId,actualSnapshotId,diffId` on `GET /v1/checks` directly.
 
 ## Development
 

@@ -10,7 +10,7 @@ import {
 
 import { ObjectId } from '@mikro-orm/mongodb';
 import { PaginateOptions } from '@models/plugins/utils';
-import { calculateAcceptedStatus, buildIdentObject } from '@utils';
+import { calculateAcceptedStatus, buildIdentObject, ApiError } from '@utils';
 import * as snapshotService from './snapshot.service';
 import { domSnapshotService } from './dom-snapshot.service';
 import log from '@lib/logger';
@@ -290,6 +290,7 @@ const accept = async (
     id: string,
     baselineId: string,
     user: RequestUser,
+    expectedBaselineId?: string | null,
 ): Promise<Record<string, unknown>> => {
     const store = requireVisual();
     const logOpts = {
@@ -302,6 +303,43 @@ const accept = async (
     log.debug(`accept check: ${id}`, logOpts);
     const check = await getById(id);
     if (!check) throw new Error(`cannot find check with id: ${id}`);
+
+    const expectedBaseline = typeof expectedBaselineId === 'string' ? expectedBaselineId.trim() : '';
+    if (expectedBaseline.length > 0) {
+        const latestBaseline = await store.one(
+            Baseline,
+            {
+                name: check.name,
+                viewport: check.viewport,
+                browserName: check.browserName,
+                os: check.os,
+                app: check.app,
+                branch: check.branch,
+                markedAs: 'accepted',
+            },
+            { createdDate: -1 },
+        );
+        if (latestBaseline) {
+            const activeSnapId = extractSnapshotId(latestBaseline.snapshootId) || '';
+            const activeBaseId = String(latestBaseline._id || '');
+            if (expectedBaseline !== activeSnapId && expectedBaseline !== activeBaseId) {
+                throw new ApiError(
+                    409,
+                    'The active baseline changed after this check was opened. Reload before accepting.',
+                );
+            }
+        } else {
+            const checkBaseId = extractSnapshotId(check.baselineId) || '';
+            const checkActualId = extractSnapshotId(check.actualSnapshotId) || '';
+            if (expectedBaseline !== checkBaseId && expectedBaseline !== checkActualId) {
+                throw new ApiError(
+                    409,
+                    'The active baseline changed after this check was opened. Reload before accepting.',
+                );
+            }
+        }
+    }
+
     const test = await store.one(Test, { _id: check.test });
     if (!test) throw new Error(`cannot find test with id: ${check.test}`);
     check.markedById = typeof user._id === 'string' && ObjectId.isValid(user._id)

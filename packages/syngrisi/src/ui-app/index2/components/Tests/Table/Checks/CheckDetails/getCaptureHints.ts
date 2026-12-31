@@ -4,11 +4,14 @@ interface Environment {
     browserFullVersion?: string;
     viewport?: string;
     os?: string;
+    branch?: string;
 }
 
 interface Comparison {
     isSameDimensions?: boolean;
     dimensionDifference?: { width?: number; height?: number };
+    vOffset?: number;
+    stabMethod?: string;
     server_error?: string;
     rawMisMatchPercentage?: number;
     appliedToleranceThreshold?: number;
@@ -52,24 +55,45 @@ export function captureHints(
             action: 'Compare the viewport, device scale and full-page capture settings. Check for layout shifts before changing the threshold.',
         });
     }
+    if ((typeof result?.vOffset === 'number' && result.vOffset !== 0) || Boolean(result?.stabMethod)) {
+        hints.push({
+            title: 'Vertical shift detected' + (typeof result?.vOffset === 'number' && result.vOffset !== 0 ? ' (ΔY ' + Math.abs(result.vOffset) + ' px)' : ''),
+            action: 'Comparison stabilized a vertical offset' + (result?.stabMethod ? ' (' + result.stabMethod + ')' : '') + ', yet differences remain. Inspect elements below dynamic banners before accepting.',
+        });
+    }
 
     // A previous query result must never describe another snapshot during navigation.
     const snapshot = typeof baseline?.snapshootId === 'string' ? baseline.snapshootId : baseline?.snapshootId?._id;
     if (baseline && snapshot && snapshot === check.baselineId?._id) {
-        const compare = (label: string, before?: string, after?: string) => {
+        const compare = (label: string, before?: string, after?: string): boolean => {
             if (before && after && before !== after) {
                 hints.push({ title: label + ' changed', action: before + ' → ' + after + '. Reproduce with the same capture environment.' });
+                return true;
             }
+            return false;
         };
         compare('Viewport', baseline.viewport, check.viewport);
-        compare('Operating system', baseline.os, check.os);
-        compare('Browser', baseline.browserName, check.browserName);
+        const osChanged = compare('Operating system', baseline.os, check.os);
+        const browserChanged = compare('Browser', baseline.browserName, check.browserName);
+        let browserVersionChanged = false;
         if (baseline.browserName && baseline.browserName === check.browserName) {
             if (baseline.browserFullVersion && check.browserFullVersion) {
-                compare('Browser version', baseline.browserFullVersion, check.browserFullVersion);
+                browserVersionChanged = compare('Browser version', baseline.browserFullVersion, check.browserFullVersion);
             } else {
-                compare('Browser version', baseline.browserVersion, check.browserVersion);
+                browserVersionChanged = compare('Browser version', baseline.browserVersion, check.browserVersion);
             }
+        }
+        if (baseline.branch && check.branch && baseline.branch !== check.branch) {
+            hints.push({
+                title: 'Compared against fallback branch',
+                action: baseline.branch + ' → ' + check.branch + '. Accepting creates a baseline on "' + check.branch + '" without modifying "' + baseline.branch + '".',
+            });
+        }
+        if ((osChanged || browserChanged || browserVersionChanged) && !changes) {
+            hints.push({
+                title: 'Font inventory unknown',
+                action: 'Capture environment changed and no DOM snapshot was provided, so loaded fonts are unknown. Wait for document.fonts.ready and pin font files.',
+            });
         }
     }
     if (changes?.some(change => change.changedProperties?.some(p => p.property === 'font-family'))) {

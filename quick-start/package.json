@@ -1,7 +1,7 @@
 {
   "name": "syngrisi-local-quick-start",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "packageManager": "yarn@1.22.22+sha1.ac34549e6aa8e7ead463a7407e1c7390f61a6610",
   "engines": {
     "node": ">=22.19.0"
@@ -10,7 +10,7 @@
     "pack:standalone": "node pack.cjs",
     "start": "node demo.cjs",
     "test:browser": "node --test --test-concurrency=1 capture.test.cjs url.test.cjs url-errors.test.cjs review.test.cjs",
-    "test": "node --test cli.test.cjs git.test.cjs open.test.cjs local.test.cjs report.test.cjs ../scripts/adoption-diagnose.test.cjs"
+    "test": "node --test cli.test.cjs git.test.cjs open.test.cjs local.test.cjs report.test.cjs pack-benchmark.test.cjs ../scripts/adoption-diagnose.test.cjs"
   },
   "dependencies": {
     "@syngrisi/core-api": "3.19.1",

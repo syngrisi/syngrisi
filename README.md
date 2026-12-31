@@ -67,7 +67,7 @@ provides an open-source, self-hosted workflow to compare and review those change
 - ⬆️ **Baseline promotion** — promote a feature branch's accepted baselines to the project's main branch in one step, from the run menu or via `POST /v1/baselines/promote` for CI ([guide](packages/syngrisi/docs/BRANCH_BASELINES.md#promoting-baselines-on-merge)).
 - 🗑️ **Per-project retention** _(opt-in)_ — auto-delete old checks per project on a configurable day window, set under **Admin → Settings → Project settings** ([guide](packages/syngrisi/docs/RETENTION.md)).
 - ✅ **GitHub commit status** — report a run's pass/fail state straight to the PR, with a deep link back to the grid.
-- 🐳 **Self-hosted & Docker-ready** — Express + MongoDB backend, React + Mantine UI.
+- 🐳 **Self-hosted & Docker-ready** — Express + MikroORM backend (MongoDB for shared team servers, or zero-DB local SQLite mode), React + Mantine UI.
 - 🤖 **MCP server** — let AI agents query runs, view diffs and accept checks from the IDE.
 
 ## 📸 Screenshots
@@ -197,20 +197,28 @@ Then open **http://localhost:3000**. See the
 **Playwright** (via [`@syngrisi/playwright-sdk`](packages/playwright-sdk/README.md)):
 
 ```ts
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { PlaywrightDriver } from '@syngrisi/playwright-sdk';
 
 test('homepage looks right', async ({ page }) => {
   const driver = new PlaywrightDriver({
     page,
-    url: 'http://localhost:3000/',
+    url: process.env.SYNGRISI_URL ?? 'http://localhost:3000/',
     apiKey: process.env.SYNGRISI_API_KEY,
   });
 
   await driver.startTestSession({ params: { app: 'My App', test: 'Homepage', branch: 'main' } });
-  await page.goto('https://example.com');
-  await driver.check({ checkName: 'Homepage', imageBuffer: await page.screenshot() });
-  await driver.stopTestSession();
+  try {
+    await page.goto('https://example.com');
+    await driver.waitForFonts();
+    const result = await driver.check({
+      checkName: 'Homepage',
+      imageBuffer: await page.screenshot({ animations: 'disabled' }),
+    });
+    expect([result.status].flat(), 'Homepage must match its approved Syngrisi baseline').toEqual(['passed']);
+  } finally {
+    await driver.stopTestSession();
+  }
 });
 ```
 

@@ -46,3 +46,26 @@ Worker выносит пиксельную работу из event loop. На к
 - Генератор с постоянным seed, повторяемые 1080p/4K, четыре случая: hash hit, hash miss + новый эталон, изменённый diff, отличающиеся PNG с равными пикселями. Фиксировать размер входа, число пикселей и долю каждого случая. Начать с 1, 4, 8, 16 параллельных запросов, одинакового числа прогретых операций и второй прогонки с холодным файловым кэшем.
 - Одна матрица для общего и разных Run, затем повтор на standalone и replica set. BSON-коллекции и файловый каталог заранее заполнить одинаковыми историческими данными; контрольный фон UI API держать постоянным. Снять checks/s, p50/p95/p99 HTTP и этапов, ответы 206/500, Mongo command latency/conflicts и pool wait, число worker, RSS и event-loop delay, байты и операции файловой системы. Mongo-пул настроен через env, по умолчанию 20, менять его отдельно после замера ожидания. [lib/connectDb.ts](../../packages/syngrisi/src/server/lib/connectDb.ts#L12), [envConfig.ts](../../packages/syngrisi/src/server/envConfig.ts#L75).
 - Менять по одному фактору: индекс imghash, ограничение Worker, затем обновление общих документов. Для старта считать улучшение принятым при падении p95 изменяемого сценария минимум на 20% либо меньшей ресурсной цене при той же пропускной способности, без роста 500, расхождений PNG/метаданных и p95 часто используемого UI API более чем на 5%. Эти пороги предложены для опыта и требуют сверки с нагрузкой пользователя.
+
+## Результаты оптимизации горячего пути `createCheck` · 31 декабря 2026
+
+По итогам разбора внесены четыре изолированных изменения на горячем пути `POST /v1/client/createCheck` без смены публичного контракта SDK:
+
+1. **Индексы на обоих драйверах MikroORM** ([visualSchemas.ts](../../packages/syngrisi/src/server/lib/visualSchemas.ts), [visual.ts](../../packages/syngrisi/src/server/lib/visual.ts)): неуникальные индексы `snapshot_imghash_idx` (`VRSSnapshot.imghash`), `check_test_idx` (`VRSCheck.test`) и `check_ident_updatedDate_idx` (`name, app, branch, browserName, viewport, os, updatedDate`), автоматически создаваемые как в MongoDB, так и через `CREATE INDEX IF NOT EXISTS` в существующих и новых базах SQLite.
+2. **Точечная выборка вместо полной истории** ([baseline.service.ts](../../packages/syngrisi/src/server/services/baseline.service.ts), [visual.ts](../../packages/syngrisi/src/server/lib/visual.ts)): `getLastSuccessCheck` и `hasNotPendingChecksByIdent` переведены с `many(Check, ...)` на `one(Check, ..., { updatedDate: -1 })` с проекцией `['_id']` при проверке существования.
+3. **Гарантированная очистка временных файлов multipart** ([client.controller.ts](../../packages/syngrisi/src/server/controllers/client.controller.ts)): `cleanupUploadedTempFiles` в блоке `finally` контроллера `createCheck` удаляет `tempFilePath` после успешной записи, ответа `206` и ошибок валидации или сравнения.
+4. **Ограниченный пул и тайм-аут воркеров сравнения** ([comparator.ts](../../packages/syngrisi/src/server/lib/comparison/comparator.ts)): путь к `imageDiffWorker.js` кэшируется один раз, параллельные сравнения ограничены FIFO-семафором `SYNGRISI_DIFF_CONCURRENCY` (по умолчанию `min(8, max(2, availableParallelism()))`) с тайм-аутом `SYNGRISI_DIFF_TIMEOUT_MS` (по умолчанию `60000` мс) и принудительным `worker.terminate()`.
+
+Проверка выполнена воспроизводимым бенчмарком [orm-pilot/hotpath-benchmark.mjs](../../orm-pilot/hotpath-benchmark.mjs) на базе из **10 000** исторических снимков и **10 000** проверок (из них 500 проверок у целевого идентификатора и 50 проверок у целевого теста, 3 прогрева + 20 парных запросов hash-hit и 20 multipart-загрузок):
+
+| # | Показатель (10 000 записей) | До (`e892795c`) | После | Изменение |
+|---|---|---:|---:|---|
+| 1 | MongoDB `totalDocsExamined`: промах `Snapshot.imghash` | 10 001 | 0 | Полный `COLLSCAN` устранён (`IXSCAN`) |
+| 2 | MongoDB `totalDocsExamined`: `Check` по `test` (50 проверок) | 10 001 | 51 | В **196×** меньше чтений |
+| 3 | MongoDB `totalDocsExamined`: `lastSuccess` по `ident` (500 в истории) | 10 001 | 1 | В **10 001×** меньше чтений |
+| 4 | Задержка `createCheck` при совпадении хеша (`p50 / p95`), мс | 60,38 / 101,90 | 8,73 / 11,47 | **−85,5%** по медиане (**6,9×** быстрее), **−88,7%** по p95 |
+| 5 | Задержка `createCheck` с multipart-загрузкой PNG (`p50 / p95`), мс | 58,39 / 114,96 | 7,54 / 8,90 | **−87,1%** по медиане, **−92,3%** по p95 |
+| 6 | Утечка временных файлов в `SYNGRISI_TMP_DIR/uploads` | 21 из 21 | 0 из 21 | **100%** временных файлов удалено |
+| 7 | SQLite `EXPLAIN QUERY PLAN` (`imghash`, `test`, `ident+updatedDate`) | `SCAN` + `USE TEMP B-TREE` | `SEARCH ... USING INDEX` | Все 3 запроса идут по индексам без временной сортировки |
+
+**Вердикт — keep (цель №28 принята).** Модульные тесты [hotpath.test.ts](../../packages/syngrisi/src/server/lib/__tests__/hotpath.test.ts) и полный регрессионный набор `orm-pilot/regression.mjs` проходят на Node.js 22.19.0 и 24.19.0.

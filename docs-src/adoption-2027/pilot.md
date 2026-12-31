@@ -62,3 +62,21 @@ Ollama с локальной Qwen 3.5 2B обработала один реал�
 - [RCA](../../packages/syngrisi/src/ui-app/shared/utils/domDiff.ts) сравнивает деревья DOM, текст, стили и геометрию. Для оценки нужны размеченные причины, включая удалённые и повторяющиеся узлы.
 - [MCP для пользователей](../../packages/mcp/src/server.ts#L109) предоставляет список запусков, детали, изображения и принятие проверок. Это отдельный пакет от внутреннего движка E2E. Здесь проверен код, полный цикл через IDE не запускался.
 - [Тест с реальной моделью](../../packages/syngrisi/e2e/features/AI_TRIAGE/triage_live.feature) вынесен из обычного CI. [Подставной провайдер](../../packages/syngrisi/src/server/services/triage/providers/fake.provider.ts) проверяет обработку результата. Для качества модели нужен слепой разбор 200 примеров с известным намерением автора, включая одинаковый diff при разных требованиях.
+
+## Матрица из 200 экранов, межразмерный AI Match, RCA и сквозной `@syngrisi/mcp` · 31 декабря 2026
+
+Чтобы снять ограничение двух положительных примеров пилота и проверить диагностические инструменты на представительной матрице без внешних моделей, выполнены два автоматизированных прогона против живого сервера MikroORM:
+
+1. **Матрица качества на 200 экранах, AI Match и RCA** ([scripts/adoption-quality-200.cjs](../../scripts/adoption-quality-200.cjs)): 50 различных UI-шаблонов из 10 предметных архетипов (карточка товара, форма оплаты, SaaS-метрики, таблица пользователей, канбан, тарифы, настройки безопасности, журнал вебхуков, биллинг, модальное окно релиза) сняты в headless Chromium на четырёх разрешениях (`360×740`, `768×1024`, `1280×800`, `1440×900` — всего **200** эталонов).
+2. **Сквозной stdio-прогон `@syngrisi/mcp` и обязательный гейт CI** ([scripts/mcp-e2e-verify.cjs](../../scripts/mcp-e2e-verify.cjs), [scripts/ci-visual-smoke.cjs](../../scripts/ci-visual-smoke.cjs)): все 6 инструментов MCP (`list_runs`, `get_run_status`, `get_failed_checks`, `get_check`, `get_check_images`, `accept_check`) проверены через `StdioClientTransport` как против `mikro-mongo` с `SYNGRISI_AUTH=true` и API-ключом, так и против `SYNGRISI_LOCAL_DIR` (`SQLite`). Попутно выявлены и устранены два серверных дефекта: `GET /v1/runs` и `GET /v1/snapshots` переведены на `ensureLoggedInOrApiKey()` ([runs.route.ts](../../packages/syngrisi/src/server/routes/v1/runs.route.ts), [snapshots.route.ts](../../packages/syngrisi/src/server/routes/v1/snapshots.route.ts)), а в `sqliteReadFilter` добавлено точное сравнение массивов `status: ['failed']` ([visualReadFilter.ts](../../packages/syngrisi/src/server/lib/visualReadFilter.ts)).
+
+| # | Проверка | Выборка | Порог | Фактический результат |
+|---|---|---|---|---|
+| 1 | Ложные тревоги на неизменённых экранах | 500 контрольных проверок (200 эталонов) | < 10 из 500 (< 2%) | **0 из 500 (0,00%)** |
+| 2 | Полнота обнаружения UI-регрессий | 100 дефектов (25 шаблонов × 4 ширины) | ≥ 95 из 100 (≥ 95%) | **100 из 100 (100%)** |
+| 3 | AI Match Top-5: межразмерные кластеры среди 100 сбоев | 20 запросов (5 дефектов × 4 ширины, 60 пар) | ≥ 80% попаданий в Top-5 | **100% кластеров (20/20), 100% recall (60/60)** |
+| 4 | RCA (`diffDOMTrees`): поиск корневого узла и типа правки | 30 размеченных мутаций DOM (6 классов × 5) | ≥ 90% точности | **30 из 30 (100%)**, включая `li.row[k]` |
+| 5 | Защита от гонки ревьюеров `expectedBaselineId` | Конкурентный `PUT /v1/checks/:id/accept` | HTTP `409 Conflict` без перезаписи | Подтверждено ([check-accept-concurrency.test.ts](../../packages/syngrisi/src/server/services/__tests__/check-accept-concurrency.test.ts)) |
+| 6 | Сквозной цикл 6 инструментов `@syngrisi/mcp` | `mikro-mongo` (`AUTH=true`) + `local-sqlite` | 6/6 инструментов, 0 утечек ключа | **6/6 в обоих режимах**, PNG валидны |
+
+Дополнительно расширены диагностические подсказки в карточке проверки ([getCaptureHints.ts](../../packages/syngrisi/src/ui-app/index2/components/Tests/Table/Checks/CheckDetails/getCaptureHints.ts)): карточка явно предупреждает о стабилизированном вертикальном сдвиге (`vOffset` / `stabMethod`), о сравнении с резервным эталоном основной ветки (`mainBranch → feature`) и о неизвестном составе шрифтов при смене ОС/браузера без DOM-снимка. **Цели №30 и №31 приняты (`keep`).**

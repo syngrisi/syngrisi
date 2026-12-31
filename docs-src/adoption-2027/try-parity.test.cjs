@@ -664,8 +664,10 @@ describe('try.html parity, zero-network CSP, and Quick Start transition', () => 
                 }
             })
             assert.equal(setupInfo.open, true)
+            assert.ok(setupInfo.text.includes('./quick-start/syngrisi'))
             assert.ok(setupInfo.text.includes('yarn create sy'))
             assert.deepEqual(setupInfo.hrefs, [
+                '../../quick-start/README.md',
                 '../../packages/playwright-sdk/README.md',
                 '../../README.md#-quick-start',
             ])

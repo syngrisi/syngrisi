@@ -6,12 +6,14 @@
     "packages/*"
   ],
   "scripts": {
-    "goals:check": "goals check",
+    "goals:check": "node scripts/goals-check.cjs",
     "test": "lerna run test --scope=create-sy --scope=@syngrisi/syngrisi",
     "test:unit": "lerna run test --scope=create-sy",
     "test:e2e": "yarn --cwd packages/syngrisi/e2e bddgen && yarn --cwd packages/syngrisi/e2e playwright test --project=chromium --grep-invert '@saml|@sso-external|@sso-logto|@flaky|@live-vlm' --workers=4",
     "test:e2e:ci": "yarn --cwd packages/syngrisi/e2e bddgen && yarn --cwd packages/syngrisi/e2e playwright test --project=chromium --grep-invert '@saml|@sso-external|@sso-logto|@flaky|@skip-ci' --retries=1",
     "test:smoke": "yarn --cwd packages/syngrisi smoke",
+    "test:visual-smoke": "node scripts/ci-visual-smoke.cjs",
+    "test:mcp-e2e": "node scripts/mcp-e2e-verify.cjs",
     "start": "lerna run start --scope=@syngrisi/syngrisi",
     "build": "lerna run build",
     "graph": "nx graph",

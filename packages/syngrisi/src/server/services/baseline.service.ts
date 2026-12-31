@@ -42,8 +42,21 @@ export async function getAcceptedBaseline(params: IdentType) {
 }
 
 export async function getLastSuccessCheck(identifier: RequiredIdentOptionsType) {
-    const checks = await requireVisual().many(Check, identifier, { updatedDate: -1 });
-    return checks.find((check) => check.status.includes('new') || check.status.includes('passed'));
+    return requireVisual().one(
+        Check,
+        { ...identifier, status: { $in: ['new', 'passed'] } } as FilterQuery<unknown>,
+        { updatedDate: -1 },
+    );
+}
+
+export async function hasNotPendingChecksByIdent(identifier: RequiredIdentOptionsType): Promise<boolean> {
+    const found = await requireVisual().one(
+        Check,
+        { ...identifier, status: { $nin: ['pending'] } } as FilterQuery<unknown>,
+        { updatedDate: -1 },
+        ['_id'],
+    );
+    return Boolean(found);
 }
 
 export async function getNotPendingChecksByIdent(identifier: RequiredIdentOptionsType) {
@@ -95,8 +108,8 @@ export async function inspectBaseline(
         if (!currentBaselineSnapshot) {
             log.warn(`Baseline check name: '${newCheckParams.name}', id: '${storedBaseline.snapshootId}' exists, but snapshot is missing (Zombie Baseline). Treating as no baseline.`, logOpts);
             // Fallback logic as if baseline didn't exist or wasn't valid
-            const checksWithSameIdent = await getNotPendingChecksByIdent(checkIdent);
-            if (checksWithSameIdent.length > 0) {
+            const hasSameIdent = await hasNotPendingChecksByIdent(checkIdent);
+            if (hasSameIdent) {
                 params.failReasons.push('not_accepted');
                 // If we have history but no valid baseline snapshot, rely on current
                 params.baselineId = currentSnapshot.id.toString();
@@ -109,8 +122,8 @@ export async function inspectBaseline(
             // Don't throw, just recover
         }
     } else {
-        const checksWithSameIdent = await getNotPendingChecksByIdent(checkIdent);
-        if (checksWithSameIdent.length > 0) {
+        const hasSameIdent = await hasNotPendingChecksByIdent(checkIdent);
+        if (hasSameIdent) {
             log.error(`checks with ident'${JSON.stringify(checkIdent)}' exist, but baseline is absent`, logOpts);
             params.failReasons.push('not_accepted');
             params.baselineId = currentSnapshot.id.toString();

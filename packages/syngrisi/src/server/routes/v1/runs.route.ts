@@ -5,7 +5,7 @@ import { Midleware } from '@types';
 import { validateRequest } from '@utils/validateRequest';
 import { RunResponseSchema } from '@schemas/Runs.schema';
 import { createApiResponse, createPaginatedApiResponse } from '@api-docs/openAPIResponseBuilders';
-import { ensureLoggedIn } from '@middlewares/ensureLogin';
+import { ensureLoggedIn, ensureLoggedInOrApiKey } from '@middlewares/ensureLogin';
 import { createRequestQuerySchema } from '@schemas/utils/createRequestQuerySchema';
 import { RequestPaginationSchema } from '@schemas/common/RequestPagination.schema';
 import { commonValidations } from '@schemas/utils';
@@ -27,7 +27,7 @@ registry.registerPath({
 
 router.get(
     '/',
-    ensureLoggedIn(),
+    ensureLoggedInOrApiKey(),
     validateRequest(createRequestQuerySchema(RequestPaginationSchema), 'get, /v1/runs'),
     runController.get as Midleware
 );

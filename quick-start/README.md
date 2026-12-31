@@ -19,13 +19,13 @@ Approved images and the JSON manifest live in `.syngrisi/` under the working dir
 Copy the standalone archive into your application directory and keep it available for reinstalls. With Yarn Classic, run
 
 ```sh
-yarn add --dev file:./syngrisi-quick-start-0.1.1.tgz
+yarn add --dev file:./syngrisi-quick-start-0.1.2.tgz
 yarn syngrisi https://example.com
 ```
 
 ## From a Syngrisi checkout
 
-To give another project a standalone archive, run `corepack yarn --cwd quick-start pack:standalone` from the repository root. The archive is written to `quick-start/dist/`. Verify it with `node quick-start/package-smoke.cjs quick-start/dist/syngrisi-quick-start-0.1.1.tgz`.
+To give another project a standalone archive, run `corepack yarn --cwd quick-start pack:standalone` from the repository root. The archive is written to `quick-start/dist/`. Verify it with `node quick-start/package-smoke.cjs quick-start/dist/syngrisi-quick-start-0.1.2.tgz`.
 
 From the application repository, run the launcher in your Syngrisi checkout. Use Node.js 22.19+ and Corepack. Replace the example path with your own.
 
@@ -35,7 +35,7 @@ From the application repository, run the launcher in your Syngrisi checkout. Use
 
 The first run installs pinned dependencies with Yarn Classic in the Syngrisi checkout and needs network access on a cold cache. It creates `.syngrisi/.gitignore` and `.syngrisi/state.sqlite` in the working directory. The demo needs no Docker, database service or browser installation. Use `node /path/to/syngrisi/quick-start/syngrisi` if the launcher is not executable.
 
-The demo uses a temporary directory. It approves a sample image, changes one pixel, reports a simulated font-loading problem and restores the image. Expect **approved → passed → failed → passed**. On Node 22 the built-in SQLite driver prints an experimental warning. The standalone package pins Drizzle 1.0.0-rc.6. The main application still uses MongoDB.
+The demo uses a temporary directory. It approves a sample image, changes one pixel, reports a simulated font-loading problem and restores the image. Expect **approved → passed → failed → passed**. On Node 22 the built-in SQLite driver prints an experimental warning. The standalone 0.1.2 archive bundles only the used Drizzle SQLite slice (with its Apache-2.0 license notice) so `npx` skips resolving optional peer dependencies. The main server uses MikroORM (MongoDB for shared team instances or `SYNGRISI_LOCAL_DIR` for local SQLite).
 
 ## Check a URL and approve the first image
 

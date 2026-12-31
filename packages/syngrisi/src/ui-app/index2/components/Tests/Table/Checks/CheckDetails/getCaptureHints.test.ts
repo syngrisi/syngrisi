@@ -39,3 +39,37 @@ test('threshold fallback requires a measured excess', () => {
     assert.deepEqual(captureHints(check, null, result), []);
     assert.match(captureHints(check, null, { ...result, appliedToleranceThreshold: 0 })[0].action, /limit 0%/);
 });
+
+test('vertical shift stabilization emits offset and method hint', () => {
+    const hints = captureHints(check, null, { vOffset: -48, stabMethod: 'downup' });
+    assert.equal(hints.length, 1);
+    assert.equal(hints[0].title, 'Vertical shift detected (ΔY 48 px)');
+    assert.match(hints[0].action, /Comparison stabilized a vertical offset \(downup\)/);
+
+    const methodOnly = captureHints(check, null, { vOffset: 0, stabMethod: 'updown' });
+    assert.equal(methodOnly[0].title, 'Vertical shift detected');
+    assert.match(methodOnly[0].action, /\(updown\)/);
+});
+
+test('fallback branch provenance warns that accept stays on current branch', () => {
+    const branchCheck = { ...check, branch: 'feature/pay' };
+    const branchBaseline = { snapshootId: 'a', browserName: 'Chrome', browserVersion: '130', branch: 'main' };
+    const hints = captureHints(branchCheck, branchBaseline);
+    assert.equal(hints.length, 1);
+    assert.equal(hints[0].title, 'Compared against fallback branch');
+    assert.match(hints[0].action, /main → feature\/pay/);
+    assert.match(hints[0].action, /creates a baseline on "feature\/pay" without modifying "main"/);
+
+    assert.deepEqual(captureHints(branchCheck, { ...branchBaseline, branch: 'feature/pay' }), []);
+});
+
+test('unknown font inventory hint appears when environment changed without DOM changes and is suppressed when DOM changes are supplied', () => {
+    const withoutDom = captureHints(check, { ...baseline, snapshootId: 'a' });
+    assert.equal(withoutDom[0].title, 'Browser version changed');
+    assert.equal(withoutDom[1].title, 'Font inventory unknown');
+    assert.match(withoutDom[1].action, /document\.fonts\.ready/);
+
+    const withEmptyDomChanges = captureHints(check, { ...baseline, snapshootId: 'a' }, null, []);
+    assert.equal(withEmptyDomChanges.length, 1);
+    assert.equal(withEmptyDomChanges[0].title, 'Browser version changed');
+});

@@ -65,7 +65,9 @@ canvas{max-width:100%;height:auto;margin:14px auto}#report{font-weight:600;overf
 <article><b>03 / Share</b><h3>Give the team evidence.</h3><p>Mark a regression and share a link to the exact check. Keep screenshots and their history on infrastructure you control.</p></article>
 </div>
 <details id="setup"><summary>Set up Syngrisi for automated tests</summary>
-<p>For the full workflow, use Node.js 22+, the Syngrisi server and MongoDB. The starter creates a project and guides you through framework selection.</p>
+<p>First persistent check without MongoDB or a server (Node.js 22.19+, local SQLite + Git):</p>
+<code>./quick-start/syngrisi https://example.com</code>
+<p>See the <a href="../../quick-start/README.md">local Quick Start</a>, or scaffold a shared team server (Node.js 22+ and MongoDB):</p>
 <code>yarn create sy</code>
 <p>Already have a project? <a href="../../packages/playwright-sdk/README.md">Connect Playwright</a> or <a href="../../README.md#-quick-start">read the setup guide</a> in the repository.</p></details>
 </section>

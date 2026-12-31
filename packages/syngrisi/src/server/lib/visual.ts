@@ -89,6 +89,14 @@ export async function openVisual(uri: string) {
             for (const key of ['checkId', 'baselineId', 'hash', 'filename']) {
                 await sql.execute(`CREATE INDEX IF NOT EXISTS dom_${key}_idx ON vrsdomsnapshots (${key})`);
             }
+            for (const schema of visualSchemas) {
+                for (const index of schema.indexes) {
+                    if (index.unique) continue;
+                    const indexName = index.name ?? `${schema.collection}_${index.properties.join('_')}_idx`;
+                    const cols = index.properties.map(col => `"${col}"`).join(', ');
+                    await sql.execute(`CREATE INDEX IF NOT EXISTS "${indexName}" ON "${schema.collection}" (${cols})`);
+                }
+            }
         }
         visual = new VisualStore(orm, mongo, transactions);
     } catch (error) {
@@ -194,8 +202,13 @@ export class VisualStore {
         return rows.map(row => visualReadDocument<T>(model.modelName, row));
     }
 
-    async one<T extends StoredDocument>(model: ModelDescriptor<T>, filter: Fields, sort: Sort = {}): Promise<T | null> {
-        return (await this.read(model, filter, sort, 1))[0] ?? null;
+    async one<T extends StoredDocument>(
+        model: ModelDescriptor<T>,
+        filter: Fields,
+        sort: Sort = {},
+        fields?: string[],
+    ): Promise<T | null> {
+        return (await this.read(model, filter, sort, 1, 0, fields))[0] ?? null;
     }
 
     many<T extends StoredDocument>(model: ModelDescriptor<T>, filter: Fields, sort: Sort = {}, fields?: string[]): Promise<T[]> {

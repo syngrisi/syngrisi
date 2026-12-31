@@ -88,7 +88,7 @@ const accept = catchAsync(async (req: ExtRequest, res: Response) => {
     }
 
     const user = req.user;
-    const result = await visualWrite(() => checkService.accept(id, req.body.baselineId, user));
+    const result = await visualWrite(() => checkService.accept(id, req.body.baselineId, user, req.body.expectedBaselineId));
 
     res.send(result);
 });

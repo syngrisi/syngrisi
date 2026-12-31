@@ -73,6 +73,7 @@ export const visualSchemas: VisualSchema[] = [
         },
         indexes: [
             { properties: ['filename'], name: 'snapshot_filename_idx' },
+            { properties: ['imghash'], name: 'snapshot_imghash_idx' },
         ],
     },
     {
@@ -100,6 +101,8 @@ export const visualSchemas: VisualSchema[] = [
             { properties: ['baselineId'], name: 'check_baselineId_idx' },
             { properties: ['actualSnapshotId'], name: 'check_actualSnapshotId_idx' },
             { properties: ['diffId'], name: 'check_diffId_idx' },
+            { properties: ['test'], name: 'check_test_idx' },
+            { properties: ['name', 'app', 'branch', 'browserName', 'viewport', 'os', 'updatedDate'], name: 'check_ident_updatedDate_idx' },
         ],
     },
     {

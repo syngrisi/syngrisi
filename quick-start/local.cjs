@@ -1,9 +1,7 @@
 const fs = require('node:fs')
 const { join } = require('node:path')
 const { createHash, randomUUID } = require('node:crypto')
-const { drizzle } = require('drizzle-orm/node-sqlite')
-const { sqliteTable, integer, text } = require('drizzle-orm/sqlite-core')
-const { desc } = require('drizzle-orm')
+const { drizzle, sqliteTable, integer, text, desc } = require('./drizzle-sqlite.cjs')
 const { PNG } = require('pngjs')
 const { diagnose } = require('../scripts/adoption-diagnose.cjs')
 

@@ -2,7 +2,7 @@ import express from 'express';
 import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import * as snapshotsController from '@controllers/snapshots.controller';
 import { Midleware } from '@types';
-import { ensureLoggedIn } from '@middlewares/ensureLogin';
+import { ensureLoggedInOrApiKey } from '@middlewares/ensureLogin';
 import { validateRequest } from '@utils/validateRequest';
 import { SnapshotsResponseSchema } from '@schemas/Snapshots.schema'
 import { createPaginatedApiResponse } from '@api-docs/openAPIResponseBuilders';
@@ -24,7 +24,7 @@ registry.registerPath({
 
 router.get(
     '/',
-    ensureLoggedIn(),
+    ensureLoggedInOrApiKey(),
     validateRequest(createRequestQuerySchema(RequestPaginationSchema), 'get, /v1/snapshots'),
     snapshotsController.get as Midleware
 );
