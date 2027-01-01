@@ -50,13 +50,37 @@ export function CheckModal({ review, relatedRendered = true, apikey, testList = 
         }
     }, [query.modalIsOpen, query.checkId]);
 
-    const closeHandler = () => {
+    const closeHandler = React.useCallback(() => {
         if (review?.pending) return;
         checkModalHandlers.close();
         setQuery({ checkId: undefined });
         setQuery({ modalIsOpen: undefined });
         setInitCheckId('');
-    };
+    }, [checkModalHandlers, review?.pending, setQuery]);
+
+    useEffect(function onModalEscapeKey() {
+        if (!checkModalOpened) return undefined;
+        let overlayOpenOnKeyDownCapture = false;
+        const onCapture = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            overlayOpenOnKeyDownCapture = Array.from(
+                document.querySelectorAll('[data-check="capture-hints-details"], [role="menu"], .mantine-Popover-dropdown'),
+            ).some((el) => el.getClientRects().length > 0);
+        };
+        const onBubble = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            const shouldSkipModalClose = event.defaultPrevented || overlayOpenOnKeyDownCapture;
+            overlayOpenOnKeyDownCapture = false;
+            if (shouldSkipModalClose) return;
+            closeHandler();
+        };
+        window.addEventListener('keydown', onCapture, true);
+        window.addEventListener('keydown', onBubble, false);
+        return () => {
+            window.removeEventListener('keydown', onCapture, true);
+            window.removeEventListener('keydown', onBubble, false);
+        };
+    }, [checkModalOpened, closeHandler]);
 
     const cachedPreviewCheck = React.useMemo(() => {
         if (!initCheckId) return undefined;
@@ -155,6 +179,7 @@ export function CheckModal({ review, relatedRendered = true, apikey, testList = 
         <Modal
             className="modal"
             opened={checkModalOpened}
+            closeOnEscape={false}
             size="calc(100vw - 15px)"
             onClose={closeHandler}
             styles={{

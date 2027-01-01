@@ -62,7 +62,7 @@ npx sy
 
 ### Experimental single-user server
 
-From a built source checkout, run `corepack yarn --cwd packages/syngrisi start:local` and open [Review Queue](http://127.0.0.1:3000/review-queue). This mode uses SQLite, writes to `packages/syngrisi/.syngrisi-local/` and binds only to IPv4 loopback. It supports visual checks, review, acceptance and recomparison. It has one guest user. Keep it on a trusted local machine. Team authentication, sharing, plugins, background tasks and administration require the normal server.
+From a built source checkout, run `corepack yarn --cwd packages/syngrisi start:local` and open [Review Queue](http://127.0.0.1:3000/review-queue). This mode uses SQLite, writes to `packages/syngrisi/.syngrisi-local/` and binds only to IPv4 loopback. It supports visual checks, review, acceptance, recomparison, RCA DOM diffs and AI Match similarity. It has one guest user. Keep it on a trusted local machine. Team authentication, sharing, plugins, background tasks and administration require the normal server.
 
 For a custom folder, start the built server with `SYNGRISI_LOCAL_DIR=/absolute/path node dist/server/server.js` from this package. Use a dedicated directory. Keep the SQLite files and images together, separate from the Git baselines used by Quick Start. Local mode rejects explicit MongoDB and storage overrides.
 

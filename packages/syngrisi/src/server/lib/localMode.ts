@@ -16,7 +16,7 @@ if (localDir) {
 
 // Only expose operations implemented by the local store. Reject other routes
 // before they can start an operation against an unconnected Mongoose model.
-const read = /^\/v1\/(?:app(?:\/info|\/system-info)?|settings(?:\/public)?|users\/current|checks|baselines|baselines\/history|(?:checks|baselines)\/[a-f\d]{24}\/dom|snapshots|suites|runs|tests(?:\/distinct\/\w+)?|test-distinct\/\w+|client\/(?:getIdent|baselines|snapshots)|auth\/sso\/status|cors-embed)\/?$/;
+const read = /^\/v1\/(?:app(?:\/info|\/system-info)?|settings(?:\/public)?|users\/current|checks|baselines|baselines\/history|(?:checks|baselines)\/[a-f\d]{24}\/dom|checks\/[a-f\d]{24}\/similar|snapshots|suites|runs|tests(?:\/distinct\/\w+)?|test-distinct\/\w+|client\/(?:getIdent|baselines|snapshots)|auth\/sso\/status|cors-embed)\/?$/;
 const writes = {
     POST: /^\/v1\/(?:baselines\/promote|client\/(?:startSession|createCheck|stopSession\/[a-f\d]{24})|checks\/[a-f\d]{24}\/recompare)\/?$/i,
     PUT: /^\/v1\/(?:tests\/accept\/[a-f\d]{24}|checks\/[a-f\d]{24}(?:\/accept)?|baselines\/[a-f\d]{24})\/?$/i,
