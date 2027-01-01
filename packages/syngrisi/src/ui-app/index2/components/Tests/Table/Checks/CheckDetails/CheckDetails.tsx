@@ -147,16 +147,6 @@ export function CheckDetails({
         return parsed?.toleranceSource || undefined;
     }, [parsedCheckResult]);
 
-    // RCA (Root Cause Analysis) hook - uses correct Baseline document ID
-    const rca = useRCA({
-        checkId: initCheckData?._id || null,
-        baselineId: baselineId || null,  // Use computed baselineId, not Snapshot ID!
-        shareToken: query.share || undefined,
-    });
-
-    // Hotkey for RCA toggle (D key)
-    useHotkeys([['d', () => rca.toggle()]]);
-
     useEffect(() => {
         if (initCheckData?._id) {
             setRelatedActiveCheckId(initCheckData._id);
@@ -244,6 +234,20 @@ export function CheckDetails({
         if (!setting) return false;
         return setting.value === true || setting.value === 'true';
     }, [settingsQuery.data]);
+
+    const currentCheckStatus = Array.isArray(currentCheck?.status) ? currentCheck.status[0] : currentCheck?.status;
+
+    // RCA (Root Cause Analysis) hook — preloads DOM diff silently on failed checks when RCA is enabled
+    // so Capture Hints can immediately surface DOM font-family changes without opening the RCA sidebar.
+    const rca = useRCA({
+        checkId: initCheckData?._id || null,
+        baselineId: baselineId || null,
+        shareToken: query.share || undefined,
+        autoAnalyze: Boolean(isRCAEnabled && currentCheckStatus === 'failed' && initCheckData?._id && baselineId),
+    });
+
+    // Hotkey for RCA toggle (D key)
+    useHotkeys([['d', () => rca.toggle()]]);
 
     const isTriageEnabled = useMemo(() => {
         if (!settingsQuery.data) return false;

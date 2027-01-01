@@ -134,14 +134,26 @@ const IMPORTANT_STYLES = [
 ];
 
 /**
+ * Reads a style property supporting both kebab-case (raw CSS / WDIO) and
+ * camelCase (Playwright SDK's collectDomDump serializer).
+ */
+function readComputedStyle(node: DOMNode, kebabProp: string): string {
+    const styles = node.computedStyles;
+    if (!styles) return '';
+    if (styles[kebabProp] !== undefined) return styles[kebabProp];
+    const camelProp = kebabProp.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+    return styles[camelProp] || '';
+}
+
+/**
  * Compares computed styles between two nodes
  */
 function compareStyles(baseline: DOMNode, actual: DOMNode): PropertyChange[] {
     const changes: PropertyChange[] = [];
 
     for (const prop of IMPORTANT_STYLES) {
-        const baseVal = baseline.computedStyles?.[prop] || '';
-        const actVal = actual.computedStyles?.[prop] || '';
+        const baseVal = readComputedStyle(baseline, prop);
+        const actVal = readComputedStyle(actual, prop);
 
         if (baseVal !== actVal) {
             changes.push({

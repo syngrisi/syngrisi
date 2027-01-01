@@ -19,10 +19,11 @@ export interface UseRCAOptions {
     baselineId: string | null;
     apikey?: string;
     shareToken?: string;
+    autoAnalyze?: boolean;
 }
 
 export interface UseRCAReturn {
-    state: RCAState & { analyzedCheckId?: string };
+    state: RCAState & { analyzedCheckId?: string; analyzedKey?: string };
     enable: () => void;
     disable: () => void;
     toggle: () => void;
@@ -49,7 +50,8 @@ const initialState: RCAState = {
 export function useRCA(options: UseRCAOptions): UseRCAReturn {
     const [state, setState] = useState<UseRCAReturn['state']>(initialState);
 
-    const { checkId, baselineId, apikey, shareToken } = options;
+    const { checkId, baselineId, apikey, shareToken, autoAnalyze = false } = options;
+    const targetKey = checkId ? `${checkId}:${baselineId || ''}` : '';
 
     // Monotonic request id: only the most recent fetch may commit its result,
     // so rapid check navigation cannot land a stale check's DOM diff into state.
@@ -58,18 +60,25 @@ export function useRCA(options: UseRCAOptions): UseRCAReturn {
     /**
      * Fetch DOM snapshots and perform diff analysis
      */
-    const fetchAndAnalyze = useCallback(async () => {
+    const fetchAndAnalyze = useCallback(async (silent = false) => {
         if (!checkId) {
-            setState((prev) => ({
-                ...prev,
-                error: 'No check ID provided',
-                isLoading: false,
-            }));
+            if (!silent) {
+                setState((prev) => ({
+                    ...prev,
+                    error: 'No check ID provided',
+                    isLoading: false,
+                }));
+            }
             return;
         }
 
+        const currentKey = `${checkId}:${baselineId || ''}`;
         const requestId = ++requestIdRef.current;
-        setState((prev) => ({ ...prev, isLoading: true, error: null }));
+        setState((prev) => ({
+            ...prev,
+            isLoading: silent ? prev.isLoading : true,
+            error: silent ? prev.error : null,
+        }));
 
         try {
             const { actual, baseline } = await RCAService.getDomSnapshots({
@@ -84,7 +93,10 @@ export function useRCA(options: UseRCAOptions): UseRCAReturn {
                 setState((prev) => ({
                     ...prev,
                     isLoading: false,
-                    error: 'No DOM snapshot available for this check. DOM capture may not have been enabled during the test run.',
+                    analyzedKey: currentKey,
+                    error: silent
+                        ? null
+                        : 'No DOM snapshot available for this check. DOM capture may not have been enabled during the test run.',
                 }));
                 return;
             }
@@ -97,6 +109,7 @@ export function useRCA(options: UseRCAOptions): UseRCAReturn {
                 ...prev,
                 isLoading: false,
                 analyzedCheckId: checkId,
+                analyzedKey: currentKey,
                 actualDom: actual,
                 baselineDom: baseline,
                 diffResult,
@@ -107,7 +120,8 @@ export function useRCA(options: UseRCAOptions): UseRCAReturn {
             setState((prev) => ({
                 ...prev,
                 isLoading: false,
-                error: error instanceof Error ? error.message : 'Failed to fetch DOM snapshots',
+                analyzedKey: currentKey,
+                error: silent ? null : (error instanceof Error ? error.message : 'Failed to fetch DOM snapshots'),
             }));
         }
     }, [checkId, baselineId, apikey, shareToken]);
@@ -116,23 +130,33 @@ export function useRCA(options: UseRCAOptions): UseRCAReturn {
      * Enable RCA mode
      */
     const enable = useCallback(() => {
+        const alreadyAnalyzed = Boolean(targetKey && state.analyzedKey === targetKey && state.diffResult);
         setState((prev) => ({
             ...prev,
             isEnabled: true,
             isPanelOpen: true,
+            error: alreadyAnalyzed ? null : prev.error,
         }));
-        fetchAndAnalyze();
-    }, [fetchAndAnalyze]);
+        if (!alreadyAnalyzed) {
+            fetchAndAnalyze(false);
+        }
+    }, [fetchAndAnalyze, state.analyzedKey, state.diffResult, targetKey]);
 
     /**
-     * Disable RCA mode
+     * Disable RCA mode while keeping cached DOM diff for Capture Hints on the same check
      */
     const disable = useCallback(() => {
-        setState({
-            ...initialState,
+        setState((prev) => ({
+            ...prev,
             isEnabled: false,
             isPanelOpen: false,
-        });
+            isLoading: false,
+            error: null,
+            selectedElement: null,
+            selectedChange: null,
+            hoveredElement: null,
+            isWireframeEnabled: false,
+        }));
     }, []);
 
     /**
@@ -187,12 +211,41 @@ export function useRCA(options: UseRCAOptions): UseRCAReturn {
         }));
     }, []);
 
-    // Re-fetch when check changes and RCA is enabled
+    // Re-fetch when check changes (active RCA panel or silent preload for Capture Hints)
     useEffect(() => {
-        if (state.isEnabled && checkId) {
-            fetchAndAnalyze();
+        if (!checkId) return;
+        if (state.analyzedCheckId && state.analyzedCheckId !== checkId) {
+            setState((prev) => ({
+                ...prev,
+                analyzedCheckId: undefined,
+                analyzedKey: undefined,
+                baselineDom: null,
+                actualDom: null,
+                diffResult: null,
+                error: null,
+                selectedElement: null,
+                selectedChange: null,
+                hoveredElement: null,
+            }));
         }
-    }, [checkId, baselineId, state.isEnabled, fetchAndAnalyze]);
+        if (state.isEnabled) {
+            if (state.analyzedKey !== targetKey || (!state.diffResult && !state.error)) {
+                fetchAndAnalyze(false);
+            }
+        } else if (autoAnalyze && state.analyzedKey !== targetKey) {
+            fetchAndAnalyze(true);
+        }
+    }, [
+        autoAnalyze,
+        checkId,
+        targetKey,
+        state.analyzedCheckId,
+        state.analyzedKey,
+        state.diffResult,
+        state.error,
+        state.isEnabled,
+        fetchAndAnalyze,
+    ]);
 
     return {
         state,

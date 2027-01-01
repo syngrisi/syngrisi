@@ -10,6 +10,7 @@ const originalGet = appSettings.get;
 afterEach(() => {
     (appSettings as unknown as { get: unknown }).get = originalGet;
     delete process.env.SYNGRISI_RCA;
+    delete process.env.SYNGRISI_LOCAL_DIR;
 });
 
 const setSetting = (setting: unknown) => {
@@ -54,4 +55,17 @@ test('env "false" wins over an enabled setting', async () => {
 test('isRcaEnvControlled: only "true"/"false" lock; other values do not', () => {
     process.env.SYNGRISI_RCA = 'yes';
     assert.equal(isRcaEnvControlled(), false);
+});
+
+test('local SQLite mode (SYNGRISI_LOCAL_DIR) defaults RCA to enabled when SYNGRISI_RCA is unset', async () => {
+    setSetting({ enabled: true, value: 'false' });
+    process.env.SYNGRISI_LOCAL_DIR = '/tmp/syngrisi-local-test';
+    assert.equal(await isRcaEnabled(), true);
+});
+
+test('SYNGRISI_RCA="false" still disables RCA in SYNGRISI_LOCAL_DIR mode', async () => {
+    setSetting({ enabled: true, value: 'false' });
+    process.env.SYNGRISI_LOCAL_DIR = '/tmp/syngrisi-local-test';
+    process.env.SYNGRISI_RCA = 'false';
+    assert.equal(await isRcaEnabled(), false);
 });
