@@ -1,20 +1,23 @@
-/* Change-similarity descriptor ("color_hist_lab").
+/* Change-similarity descriptor ("colorhist-v2").
  *
- * Turns a failed check's (baseline, actual, diff) into a small, resolution-invariant vector that
- * captures *what colours changed* in the changed region. Two checks with the same logical change
- * (e.g. the same recolour) get near-identical vectors regardless of viewport size, because we use
- * colour *proportions* inside the change mask — not pixels or positions.
+ * Turns a failed check's (baseline, actual, diff) into a 92-dim, resolution-invariant vector that
+ * captures *what colours changed*, *how lightness shifted*, and *which vertical band changed* inside
+ * the changed region. Two checks with the same logical change get near-identical vectors regardless
+ * of viewport size, while neutral UI diffs in different vertical regions or with opposite lightness
+ * transitions stay well separated.
  *
- * Ported from the PoC (poc/run.py:feat_color_hist). Pure functions here are unit-tested without
- * any image decoding or DB. Exact parity with skimage is NOT required — similarity is relative, so
- * one fixed RGB->Lab conversion used for every check is enough.
+ * Pure functions here are unit-tested without any image decoding or DB. Exact parity with skimage
+ * is NOT required — similarity is relative, so one fixed RGB->Lab conversion used for every check
+ * is enough.
  */
 
-export const SIG_VERSION = 'colorhist-v1';
+export const SIG_VERSION = 'colorhist-v2';
 const BINS = 6;
+const L_BINS = 4;
+const Y_BINS = 4;
 const A_MIN = -80, A_MAX = 90;
 const B_MIN = -110, B_MAX = 95;
-export const SIG_DIMS = BINS * BINS * 2 + 1; // 73
+export const SIG_DIMS = BINS * BINS * 2 + L_BINS * L_BINS + Y_BINS; // 92
 
 // node-resemble paints changed pixels pure magenta; allow a tolerance.
 export function isMagenta(r: number, g: number, b: number): boolean {
@@ -42,6 +45,14 @@ function binIndex(v: number, min: number, max: number): number {
     return idx < 0 ? 0 : idx >= BINS ? BINS - 1 : idx;
 }
 
+// 4 lightness bands: [0..25, 25..55, 55..82, 82..100]
+function lBand(l: number): number {
+    if (l < 25) return 0;
+    if (l < 55) return 1;
+    if (l < 82) return 2;
+    return 3;
+}
+
 type Raw = { data: Uint8Array | Buffer; width: number; height: number; channels: number };
 
 // Nearest-neighbour sample of `src` at the diff grid coordinate (sx,sy in diff space).
@@ -53,16 +64,18 @@ function sampleRGB(src: Raw, sx: number, sy: number, dw: number, dh: number): [n
 }
 
 /**
- * Build the 73-dim descriptor from raw RGB(A) buffers. `diff` defines the canvas; `baseline` and
+ * Build the 92-dim descriptor from raw RGB(A) buffers. `diff` defines the canvas; `baseline` and
  * `actual` are sampled at the matching (normalized) coordinate so different-sized images line up.
  */
 export function changeVectorFromRaw(diff: Raw, baseline: Raw, actual: Raw): number[] {
     const { width: w, height: h, channels: dc } = diff;
     const histBase = new Float64Array(BINS * BINS);
     const histAct = new Float64Array(BINS * BINS);
-    let dLsum = 0;
+    const histL = new Float64Array(L_BINS * L_BINS);
+    const yBand = new Float64Array(Y_BINS);
     let n = 0;
     for (let y = 0; y < h; y++) {
+        let rowN = 0;
         for (let x = 0; x < w; x++) {
             const di = (y * w + x) * dc;
             if (!isMagenta(diff.data[di], diff.data[di + 1], diff.data[di + 2])) continue;
@@ -72,15 +85,28 @@ export function changeVectorFromRaw(diff: Raw, baseline: Raw, actual: Raw): numb
             const [al, aa, abb] = rgbToLab(ar, ag, ab);
             histBase[binIndex(ba, A_MIN, A_MAX) * BINS + binIndex(bbb, B_MIN, B_MAX)]++;
             histAct[binIndex(aa, A_MIN, A_MAX) * BINS + binIndex(abb, B_MIN, B_MAX)]++;
-            dLsum += Math.abs(al - bl);
+            histL[lBand(bl) * L_BINS + lBand(al)]++;
+            rowN++;
             n++;
         }
+        if (rowN > 0) {
+            // Distribute each pixel row proportionally across overlapped vertical bands [0..4]
+            // so even heights not divisible by 4 remain strictly resolution-invariant.
+            const y0 = (y / h) * Y_BINS;
+            const y1 = ((y + 1) / h) * Y_BINS;
+            const rowSpan = y1 - y0;
+            for (let b = 0; b < Y_BINS; b++) {
+                const overlap = Math.min(y1, b + 1) - Math.max(y0, b);
+                if (overlap > 0) yBand[b] += rowN * (overlap / rowSpan);
+            }
+        }
     }
-    const out: number[] = [];
     if (n === 0) return new Array(SIG_DIMS).fill(0);
-    for (let i = 0; i < BINS * BINS; i++) out.push(histBase[i] / n);
-    for (let i = 0; i < BINS * BINS; i++) out.push(histAct[i] / n);
-    out.push((dLsum / n) / 100);
+    const out: number[] = [];
+    for (let i = 0; i < BINS * BINS; i++) out.push((histBase[i] / n) * 0.75);
+    for (let i = 0; i < BINS * BINS; i++) out.push((histAct[i] / n) * 0.75);
+    for (let i = 0; i < L_BINS * L_BINS; i++) out.push((histL[i] / n) * 1.0);
+    for (let b = 0; b < Y_BINS; b++) out.push((yBand[b] / n) * 0.85);
     return out;
 }
 

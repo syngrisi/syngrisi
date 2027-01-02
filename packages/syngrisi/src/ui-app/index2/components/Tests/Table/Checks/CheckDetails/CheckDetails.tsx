@@ -7,7 +7,10 @@ import { useDisclosure, useDocumentTitle, useHotkeys } from '@mantine/hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MainView } from '@index/components/Tests/Table/Checks/CheckDetails/Canvas/mainView';
 import { createImageAndWaitForLoad, imageFromUrl, imageFromElement } from '@index/components/Tests/Table/Checks/CheckDetails/Canvas/helpers';
-import { GenericService, imagePreloadService, TriageService } from '@shared/services';
+import { GenericService, ChecksService, imagePreloadService, TriageService } from '@shared/services';
+import { http } from '@shared/lib/http';
+import { errorMsg, successMsg } from '@shared/utils/utils';
+import type { DOMRect } from '@shared/interfaces/IRCA';
 import config from '@config';
 import { RelatedChecksContainer } from '@index/components/Tests/Table/Checks/CheckDetails/RelatedChecks/RelatedChecksContainer';
 import { useParams } from '@hooks/useParams';
@@ -196,6 +199,7 @@ export function CheckDetails({
     }), [currentCheck, parsedCheckResult, textLoader]);
 
     const [triageRunning, setTriageRunning] = useState(false);
+    const [ignoringRcaRegion, setIgnoringRcaRegion] = useState(false);
     const handleRunTriage = async () => {
         if (!currentCheck?._id) return;
         setTriageRunning(true);
@@ -245,6 +249,69 @@ export function CheckDetails({
         shareToken: query.share || undefined,
         autoAnalyze: Boolean(isRCAEnabled && currentCheckStatus === 'failed' && initCheckData?._id && baselineId),
     });
+
+    const handleIgnoreRegionAndRecompare = async (rect: DOMRect) => {
+        if (!baselineId || !currentCheck?._id || !mainView) return;
+        setIgnoringRcaRegion(true);
+        try {
+            const [vpW] = String(currentCheck?.viewport || '').split('x').map(Number);
+            const imgW = mainView.actualImage?.width || mainView.expectedImage?.width || 0;
+            const imgH = mainView.actualImage?.height || mainView.expectedImage?.height || 0;
+            const scale = (imgW > 0 && Number.isFinite(vpW) && vpW > 0) ? (imgW / vpW) : 1;
+            const pad = Math.max(2, Math.round(2 * scale));
+
+            const left = Math.max(0, Math.round(rect.x * scale) - pad);
+            const top = Math.max(0, Math.round(rect.y * scale) - pad);
+            const rawRight = Math.round((rect.x + rect.width) * scale) + pad;
+            const rawBottom = Math.round((rect.y + rect.height) * scale) + pad;
+            const right = imgW > 0 ? Math.min(imgW, rawRight) : rawRight;
+            const bottom = imgH > 0 ? Math.min(imgH, rawBottom) : rawBottom;
+            const coef = parseFloat(String(mainView.coef)) || 1;
+
+            mainView.addIgnoreRegion({
+                name: 'ignore_rect',
+                left: left / coef,
+                top: top / coef,
+                width: Math.max(1, (right - left) / coef),
+                height: Math.max(1, (bottom - top) / coef),
+                strokeWidth: 0,
+                noSelect: true,
+            });
+            mainView.canvas.renderAll();
+
+            const regionsData = mainView.getRegionsData();
+            const headers: Record<string, string> = {};
+            if (apikey) headers.apikey = apikey;
+            const saveResp = await http.put(
+                `${config.baseUri}/v1/baselines/${baselineId}`,
+                {
+                    id: baselineId,
+                    ignoreRegions: regionsData.ignoreRegions,
+                    boundRegions: regionsData.boundRegions,
+                },
+                { headers },
+                'CheckDetails.ignoreRcaRegion',
+            );
+            if (!saveResp.ok) {
+                throw new Error(`Failed to save ignore region (${saveResp.status})`);
+            }
+            mainView.snapshotRegions = JSON.stringify(regionsData);
+
+            await ChecksService.recompareCheck({ id: String(currentCheck._id), apikey });
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['baseline_by_snapshot_id', currentCheck?.baselineId?._id] }),
+                queryClient.invalidateQueries({ queryKey: ['check_for_modal', currentCheck._id], exact: true }),
+                queryClient.invalidateQueries({ queryKey: ['preview_checks', currentTestId], exact: true }),
+            ]);
+            await checkQuery?.refetch?.();
+            successMsg({ message: 'Element ignored and check recompared' });
+        } catch (e) {
+            log.error(`[CheckDetails] Failed to ignore RCA region and recompare: ${e}`);
+            errorMsg({ error: 'Failed to ignore element region and recompare' });
+        } finally {
+            setIgnoringRcaRegion(false);
+        }
+    };
 
     // Hotkey for RCA toggle (D key)
     useHotkeys([['d', () => rca.toggle()]]);
@@ -539,7 +606,7 @@ export function CheckDetails({
             isMounted = false;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentCheck?._id]); // Only when check ID changes
+    }, [currentCheck?._id, currentCheck?.diffId?._id, currentCheck?.status?.[0]]); // Refresh on check navigation or recompare
 
     // Sync window.mainView with React state for E2E tests
     useEffect(function syncWindowMainView() {
@@ -834,6 +901,9 @@ export function CheckDetails({
                                         onClose={rca.disable}
                                         isWireframeEnabled={rca.state.isWireframeEnabled}
                                         onToggleWireframe={rca.toggleWireframe}
+                                        canIgnoreRegion={Boolean(baselineId && mainView && currentCheckStatus === 'failed')}
+                                        ignoringRegion={ignoringRcaRegion}
+                                        onIgnoreRegionAndRecompare={handleIgnoreRegionAndRecompare}
                                     />
                                 </Box>
                             </>

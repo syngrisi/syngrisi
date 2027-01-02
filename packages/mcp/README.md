@@ -59,6 +59,7 @@ config files.
 | `get_failed_checks` | `runId?`, `limit?` | Failed checks in a run: name, browser, viewport, os, branch, mismatch %, fail reasons |
 | `get_check` | `checkId` | Full details of one check, including snapshot filenames and image URLs |
 | `get_check_images` | `checkId`, `which?` (`baseline`\|`actual`\|`diff`\|`all`) | Inline images (base64 PNG) for a check. Refuses images over 8MB |
+| `get_check_rca` | `checkId` | Deterministic DOM diff and root-cause analysis (added/removed nodes, CSS style/size/text mutations, collapsed cascading vertical shifts, and capture hints) without fetching base64 PNG images |
 | `accept_check` | `checkId`, `baselineId?` | Accept a check, promoting its actual snapshot (or a given `baselineId`) to the new baseline |
 
 Every tool returns a compact human-readable text summary first, then structured JSON in

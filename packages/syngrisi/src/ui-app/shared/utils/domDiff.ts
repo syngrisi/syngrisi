@@ -200,6 +200,21 @@ function createRegionFromNode(node: DOMNode): AffectedRegion {
 }
 
 /**
+ * Returns the signed vertical offset ΔY (in CSS px) when a DOMChange is a pure
+ * vertical translation (only rect.y changed; x, width, height, styles, and text are unchanged).
+ */
+export function getPureVerticalShift(change: DOMChange): number | null {
+    if (change.type !== 'geometry_changed') return null;
+    if (!change.changedProperties || change.changedProperties.length !== 1) return null;
+    if (change.changedProperties[0].property !== 'rect.y') return null;
+    const baseY = change.baselineNode?.rect?.y;
+    const actY = change.actualNode?.rect?.y;
+    if (typeof baseY !== 'number' || typeof actY !== 'number') return null;
+    const delta = Math.round(actY - baseY);
+    return delta !== 0 ? delta : null;
+}
+
+/**
  * Main diff function - compares two DOM trees
  */
 export function diffDOMTrees(
@@ -331,6 +346,14 @@ export function diffDOMTrees(
         }
     }
 
+    // Put root structural/style/content/resize mutations ahead of pure cascading ΔY shifts
+    // so All Changes immediately surfaces root causes above shifted descendants.
+    changes.sort((a, b) => {
+        const aCascade = getPureVerticalShift(a) !== null ? 1 : 0;
+        const bCascade = getPureVerticalShift(b) !== null ? 1 : 0;
+        return aCascade - bCascade;
+    });
+
     stats.totalChanges = changes.length;
 
     // Group changes into logical issues
@@ -352,6 +375,7 @@ export function groupChangesIntoIssues(changes: DOMChange[]): LogicalIssue[] {
     for (const change of changes) {
         if (change.type === 'style_changed' && change.changedProperties) {
             for (const prop of change.changedProperties) {
+                if (prop.property.startsWith('rect.')) continue;
                 const key = prop.property;
                 if (!propertyGroups.has(key)) {
                     propertyGroups.set(key, []);
@@ -382,6 +406,38 @@ export function groupChangesIntoIssues(changes: DOMChange[]): LogicalIssue[] {
                 });
             }
         }
+    }
+
+    // Collapse uniform cascading vertical shifts (ΔY within ±2px) into low-severity groups
+    // so an inserted/resized top banner does not bury real style or size bugs below.
+    const cascadeClusters: Array<{ leadDelta: number; items: DOMChange[] }> = [];
+    for (const change of changes) {
+        if (processedChangeIds.has(change.id)) continue;
+        const deltaY = getPureVerticalShift(change);
+        if (deltaY === null) continue;
+        const cluster = cascadeClusters.find((c) => Math.abs(c.leadDelta - deltaY) <= 2);
+        if (cluster) {
+            cluster.items.push(change);
+        } else {
+            cascadeClusters.push({ leadDelta: deltaY, items: [change] });
+        }
+    }
+    for (const cluster of cascadeClusters) {
+        if (cluster.items.length < 2) continue;
+        const allRegions: AffectedRegion[] = [];
+        for (const c of cluster.items) {
+            allRegions.push(...c.affectedVisualRegions);
+            processedChangeIds.add(c.id);
+        }
+        const sign = cluster.leadDelta > 0 ? '+' : '';
+        issues.push({
+            id: generateId(),
+            rootCause: `${cluster.items.length} elements moved or resized (cascading ΔY ${sign}${cluster.leadDelta}px)`,
+            description: `Uniform vertical shift (${sign}${cluster.leadDelta}px) across ${cluster.items.length} elements caused by a layout change above`,
+            affectedChanges: cluster.items,
+            visualRegions: allRegions,
+            severity: 'low',
+        });
     }
 
     // Aggregate the remaining structural / geometry / content changes so the panel
@@ -503,9 +559,12 @@ function getRootCauseDescription(change: DOMChange): string {
             return `New element added: ${change.actualNode?.tagName}`;
         case 'removed':
             return `Element removed: ${change.baselineNode?.tagName}`;
-        case 'style_changed':
-            const styleProp = change.changedProperties?.[0]?.property || 'style';
+        case 'style_changed': {
+            const styleProp = change.changedProperties?.find((p) => !p.property.startsWith('rect.'))?.property
+                || change.changedProperties?.[0]?.property
+                || 'style';
             return `Style changed: ${styleProp}`;
+        }
         case 'geometry_changed':
             return 'Element position or size changed';
         case 'content_changed':

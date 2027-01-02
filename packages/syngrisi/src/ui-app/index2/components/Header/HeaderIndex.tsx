@@ -24,6 +24,7 @@ import { links } from '@shared/components/heaserLinks';
 import SafeSelect from '@shared/components/SafeSelect';
 import { GenericService } from '@shared/services';
 import { useParams } from '@hooks/useParams';
+import { useSimilar } from '@hooks/useSimilar';
 import { QuickFilter } from '@index/components/Header/QuickFilter';
 
 interface Props {
@@ -120,11 +121,13 @@ export default function HeaderIndex({ breadCrumbs, toolbar }: Props) {
     };
 
     const { query, setQuery } = useParams();
+    const similar = useSimilar();
     const reviewParams = new URLSearchParams();
     if (currentProjectLS) reviewParams.set('app', currentProjectLS);
     const runs = query.base_filter?.run?.$in;
     if (runs?.length === 1) reviewParams.set('run', runs[0]);
     else if (typeof query.filter?.run === 'string') reviewParams.set('run', query.filter.run);
+    if (query.similarTo) reviewParams.set('similarTo', query.similarTo);
     useEffect(() => {
         setQuery({ app: currentProjectLS });
     }, [currentProjectLS]);
@@ -145,8 +148,14 @@ export default function HeaderIndex({ breadCrumbs, toolbar }: Props) {
                     <Group>
                         {/* <Burger opened={opened} onClick={toggle} size="sm" /> */}
                         <HeaderLogo />
-                        <Button component="a" variant="light" size="xs" href={`/review-queue?${reviewParams}`}>
-                            Review Queue
+                        <Button
+                            component="a"
+                            variant="light"
+                            size="xs"
+                            href={`/review-queue?${reviewParams}`}
+                            data-test="header-review-queue-link"
+                        >
+                            {query.similarTo ? `Review Cluster (${similar.ids.length})` : 'Review Queue'}
                         </Button>
                     </Group>
 
