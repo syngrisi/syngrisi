@@ -1,5 +1,7 @@
 # @syngrisi/node-resemble.js
 
+## 3.19.2
+
 ## 3.19.1
 
 ## 3.19.0

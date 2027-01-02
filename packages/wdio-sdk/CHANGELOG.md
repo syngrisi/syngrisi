@@ -1,5 +1,12 @@
 # @syngrisi/wdio-sdk
 
+## 3.19.2
+
+### Patch Changes
+
+-   Updated dependencies [cdf2b4c]
+    -   @syngrisi/core-api@3.19.2
+
 ## 3.19.1
 
 ### Patch Changes
