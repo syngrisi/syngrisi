@@ -1,5 +1,11 @@
 # wdio-syngrisi-cucumber-service
 
+## 3.19.2
+
+### Patch Changes
+
+-   @syngrisi/wdio-sdk@3.19.2
+
 ## 3.19.1
 
 ### Patch Changes
