@@ -87,6 +87,37 @@ export interface AppDoc {
     name: string;
 }
 
+export interface BaselineDoc {
+    id: string;
+    _id: string;
+    snapshootId: string;
+    name: string;
+    app: string;
+    branch?: string;
+    browserName?: string;
+    browserVersion?: string;
+    browserFullVersion?: string;
+    viewport?: string;
+    os?: string;
+    markedAs?: string;
+}
+
+export interface DomRectDoc {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+export interface DomNodeDoc {
+    tagName: string;
+    attributes?: Record<string, string>;
+    rect: DomRectDoc;
+    computedStyles?: Record<string, string>;
+    children?: DomNodeDoc[];
+    text?: string;
+}
+
 export interface ListOptions {
     limit?: number;
     sortBy?: string;
@@ -144,6 +175,17 @@ export class SyngrisiClient {
         return body as T;
     }
 
+    private async requestNullableJson<T>(path: string): Promise<T | null> {
+        try {
+            return await this.requestJson<T>(path);
+        } catch (err) {
+            if (err instanceof SyngrisiApiError && err.status === 404) {
+                return null;
+            }
+            throw err;
+        }
+    }
+
     private buildQuery(filter: Record<string, unknown>, options: ListOptions = {}): string {
         const params = new URLSearchParams();
         params.set('filter', JSON.stringify(filter));
@@ -169,9 +211,21 @@ export class SyngrisiClient {
         return this.requestJson<PaginatedResult<CheckDoc>>(`v1/checks?${this.buildQuery(filter, options)}`);
     }
 
+    async listBaselines(filter: Record<string, unknown> = {}, options: ListOptions = {}): Promise<PaginatedResult<BaselineDoc>> {
+        return this.requestJson<PaginatedResult<BaselineDoc>>(`v1/baselines?${this.buildQuery(filter, options)}`);
+    }
+
     async getCheck(checkId: string, populate = 'baselineId,actualSnapshotId,diffId'): Promise<CheckDoc | undefined> {
         const result = await this.listChecks({ _id: checkId }, { limit: 1, populate });
         return result.results[0];
+    }
+
+    async getCheckDom(checkId: string): Promise<DomNodeDoc | null> {
+        return this.requestNullableJson<DomNodeDoc>(`v1/checks/${checkId}/dom`);
+    }
+
+    async getBaselineDom(baselineId: string): Promise<DomNodeDoc | null> {
+        return this.requestNullableJson<DomNodeDoc>(`v1/baselines/${baselineId}/dom`);
     }
 
     async acceptCheck(checkId: string, baselineId: string): Promise<CheckDoc> {

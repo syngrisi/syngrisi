@@ -8,8 +8,8 @@ import { requireVisual } from '../../lib/visual';
 import { changeVectorFromRaw, cosineDistance, SIG_VERSION } from './descriptor';
 
 const scope = 'changeSig';
-// Default cosine cutoff for "same change" (high-precision operating point from the PoC).
-export const DEFAULT_GATE = 0.32;
+// Default cosine cutoff for "same change" (tighter high-precision operating point paired with colorhist-v2).
+export const DEFAULT_GATE = 0.26;
 
 type Sig = Omit<NonNullable<CheckDocument['changeSig']>, 'claimedAt'>;
 const failedWithDiff = { status: 'failed', diffId: { $exists: true, $ne: null } } as const;

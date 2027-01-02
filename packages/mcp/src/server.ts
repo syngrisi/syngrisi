@@ -6,6 +6,7 @@ import {
     SnapshotDoc,
     snapshotIdOf,
 } from './api';
+import { analyzeDomRca } from './rca';
 
 // MCP `image` content block, mirrored locally to avoid importing SDK internals.
 interface ImageBlock {
@@ -288,6 +289,67 @@ export function createServer(client: SyngrisiClient): McpServer {
 
                 const summary = `Check '${check.name}' (${check.id}) images:\n${notes.join('\n')}`;
                 return ok(summary, { checkId: check.id, requested: wanted }, images);
+            } catch (err) {
+                return errorResult(messageOf(err));
+            }
+        }
+    );
+
+    server.registerTool(
+        'get_check_rca',
+        {
+            title: 'Get check DOM root cause analysis (RCA)',
+            description: 'Deterministic DOM diff and root-cause analysis (added/removed nodes, exact CSS style/size/text mutations, collapsed cascading vertical shifts, and capture hints) for a check without fetching base64 PNG images.',
+            inputSchema: {
+                checkId: z.string().describe('Check id'),
+            },
+        },
+        async ({ checkId }) => {
+            try {
+                const check = await client.getCheck(checkId);
+                if (!check) return errorResult(`Check '${checkId}' not found.`);
+
+                const baselineSnapId = snapshotIdOf(check.baselineId);
+                const baselineDoc = baselineSnapId
+                    ? (await client.listBaselines({ snapshootId: baselineSnapId }, { limit: 1 })).results[0] ?? null
+                    : null;
+                const baselineRecordId = baselineDoc ? (baselineDoc.id || baselineDoc._id) : undefined;
+
+                const [actualDom, baselineDom] = await Promise.all([
+                    client.getCheckDom(check.id),
+                    baselineRecordId ? client.getBaselineDom(baselineRecordId) : Promise.resolve(null),
+                ]);
+
+                const domAvailable = {
+                    actual: Boolean(actualDom),
+                    baseline: Boolean(baselineDom),
+                    baselineRecordId: baselineRecordId ?? null,
+                };
+
+                const rca = analyzeDomRca({
+                    check,
+                    baseline: baselineDoc,
+                    baselineDom,
+                    actualDom,
+                });
+
+                const summaryLines = [
+                    `DOM RCA for check '${check.name}' (${check.id}) — actual DOM: ${domAvailable.actual ? 'yes' : 'no'}, baseline DOM: ${domAvailable.baseline ? 'yes' : 'no'}`,
+                    `Stats: ${rca.stats.totalIssues} issue(s) (added: ${rca.stats.added}, removed: ${rca.stats.removed}, style: ${rca.stats.styleChanged}, content: ${rca.stats.contentChanged}, geometry: ${rca.stats.geometryChanged}, cascading shifts: ${rca.stats.cascadingShifts})`,
+                ];
+                if (rca.hints.length > 0) {
+                    summaryLines.push(`Hints: ${rca.hints.join('; ')}`);
+                }
+                if (rca.topChanges.length > 0) {
+                    summaryLines.push(`Top changes:\n${rca.topChanges.slice(0, 5).map((c) => `- [${c.severity}] ${c.summary}`).join('\n')}`);
+                }
+
+                return ok(summaryLines.join('\n'), {
+                    checkId: check.id,
+                    checkName: check.name,
+                    domAvailable,
+                    ...rca,
+                });
             } catch (err) {
                 return errorResult(messageOf(err));
             }

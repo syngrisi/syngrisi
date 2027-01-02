@@ -81,7 +81,7 @@ See [packages/syngrisi/e2e/CLAUDE.md](packages/syngrisi/e2e/CLAUDE.md) for detai
 -   `yarn verify:quality` — runs `typecheck` + `lint`.
 -   `yarn goals:check` (`scripts/goals-check.cjs`) — validates `goals/state.json` and `GOALS.html` (including the 4-link verification contract `Requirement -> Expectation -> Invariant -> Log proof` via `project-goals` CLI when installed) and all repo-relative evidence paths. Run `backlog check` alongside when updating `backlog/state.json`, `BACKLOG.md`, or `PRIORITIES.md`.
 -   `yarn test:visual-smoke` (`scripts/ci-visual-smoke.cjs`) — mandatory CI gate running `new/accept -> passed -> failed -> passed` on both zero-DB `SYNGRISI_LOCAL_DIR` SQLite across restart and `mikro-mongo`.
--   `yarn test:mcp-e2e` (`scripts/mcp-e2e-verify.cjs`) — tests all 6 `@syngrisi/mcp` stdio tools on `mikro-mongo` with API-key auth and `local-sqlite`.
+-   `yarn test:mcp-e2e` (`scripts/mcp-e2e-verify.cjs`) — tests all 7 `@syngrisi/mcp` stdio tools on `mikro-mongo` with API-key auth and `local-sqlite`.
 -   MikroORM storage configuration: `SYNGRISI_VISUAL_DRIVER` and `SYNGRISI_SETTINGS_DRIVER` (`mikro-mongo` default | `mikro-sqlite`), plus zero-Mongo single-user mode `SYNGRISI_LOCAL_DIR` (`yarn --cwd packages/syngrisi start:local`).
 
 ## Demo Environment

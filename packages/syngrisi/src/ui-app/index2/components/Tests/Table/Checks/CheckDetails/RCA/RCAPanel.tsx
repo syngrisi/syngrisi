@@ -21,6 +21,7 @@ import {
     Center,
     ActionIcon,
     Tooltip,
+    Button,
 } from '@mantine/core';
 import {
     IconAlertTriangle,
@@ -32,6 +33,7 @@ import {
     IconListDetails,
     IconCode,
     IconVectorTriangle,
+    IconEyeOff,
 } from '@tabler/icons-react';
 
 import {
@@ -54,6 +56,9 @@ interface RCAPanelProps {
     onClose: () => void;
     isWireframeEnabled?: boolean;
     onToggleWireframe?: () => void;
+    canIgnoreRegion?: boolean;
+    ignoringRegion?: boolean;
+    onIgnoreRegionAndRecompare?: (rect: DOMRect) => Promise<void>;
 }
 
 /**
@@ -228,6 +233,12 @@ function BoundingBoxVisualizer({ baseline, actual }: { baseline?: DOMNode, actua
     );
 }
 
+function getChangeTargetRect(change: DOMChange): DOMRect | null {
+    const rect = change.actualNode?.rect || change.baselineNode?.rect;
+    if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+    return rect;
+}
+
 /**
  * Change item component
  */
@@ -235,13 +246,20 @@ function ChangeItem({
     change,
     onSelect,
     active,
+    canIgnoreRegion,
+    ignoringRegion,
+    onIgnoreRegionAndRecompare,
 }: {
     change: DOMChange;
     onSelect: () => void;
     active?: boolean;
+    canIgnoreRegion?: boolean;
+    ignoringRegion?: boolean;
+    onIgnoreRegionAndRecompare?: (rect: DOMRect) => Promise<void>;
 }) {
     const color = getChangeColor(change.type);
     const icon = getChangeIcon(change.type);
+    const targetRect = getChangeTargetRect(change);
 
     return (
         <Accordion.Item
@@ -269,6 +287,22 @@ function ChangeItem({
             </Accordion.Control>
             <Accordion.Panel>
                 <Stack gap="xs">
+                    {canIgnoreRegion && targetRect && onIgnoreRegionAndRecompare && (
+                        <Group justify="flex-end">
+                            <Button
+                                size="compact-xs"
+                                variant="light"
+                                color="teal"
+                                leftSection={<IconEyeOff size={13} />}
+                                loading={ignoringRegion}
+                                data-test="rca-ignore-and-recompare"
+                                data-ignore-xpath={change.xpath}
+                                onClick={() => onIgnoreRegionAndRecompare(targetRect)}
+                            >
+                                Ignore element &amp; recompare
+                            </Button>
+                        </Group>
+                    )}
                     <AttributesDiff properties={change.changedProperties || []} />
                     <BoundingBoxVisualizer baseline={change.baselineNode} actual={change.actualNode} />
                 </Stack>
@@ -284,12 +318,21 @@ function IssueItem({
     issue,
     onSelectChange,
     active,
+    canIgnoreRegion,
+    ignoringRegion,
+    onIgnoreRegionAndRecompare,
 }: {
     issue: LogicalIssue;
     onSelectChange: (change: DOMChange) => void;
     active?: boolean;
+    canIgnoreRegion?: boolean;
+    ignoringRegion?: boolean;
+    onIgnoreRegionAndRecompare?: (rect: DOMRect) => Promise<void>;
 }) {
     const [openChange, setOpenChange] = useState<string | null>(null);
+    const singleTargetRect = issue.affectedChanges.length === 1
+        ? getChangeTargetRect(issue.affectedChanges[0])
+        : null;
     return (
         <Accordion.Item value={issue.id} style={active ? ACTIVE_ITEM_STYLE : undefined}>
             <Accordion.Control>
@@ -310,9 +353,25 @@ function IssueItem({
                 </Group>
             </Accordion.Control>
             <Accordion.Panel>
-                <Text size="xs" c="dimmed" mb="sm">
-                    {issue.description}
-                </Text>
+                <Group justify="space-between" align="center" mb="sm" gap="xs">
+                    <Text size="xs" c="dimmed" style={{ flex: 1 }}>
+                        {issue.description}
+                    </Text>
+                    {canIgnoreRegion && singleTargetRect && onIgnoreRegionAndRecompare && (
+                        <Button
+                            size="compact-xs"
+                            variant="light"
+                            color="teal"
+                            leftSection={<IconEyeOff size={13} />}
+                            loading={ignoringRegion}
+                            data-test="rca-issue-ignore-and-recompare"
+                            data-ignore-xpath={issue.affectedChanges[0].xpath}
+                            onClick={() => onIgnoreRegionAndRecompare(singleTargetRect)}
+                        >
+                            Ignore &amp; recompare
+                        </Button>
+                    )}
+                </Group>
                 <Text size="xs" fw={500} mb="xs">
                     Affected elements ({issue.affectedChanges.length}):
                 </Text>
@@ -323,6 +382,9 @@ function IssueItem({
                             change={change}
                             active={openChange === change.id}
                             onSelect={() => onSelectChange(change)}
+                            canIgnoreRegion={canIgnoreRegion}
+                            ignoringRegion={ignoringRegion}
+                            onIgnoreRegionAndRecompare={onIgnoreRegionAndRecompare}
                         />
                     ))}
                 </Accordion>
@@ -381,6 +443,9 @@ export function RCAPanel({
     onClose,
     isWireframeEnabled,
     onToggleWireframe,
+    canIgnoreRegion,
+    ignoringRegion,
+    onIgnoreRegionAndRecompare,
 }: RCAPanelProps) {
     const [activeTab, setActiveTab] = useState<string | null>('issues');
     const [openIssue, setOpenIssue] = useState<string | null>(null);
@@ -550,6 +615,9 @@ export function RCAPanel({
                                         issue={issue}
                                         active={openIssue === issue.id}
                                         onSelectChange={onSelectChange}
+                                        canIgnoreRegion={canIgnoreRegion}
+                                        ignoringRegion={ignoringRegion}
+                                        onIgnoreRegionAndRecompare={onIgnoreRegionAndRecompare}
                                     />
                                 ))}
                             </Accordion>
@@ -566,6 +634,9 @@ export function RCAPanel({
                                     change={change}
                                     active={openChange === change.id}
                                     onSelect={() => onSelectChange(change)}
+                                    canIgnoreRegion={canIgnoreRegion}
+                                    ignoringRegion={ignoringRegion}
+                                    onIgnoreRegionAndRecompare={onIgnoreRegionAndRecompare}
                                 />
                             ))}
                         </Accordion>

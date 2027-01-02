@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Divider, Group, Menu, ActionIcon, Tooltip as MantineTooltip } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { IconDotsVertical, IconTrash, IconChevronLeft, IconChevronRight, IconChevronUp, IconChevronDown, IconShare, IconMicroscope, IconSparkles, IconBinoculars, IconDownload, IconTable, IconHistory } from '@tabler/icons-react';
+import { IconDotsVertical, IconTrash, IconChevronLeft, IconChevronRight, IconChevronUp, IconChevronDown, IconShare, IconMicroscope, IconSparkles, IconBinoculars, IconChecks, IconDownload, IconTable, IconHistory } from '@tabler/icons-react';
 import config from '@config';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { GenericService } from '@shared/services';
@@ -332,26 +332,42 @@ export function Toolbar(
                                         </ActionIcon>
                                     )}
                                     {canFindSimilar && (
-                                        <MantineTooltip label="AI Match — find the same change across checks" withinPortal>
-                                            <ActionIcon
-                                                component="a"
-                                                href={`/?similarTo=${curCheck._id}`}
-                                                onClick={(e) => {
-                                                    if (inReview) return;
-                                                    e.preventDefault();
-                                                    setQuery({ similarTo: String(curCheck._id), checkId: undefined, modalIsOpen: undefined });
-                                                }}
-                                                title="AI Match"
-                                                aria-label="AI Match"
-                                                variant="subtle"
-                                                color="gray"
-                                                size={toolbarActionIconSize}
-                                                data-test="find-similar-checks"
-                                                data-check-find-similar={curCheck.name}
-                                            >
-                                                <IconBinoculars size={toolbarGlyphSize} />
-                                            </ActionIcon>
-                                        </MantineTooltip>
+                                        <>
+                                            <MantineTooltip label="AI Match — find the same change across checks" withinPortal>
+                                                <ActionIcon
+                                                    component="a"
+                                                    href={`/?similarTo=${curCheck._id}`}
+                                                    onClick={(e) => {
+                                                        if (inReview) return;
+                                                        e.preventDefault();
+                                                        setQuery({ similarTo: String(curCheck._id), checkId: undefined, modalIsOpen: undefined });
+                                                    }}
+                                                    title="AI Match"
+                                                    aria-label="AI Match"
+                                                    variant="subtle"
+                                                    color="gray"
+                                                    size={toolbarActionIconSize}
+                                                    data-test="find-similar-checks"
+                                                    data-check-find-similar={curCheck.name}
+                                                >
+                                                    <IconBinoculars size={toolbarGlyphSize} />
+                                                </ActionIcon>
+                                            </MantineTooltip>
+                                            <MantineTooltip label="Review similar cluster in Review Queue" withinPortal>
+                                                <ActionIcon
+                                                    component="a"
+                                                    href={`/review-queue?similarTo=${curCheck._id}`}
+                                                    title="Review similar cluster in Review Queue"
+                                                    aria-label="Review similar cluster"
+                                                    variant="subtle"
+                                                    color="gray"
+                                                    size={toolbarActionIconSize}
+                                                    data-test="review-similar-cluster"
+                                                >
+                                                    <IconChecks size={toolbarGlyphSize} />
+                                                </ActionIcon>
+                                            </MantineTooltip>
+                                        </>
                                     )}
                                     {onRunTriage && (
                                         <ActionIcon

@@ -42,3 +42,44 @@ test('empty change mask yields a zero vector', () => {
     assert.equal(noChange.length, SIG_DIMS);
     assert.ok(noChange.every((x) => x === 0));
 });
+
+const regionSig = (
+    w: number,
+    h: number,
+    yFromFrac: number,
+    yToFrac: number,
+    from: [number, number, number],
+    to: [number, number, number],
+) => {
+    const diff = solid(w, h, 255, 255, 255);
+    const base = solid(w, h, 240, 240, 240);
+    const act = solid(w, h, 240, 240, 240);
+    const y0 = Math.floor(h * yFromFrac);
+    const y1 = Math.ceil(h * yToFrac);
+    for (let y = y0; y < y1; y++) {
+        for (let x = 0; x < w; x++) {
+            const i = (y * w + x) * 3;
+            diff.data[i] = 255; diff.data[i + 1] = 0; diff.data[i + 2] = 255;
+            base.data[i] = from[0]; base.data[i + 1] = from[1]; base.data[i + 2] = from[2];
+            act.data[i] = to[0]; act.data[i + 1] = to[1]; act.data[i + 2] = to[2];
+        }
+    }
+    return changeVectorFromRaw(diff, base, act);
+};
+
+test('neutral grayscale changes separate by lightness transition and vertical band while staying resolution-invariant', () => {
+    const WHITE: [number, number, number] = [250, 250, 250];
+    const DARK: [number, number, number] = [25, 25, 25];
+    const LIGHT_GRAY: [number, number, number] = [190, 190, 190];
+    const DARK_GRAY: [number, number, number] = [85, 85, 85];
+
+    const topBannerMobile = regionSig(375, 667, 0, 0.15, WHITE, DARK);
+    const topBannerDesktop = regionSig(1366, 768, 0, 0.15, WHITE, DARK);
+    const lowerGridDesktop = regionSig(1366, 768, 0.35, 0.95, LIGHT_GRAY, DARK_GRAY);
+
+    const dSameBanner = cosineDistance(topBannerMobile, topBannerDesktop);
+    const dDifferentNeutral = cosineDistance(topBannerDesktop, lowerGridDesktop);
+
+    assert.ok(dSameBanner < 0.08, `same top banner across viewports should stay close, got ${dSameBanner}`);
+    assert.ok(dDifferentNeutral > 0.26, `different neutral UI changes should be rejected by gate (> 0.26), got ${dDifferentNeutral}`);
+});

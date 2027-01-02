@@ -322,7 +322,65 @@ async function seedPassAndFailRun({ origin, appName, apiKey, redPng, bluePng }) 
         branch: 'main',
     };
 
-    const acceptBaseline = async (checkName, runName) => {
+    const baselineDomDump = JSON.stringify({
+        tagName: 'body',
+        rect: { x: 0, y: 0, width: 1280, height: 720 },
+        children: [
+            {
+                tagName: 'button',
+                attributes: { id: 'pay-btn' },
+                rect: { x: 40, y: 100, width: 120, height: 40 },
+                computedStyles: { width: '120px', fontFamily: 'Inter' },
+                text: 'Pay now',
+            },
+            {
+                tagName: 'div',
+                attributes: { class: 'card' },
+                rect: { x: 40, y: 180, width: 300, height: 80 },
+                text: 'Card 1',
+            },
+            {
+                tagName: 'div',
+                attributes: { class: 'card' },
+                rect: { x: 40, y: 280, width: 300, height: 80 },
+                text: 'Card 2',
+            },
+        ],
+    });
+
+    const actualFailDomDump = JSON.stringify({
+        tagName: 'body',
+        rect: { x: 0, y: 0, width: 1280, height: 720 },
+        children: [
+            {
+                tagName: 'div',
+                attributes: { id: 'promo-banner' },
+                rect: { x: 0, y: 0, width: 1280, height: 48 },
+                text: 'Promo',
+            },
+            {
+                tagName: 'button',
+                attributes: { id: 'pay-btn' },
+                rect: { x: 40, y: 100, width: 160, height: 40 },
+                computedStyles: { width: '160px', fontFamily: 'Roboto' },
+                text: 'Pay now',
+            },
+            {
+                tagName: 'div',
+                attributes: { class: 'card' },
+                rect: { x: 40, y: 228, width: 300, height: 80 },
+                text: 'Card 1',
+            },
+            {
+                tagName: 'div',
+                attributes: { class: 'card' },
+                rect: { x: 40, y: 328, width: 300, height: 80 },
+                text: 'Card 2',
+            },
+        ],
+    });
+
+    const acceptBaseline = async (checkName, runName, domdump) => {
         const session = await postForm(`${origin}/v1/client/startSession`, {
             run: runName,
             suite,
@@ -350,6 +408,7 @@ async function seedPassAndFailRun({ origin, appName, apiKey, redPng, bluePng }) 
             browserFullVersion: baseFields.browserFullVersion,
             os: baseFields.os,
             hashcode: sha512(redPng),
+            domdump,
         }, redPng, authHeaders);
 
         assert(normalizeStatus(check.status) === 'new', `Expected 'new' baseline check for ${checkName}`);
@@ -367,7 +426,7 @@ async function seedPassAndFailRun({ origin, appName, apiKey, redPng, bluePng }) 
     };
 
     await acceptBaseline('mcp-pass-check', `${appName}-baseline-pass`);
-    await acceptBaseline('mcp-fail-check', `${appName}-baseline-fail`);
+    await acceptBaseline('mcp-fail-check', `${appName}-baseline-fail`, baselineDomDump);
 
     // Target run with 1 passing test and 1 failing test sharing the same runident.
     const targetRunName = `${appName}-verify-run`;
@@ -435,6 +494,7 @@ async function seedPassAndFailRun({ origin, appName, apiKey, redPng, bluePng }) 
         browserFullVersion: baseFields.browserFullVersion,
         os: baseFields.os,
         hashcode: sha512(bluePng),
+        domdump: actualFailDomDump,
     }, bluePng, authHeaders);
     assert(
         normalizeStatus(failCheck.status) === 'failed',
@@ -506,7 +566,7 @@ async function verifyMcpAgainstInstance({
     await client.connect(transport);
 
     try {
-        // 1. listTools() exposes all 6 exact tools
+        // 1. listTools() exposes all 7 exact tools
         const toolsRes = await client.listTools();
         const toolNames = new Set((toolsRes.tools || []).map((t) => t.name));
         const expectedTools = [
@@ -515,12 +575,13 @@ async function verifyMcpAgainstInstance({
             'get_failed_checks',
             'get_check',
             'get_check_images',
+            'get_check_rca',
             'accept_check',
         ];
         for (const name of expectedTools) {
             assert(toolNames.has(name), `[${modeName}] Missing MCP tool '${name}' in listTools()`);
         }
-        assert(toolNames.size === 6, `[${modeName}] Expected 6 tools, got ${toolNames.size}: ${[...toolNames].join(', ')}`);
+        assert(toolNames.size === 7, `[${modeName}] Expected 7 tools, got ${toolNames.size}: ${[...toolNames].join(', ')}`);
 
         // 2. list_runs finds the seeded run by app name
         const runsRes = await client.callTool({ name: 'list_runs', arguments: { app: appName, limit: 10 } });
@@ -572,6 +633,28 @@ async function verifyMcpAgainstInstance({
                 `[${modeName}] Image block for which='${which}' is not a valid PNG`
             );
         }
+
+        // 5c. get_check_rca returns deterministic DOM diff & hints
+        const rcaRes = await client.callTool({ name: 'get_check_rca', arguments: { checkId: failingCheckId } });
+        assert(rcaRes.isError !== true, `[${modeName}] get_check_rca returned error: ${JSON.stringify(rcaRes)}`);
+        assertNoSecretLeak(rcaRes, secrets, `${modeName}:get_check_rca`);
+        const rcaData = parseTrailingJson(rcaRes, `${modeName}:get_check_rca`);
+        assert(
+            rcaData.domAvailable && rcaData.domAvailable.actual === true && rcaData.domAvailable.baseline === true,
+            `[${modeName}] Expected both actual & baseline DOM snapshots available, got ${JSON.stringify(rcaData.domAvailable)}`
+        );
+        assert(
+            Array.isArray(rcaData.hints) && rcaData.hints.includes('Font family changed in the DOM'),
+            `[${modeName}] Expected font-family hint in get_check_rca, got ${JSON.stringify(rcaData.hints)}`
+        );
+        assert(
+            Array.isArray(rcaData.issues)
+            && rcaData.issues.some((i) => i.type === 'added' && i.selector && i.selector.includes('#promo-banner'))
+            && rcaData.issues.some((i) => i.type === 'style_changed' && i.selector && i.selector.includes('#pay-btn') && i.property === 'font-family')
+            && rcaData.issues.some((i) => i.type === 'style_changed' && i.selector && i.selector.includes('#pay-btn') && i.property === 'width')
+            && rcaData.issues.some((i) => i.type === 'cascading_shift' && i.count === 2 && i.deltaY === 48),
+            `[${modeName}] Unexpected get_check_rca issues: ${JSON.stringify(rcaData.issues)}`
+        );
 
         // 6. Bogus check ID returns isError: true gracefully without crashing stdio server
         const bogusRes = await client.callTool({ name: 'get_check', arguments: { checkId: '000000000000000000000000' } });
@@ -783,7 +866,7 @@ async function main() {
         process.stdout.write(`${JSON.stringify({
             ok: true,
             modes: ['mikro-mongo-auth', 'local-sqlite'],
-            toolsVerified: 6,
+            toolsVerified: 7,
         })}\n`);
     } finally {
         if (activeServer && activeServer.child) {

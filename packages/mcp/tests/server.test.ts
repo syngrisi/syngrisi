@@ -25,7 +25,12 @@ interface Fixtures {
     check: Record<string, unknown>;
 }
 
-const fixtures: Fixtures = {
+const fixtures: Fixtures & {
+    baseline: Record<string, unknown>;
+    nodomCheck: Record<string, unknown>;
+    baselineDom: Record<string, unknown>;
+    actualDom: Record<string, unknown>;
+} = {
     run: { id: 'run1', _id: 'run1', name: 'nightly', app: 'app1', ident: 'ident-1', createdDate: '2026-01-01T00:00:00.000Z' },
     test: { id: 'test1', _id: 'test1', name: 'homepage test', status: 'Failed', run: 'run1' },
     check: {
@@ -47,6 +52,118 @@ const fixtures: Fixtures = {
         baselineId: 'snap-baseline',
         actualSnapshotId: 'snap-actual',
         diffId: 'snap-diff',
+    },
+    nodomCheck: {
+        id: 'nodom',
+        _id: 'nodom',
+        name: 'legacy-check',
+        test: 'test1',
+        suite: 'suite1',
+        app: 'app1',
+        run: 'run1',
+        branch: 'main',
+        status: ['failed'],
+        browserName: 'chrome',
+        browserVersion: '125',
+        viewport: '1024x768',
+        os: 'macOS',
+        failReasons: ['different_images'],
+        result: JSON.stringify({ misMatchPercentage: '1.00' }),
+        baselineId: 'snap-nodom',
+        actualSnapshotId: 'snap-actual',
+        diffId: 'snap-diff',
+    },
+    baseline: {
+        id: 'base1',
+        _id: 'base1',
+        snapshootId: 'snap-baseline',
+        name: 'homepage',
+        app: 'app1',
+        branch: 'main',
+        browserName: 'chrome',
+        browserVersion: '125',
+        viewport: '1024x768',
+        os: 'macOS',
+    },
+    baselineDom: {
+        tagName: 'body',
+        rect: { x: 0, y: 0, width: 1024, height: 768 },
+        children: [
+            {
+                tagName: 'header',
+                attributes: { id: 'site-header' },
+                rect: { x: 0, y: 0, width: 1024, height: 64 },
+                text: 'Welcome',
+            },
+            {
+                tagName: 'button',
+                attributes: { id: 'pay-btn' },
+                rect: { x: 40, y: 100, width: 120, height: 40 },
+                computedStyles: { width: '120px', fontFamily: 'Inter', backgroundColor: 'rgb(0, 120, 255)' },
+                text: 'Pay now',
+            },
+            {
+                tagName: 'div',
+                attributes: { class: 'card' },
+                rect: { x: 40, y: 180, width: 300, height: 80 },
+                text: 'Card 1',
+            },
+            {
+                tagName: 'div',
+                attributes: { class: 'card' },
+                rect: { x: 40, y: 280, width: 300, height: 80 },
+                text: 'Card 2',
+            },
+            {
+                tagName: 'div',
+                attributes: { class: 'card' },
+                rect: { x: 40, y: 380, width: 300, height: 80 },
+                text: 'Card 3',
+            },
+        ],
+    },
+    actualDom: {
+        tagName: 'body',
+        rect: { x: 0, y: 0, width: 1024, height: 768 },
+        children: [
+            {
+                tagName: 'div',
+                attributes: { id: 'promo-banner' },
+                rect: { x: 0, y: 0, width: 1024, height: 48 },
+                text: 'Spring sale!',
+            },
+            {
+                tagName: 'header',
+                attributes: { id: 'site-header' },
+                rect: { x: 0, y: 0, width: 1024, height: 64 },
+                text: 'Welcome',
+            },
+            {
+                tagName: 'button',
+                attributes: { id: 'pay-btn' },
+                rect: { x: 40, y: 100, width: 160, height: 40 },
+                computedStyles: { width: '160px', fontFamily: 'Roboto', backgroundColor: 'rgb(0, 120, 255)' },
+                text: 'Pay now',
+            },
+            {
+                tagName: 'div',
+                attributes: { class: 'card' },
+                rect: { x: 40, y: 228, width: 300, height: 80 },
+                text: 'Card 1',
+            },
+            {
+                tagName: 'div',
+                attributes: { class: 'card' },
+                rect: { x: 40, y: 328, width: 300, height: 80 },
+                text: 'Card 2',
+            },
+            {
+                tagName: 'div',
+                attributes: { class: 'card' },
+                rect: { x: 40, y: 428, width: 300, height: 80 },
+                text: 'Card 3',
+            },
+        ],
     },
 };
 
@@ -111,8 +228,36 @@ function startStubServer(): Promise<Server> {
             }
 
             if (req.method === 'GET' && url.pathname === '/v1/checks') {
+                const checkRecord = filter._id === 'nodom'
+                    ? fixtures.nodomCheck
+                    : populatedCheck(populate);
                 res.writeHead(200, { 'content-type': 'application/json' });
-                res.end(JSON.stringify(paginated([populatedCheck(populate)])));
+                res.end(JSON.stringify(paginated([checkRecord])));
+                return;
+            }
+
+            if (req.method === 'GET' && url.pathname === '/v1/baselines') {
+                const matching = filter.snapshootId === 'snap-baseline' ? [fixtures.baseline] : [];
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(paginated(matching)));
+                return;
+            }
+
+            if (req.method === 'GET' && url.pathname === '/v1/checks/check1/dom') {
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(fixtures.actualDom));
+                return;
+            }
+
+            if (req.method === 'GET' && url.pathname === '/v1/baselines/base1/dom') {
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(fixtures.baselineDom));
+                return;
+            }
+
+            if (req.method === 'GET' && url.pathname === '/v1/checks/nodom/dom') {
+                res.writeHead(404, { 'content-type': 'application/json' });
+                res.end(JSON.stringify({ error: 'DOM not found' }));
                 return;
             }
 
@@ -167,13 +312,14 @@ after(async () => {
     await new Promise<void>((resolve) => stubServer.close(() => resolve()));
 });
 
-test('tools/list exposes exactly the six documented tools', async () => {
+test('tools/list exposes exactly the seven documented tools', async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
         'accept_check',
         'get_check',
         'get_check_images',
+        'get_check_rca',
         'get_failed_checks',
         'get_run_status',
         'list_runs',
@@ -230,12 +376,84 @@ test('a server error surfaces as isError: true, never a thrown exception', async
     assert.ok(content[0]?.text?.startsWith('Error:'));
 });
 
+test('get_check_rca detects style/geometry mutations, collapses cascading shifts, and emits hints', async () => {
+    const result = await client.callTool({ name: 'get_check_rca', arguments: { checkId: 'check1' } });
+    assert.equal(result.isError, undefined);
+    const content = result.content as Array<{ type: string; text?: string }>;
+    const jsonBlock = content[content.length - 1];
+    const data = JSON.parse(jsonBlock.text as string);
+
+    assert.deepEqual(data.domAvailable, {
+        actual: true,
+        baseline: true,
+        baselineRecordId: 'base1',
+    });
+    assert.ok(data.hints.includes('Font family changed in the DOM'));
+
+    assert.ok(
+        data.issues.some((i: { type: string; selector: string }) => i.type === 'added' && i.selector.includes('#promo-banner')),
+        'expected added #promo-banner issue'
+    );
+    assert.ok(
+        data.issues.some(
+            (i: { type: string; selector: string; property?: string; before?: string; after?: string }) =>
+                i.type === 'style_changed'
+                && i.selector.includes('#pay-btn')
+                && i.property === 'width'
+                && i.before === '120px'
+                && i.after === '160px'
+        ),
+        'expected #pay-btn width style_changed issue'
+    );
+    assert.ok(
+        data.issues.some(
+            (i: { type: string; selector: string; property?: string; before?: string; after?: string }) =>
+                i.type === 'style_changed'
+                && i.selector.includes('#pay-btn')
+                && i.property === 'font-family'
+                && i.before === 'Inter'
+                && i.after === 'Roboto'
+        ),
+        'expected #pay-btn font-family style_changed issue'
+    );
+
+    const cascade = data.issues.find((i: { type: string }) => i.type === 'cascading_shift');
+    assert.ok(cascade, 'expected cascading_shift issue');
+    assert.equal(cascade.severity, 'low');
+    assert.equal(cascade.count, 3);
+    assert.equal(cascade.deltaY, 48);
+    assert.equal(cascade.summary, 'Cascading vertical shift: 3 elements moved by +48px');
+
+    const firstLowIdx = data.issues.findIndex((i: { severity: string }) => i.severity === 'low');
+    const lastHighOrMediumIdx = data.issues.reduce(
+        (acc: number, i: { severity: string }, idx: number) => (i.severity === 'high' || i.severity === 'medium' ? idx : acc),
+        -1
+    );
+    assert.ok(firstLowIdx > lastHighOrMediumIdx, 'expected high/medium issues sorted above low-severity shifts');
+});
+
+test('get_check_rca handles missing DOM snapshots gracefully without isError', async () => {
+    const result = await client.callTool({ name: 'get_check_rca', arguments: { checkId: 'nodom' } });
+    assert.equal(result.isError, undefined);
+    const content = result.content as Array<{ type: string; text?: string }>;
+    const jsonBlock = content[content.length - 1];
+    const data = JSON.parse(jsonBlock.text as string);
+
+    assert.deepEqual(data.domAvailable, {
+        actual: false,
+        baseline: false,
+        baselineRecordId: null,
+    });
+    assert.equal(data.stats.totalIssues, 0);
+});
+
 test('the API key never appears in any tool output', async () => {
     const calls = [
         { name: 'get_run_status', arguments: {} },
         { name: 'get_failed_checks', arguments: { runId: 'run1' } },
         { name: 'get_check', arguments: { checkId: 'check1' } },
         { name: 'get_check_images', arguments: { checkId: 'check1', which: 'diff' } },
+        { name: 'get_check_rca', arguments: { checkId: 'check1' } },
     ];
     for (const call of calls) {
         const result = await client.callTool(call);
